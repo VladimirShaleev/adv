@@ -22,7 +22,7 @@ struct ReturnCheck {
 void verifyReturnedStructureField(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReturnCheck*>(data);
     result.called = true;
-    result.value = vm_thread_get_arg(vm, thread, 0);
+    result.value = vm_get_thread_arg(vm, thread, 0);
     if (result.callCount++ == 0) {
         result.firstValue = result.value;
     }

@@ -46,11 +46,11 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
         return;
     }
 
-    const auto prefix = vm_thread_get_arg(vm, thread, 0);
-    const auto count = vm_thread_get_arg(vm, thread, 1);
-    const auto extra = vm_thread_get_arg(vm, thread, 2);
-    const auto childActive = vm_thread_get_arg(vm, thread, 3);
-    const auto active = vm_thread_get_arg(vm, thread, 4);
+    const auto prefix = vm_get_thread_arg(vm, thread, 0);
+    const auto count = vm_get_thread_arg(vm, thread, 1);
+    const auto extra = vm_get_thread_arg(vm, thread, 2);
+    const auto childActive = vm_get_thread_arg(vm, thread, 3);
+    const auto active = vm_get_thread_arg(vm, thread, 4);
     result.valid = std::string_view(outer->fields[0].name) == "child" &&
                    std::string_view(inner->fields[0].name) == "count" &&
                    inner->fields[0].type.primitive_type == VM_VALUE_TYPE_INT &&
@@ -74,15 +74,15 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     const vm_value_t returnCount{.type = VM_VALUE_TYPE_INT, .i32 = 1};
     const vm_value_t returnExtra{.type = VM_VALUE_TYPE_FLOAT, .f32 = 2.5f};
     const vm_value_t returnActive{.type = VM_VALUE_TYPE_BOOL, .b = true};
-    vm_thread_set_result(vm, thread, 0, &returnCount);
-    vm_thread_set_result(vm, thread, 1, &returnExtra);
-    vm_thread_set_result(vm, thread, 2, &returnActive);
+    vm_set_thread_result(vm, thread, 0, &returnCount);
+    vm_set_thread_result(vm, thread, 1, &returnExtra);
+    vm_set_thread_result(vm, thread, 2, &returnActive);
 }
 
 void verifyNativeResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
     result.returned = true;
-    result.returnedValue = vm_thread_get_arg(vm, thread, 0).i32;
+    result.returnedValue = vm_get_thread_arg(vm, thread, 0).i32;
 }
 
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {

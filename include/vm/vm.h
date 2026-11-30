@@ -58,6 +58,20 @@ typedef enum
 } vm_result_t;
 
 /**
+ * @brief   Thread execution states.
+ * @details Enumeration of VM thread states.
+ * @ingroup vm_enums
+ */
+typedef enum
+{
+    VM_THREAD_STATE_DEAD        = 0, /**< Thread has finished or is inactive. */
+    VM_THREAD_STATE_RUNNING     = 1, /**< Thread is ready or currently executing. */
+    VM_THREAD_STATE_WAITING     = 2, /**< Thread is suspended waiting on a condition or timer. */
+    VM_THREAD_STATE_COUNT_ENUMS = 3, /**< Count of constants in the enumeration. */
+    VM_THREAD_STATE_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
+} vm_thread_state_t;
+
+/**
  * @brief   Raw bytecode block.
  * @details Represents a contiguous block of compiled VM bytecode in memory.
  *          The buffer may contain either binary bytecode or a textual assembler
@@ -357,6 +371,19 @@ vm_shutdown_thread(vm_t vm,
                    vm_thread_h thread);
 
 /**
+ * @brief      Gets the current execution state of a VM thread.
+ * @details    Returns the current lifecycle state for the specified thread
+ *             within the given VM instance.
+ * @param[in]  vm VM instance owning the thread.
+ * @param[in]  thread Thread to query.
+ * @return     Current execution state of @p thread.
+ * @ingroup    vm_functions
+ */
+VM_API vm_thread_state_t
+vm_get_thread_state(vm_t vm,
+                    vm_thread_h thread);
+
+/**
  * @brief      Reads an argument passed to the current native call.
  * @details    Native functions may use this helper to read argument slots
  *             supplied by the VM for the currently executing thread. Structure
@@ -370,7 +397,7 @@ vm_shutdown_thread(vm_t vm,
  * @ingroup    vm_functions
  */
 VM_API vm_value_t
-vm_thread_get_arg(vm_t vm,
+vm_get_thread_arg(vm_t vm,
                   vm_thread_h thread,
                   vm_uint32_t index);
 
@@ -387,7 +414,7 @@ vm_thread_get_arg(vm_t vm,
  * @ingroup   vm_functions
  */
 VM_API void
-vm_thread_set_result(vm_t vm,
+vm_set_thread_result(vm_t vm,
                      vm_thread_h thread,
                      vm_uint32_t index,
                      const vm_value_t* value);
@@ -438,8 +465,8 @@ vm_get_native(vm_t vm,
  * @brief      Registers a native function with the VM.
  * @details    Creates a callable native entry that can be invoked by script
  *             bytecode. Registered callbacks can read arguments with
- *             ::vm_thread_get_arg and write results with
- *             ::vm_thread_set_result.
+ *             ::vm_get_thread_arg and write results with
+ *             ::vm_set_thread_result.
  * @param[in]  vm VM instance to register the native with.
  * @param[in]  name Symbol name exposed to scripts.
  * @param[in]  func Callback implementation to invoke.

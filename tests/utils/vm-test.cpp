@@ -22,8 +22,8 @@ TEST(VM, Test) {
         vm,
         "c_func",
         [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
-            const auto a = vm_thread_get_arg(vm, thread, 0);
-            const auto b = vm_thread_get_arg(vm, thread, 1);
+            const auto a = vm_get_thread_arg(vm, thread, 0);
+            const auto b = vm_get_thread_arg(vm, thread, 1);
             assert(a.type == VM_VALUE_TYPE_FLOAT);
             assert(b.type == VM_VALUE_TYPE_STRING);
             vm_uint32_t len{};
@@ -33,7 +33,7 @@ TEST(VM, Test) {
 
             auto resultStr = std::to_string(a.f32) + ' ' + std::string(str);
             vm_value_t result{.type = VM_VALUE_TYPE_STRING, .str = vm_intern_string(vm, resultStr.c_str())};
-            vm_thread_set_result(vm, thread, 0, &result);
+            vm_set_thread_result(vm, thread, 0, &result);
         },
         nullptr);
 
@@ -46,7 +46,7 @@ TEST(VM, Test) {
             vm_value_t result{};
             result.type = VM_VALUE_TYPE_INT;
             result.i32 = local_time->tm_sec;
-            vm_thread_set_result(vm, thread, 0, &result);
+            vm_set_thread_result(vm, thread, 0, &result);
         },
         nullptr);
 

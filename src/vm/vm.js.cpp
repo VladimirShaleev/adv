@@ -55,6 +55,10 @@ public:
 
     void shutdownThread(vm_thread_h thread) noexcept { vm_shutdown_thread(_vm, thread); }
 
+    [[nodiscard]] vm_thread_state_t getThreadState(vm_thread_h thread) const noexcept {
+        return vm_get_thread_state(_vm, thread);
+    }
+
     [[nodiscard]] std::optional<vm_native_h> registerNative(const String& name, NativeCallback callback) {
         const auto argName = name.as<std::string>();
         if (callback.isNull() || callback.isUndefined()) {
@@ -123,7 +127,7 @@ private:
             }
         } else {
             for (vm_uint16_t i = 0; i < argCount; ++i) {
-                args.call<void>("push", valueToJs(vm, vm_thread_get_arg(vm, thread, i)));
+                args.call<void>("push", valueToJs(vm, vm_get_thread_arg(vm, thread, i)));
             }
         }
         const auto result = val::global("Reflect").call<val>("apply", callback, val::undefined(), args);
@@ -189,7 +193,7 @@ private:
             }
             return object;
         }
-        return valueToJs(vm, vm_thread_get_arg(vm, thread, baseSlot));
+        return valueToJs(vm, vm_get_thread_arg(vm, thread, baseSlot));
     }
 
     [[nodiscard]] static vm_value_t valueFromJs(vm_t vm, const val& value, vm_value_type_t targetType) {
@@ -226,7 +230,7 @@ private:
             }
         } else {
             const auto result = valueFromJs(vm, value, type.primitive_type);
-            vm_thread_set_result(vm, thread, baseSlot, &result);
+            vm_set_thread_result(vm, thread, baseSlot, &result);
         }
     }
 
@@ -248,6 +252,11 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
     register_optional<vm_thread_h>();
     register_optional<vm_native_h>();
 
+    enum_<vm_thread_state_t>("ThreadState")
+        .value("DEAD", VM_THREAD_STATE_DEAD)
+        .value("RUNNING", VM_THREAD_STATE_RUNNING)
+        .value("WAITING", VM_THREAD_STATE_WAITING);
+
     function("version", &version);
 
     value_object<vm_script_h>("Script").field("handle", &vm_script_h::handle);
@@ -260,6 +269,7 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
         .function("loadScript(code)", &VM::loadScript)
         .function("runThread(script)", &VM::runThread)
         .function("shutdownThread(thread)", &VM::shutdownThread)
+        .function("getThreadState(thread)", &VM::getThreadState)
         .function("registerNative(name, func)", &VM::registerNative)
         .function("unregisterNative(native)", &VM::unregisterNative)
         .property("importer", &VM::getImporter, &VM::setImporter)

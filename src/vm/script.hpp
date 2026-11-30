@@ -8,12 +8,6 @@ namespace vm {
 constexpr size_t StackSize = 256;
 constexpr size_t MaxFrames = 32;
 
-enum class ThreadState {
-    Dead = 0,
-    Running = 1,
-    Waiting = 2
-};
-
 struct CallFrame {
     vm_uint32_t returnInstructionPos;
     vm_script_h prevScript;
@@ -27,7 +21,7 @@ struct CallFrame {
 struct ScriptThread {
     using Handle = vm_thread_h;
 
-    ThreadState state;
+    vm_thread_state_t state;
     vm_script_h script;
     vm_uint32_t instructionPos;
     vm_uint32_t waitTicks;
@@ -39,7 +33,7 @@ struct ScriptThread {
     CallFrame frames[MaxFrames];
 };
 
-using ScriptThreadPool = utils::Pool<ScriptThread>;
+using ScriptThreadPool = utils::Pool<ScriptThread, utils::IncreaseIndex>;
 
 } // namespace vm
 

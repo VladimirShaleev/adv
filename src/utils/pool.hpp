@@ -6,6 +6,13 @@
 namespace utils {
 
 template <typename T>
+struct SimpleIndex {
+    using handle_type = T::Handle;
+    [[nodiscard]] handle_type pack(handle_type handle) const noexcept { return handle; }
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return handle; }
+};
+
+template <typename T, template <typename> class Index = SimpleIndex>
 class Pool {
 public:
     using handle_type = T::Handle;
@@ -87,7 +94,7 @@ public:
     void clear() noexcept {
         if constexpr (!std::is_trivially_destructible_v<T>) {
             for (uint32_t i = 0; i < _capacity; ++i) {
-                if (_values[i].handle.handle != Undefined.handle) {
+                if (_values[i].handle != Undefined) {
                     access({i})->~T();
                 }
             }
@@ -114,14 +121,16 @@ public:
         if constexpr (!std::is_trivially_default_constructible_v<T>) {
             new (access(handle)) T();
         }
-        _values[handle.handle].handle = handle;
-        return handle;
+        auto packedHandle = _indexer.pack(handle);
+        _values[handle.handle].handle = packedHandle;
+        return packedHandle;
     }
 
     void release(handle_type handle) noexcept {
         checkInit();
-        checkHandle(handle);
-        auto& value = _values[handle.handle];
+        auto unpackedHandle = _indexer.unpack(handle);
+        checkHandle(unpackedHandle);
+        auto& value = _values[unpackedHandle.handle];
         if constexpr (!std::is_trivially_destructible_v<T>) {
             value.obj.~T();
         }
@@ -146,19 +155,29 @@ public:
 
     [[nodiscard]] pointer access(handle_type handle) noexcept {
         checkInit();
-        checkHandle(handle);
-        return &_values[handle.handle].obj;
+        auto unpackedHandle = _indexer.unpack(handle);
+        checkHandle(unpackedHandle);
+        return &_values[unpackedHandle.handle].obj;
     }
 
     [[nodiscard]] const_pointer access(handle_type handle) const noexcept {
         checkInit();
-        checkHandle(handle);
-        return &_values[handle.handle].obj;
+        auto unpackedHandle = _indexer.unpack(handle);
+        checkHandle(unpackedHandle);
+        return &_values[unpackedHandle.handle].obj;
     }
 
     [[nodiscard]] std::pair<handle_type, pointer> obtainAndAccess() {
         const auto handle = obtain();
         return {handle, access(handle)};
+    }
+
+    [[nodiscard]] bool contains(handle_type handle) const noexcept {
+        auto unpackedHandle = _indexer.unpack(handle);
+        if (_head > 0 && unpackedHandle.handle < _capacity && handle != Undefined) {
+            return _values[unpackedHandle.handle].handle == handle;
+        }
+        return false;
     }
 
 private:
@@ -177,6 +196,27 @@ private:
     size_t _head;
     handle_type* _handles;
     Value* _values;
+    Index<T> _indexer;
+};
+
+template <typename T>
+struct IncreaseIndex {
+    using handle_type = T::Handle;
+    using base_type = decltype(handle_type::handle);
+    using ubase_type = std::make_unsigned_t<base_type>;
+
+    [[nodiscard]] handle_type pack(handle_type handle) noexcept {
+        assert(handle.handle <= lowMask);
+        const auto curr = ++index << shift;
+        return {handle.handle | curr};
+    }
+
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return {handle.handle & lowMask}; }
+
+    static constexpr base_type shift = sizeof(base_type) * 4;
+    static constexpr ubase_type lowMask = (ubase_type{1} << shift) - 1;
+
+    base_type index{};
 };
 
 } // namespace utils
