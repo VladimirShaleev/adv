@@ -101,6 +101,8 @@ namespace utils {
 
 inline constexpr vm_uint32_t ExportTypeBaseMask = 0x7;
 inline constexpr vm_uint32_t ExportTypeStructure = VM_VALUE_TYPE_COUNT_ENUMS;
+inline constexpr vm_uint32_t ExportTypeArray = VM_VALUE_TYPE_COUNT_ENUMS + 1;
+inline constexpr vm_uint32_t ExportTypeMap = VM_VALUE_TYPE_COUNT_ENUMS + 2;
 
 [[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept { return type & ExportTypeBaseMask; }
 
@@ -108,6 +110,14 @@ inline constexpr vm_uint32_t ExportTypeStructure = VM_VALUE_TYPE_COUNT_ENUMS;
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportStructureType(vm_uint32_t dataOffset) noexcept {
     return (dataOffset << 3) | ExportTypeStructure;
+}
+
+[[nodiscard]] constexpr vm_uint32_t encodeExportArrayType(vm_uint32_t dataOffset) noexcept {
+    return (dataOffset << 3) | ExportTypeArray;
+}
+
+[[nodiscard]] constexpr vm_uint32_t encodeExportMapType(vm_uint32_t dataOffset) noexcept {
+    return (dataOffset << 3) | ExportTypeMap;
 }
 
 UTILS_FORCE_INLINE void trim(std::string& s, char ch) {

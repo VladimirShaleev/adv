@@ -41,6 +41,14 @@ public:
             const auto dataOffset = pushString(sym->name);
             assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
             emitUint32(utils::encodeExportStructureType(dataOffset));
+        } else if (sym->kind == ADV_SYMBOL_KIND_ARRAY) {
+            const auto dataOffset = pushString(sym->name);
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
+            emitUint32(utils::encodeExportArrayType(dataOffset));
+        } else if (sym->kind == ADV_SYMBOL_KIND_MAP) {
+            const auto dataOffset = pushString(sym->name);
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
+            emitUint32(utils::encodeExportMapType(dataOffset));
         } else {
             assert(!"unsupported exported type");
         }

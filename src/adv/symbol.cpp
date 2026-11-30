@@ -141,6 +141,44 @@ Symbol* SymbolTable::addSymbol(const Options& options, Context& ctx, adv_node_t*
     return sym;
 }
 
+adv_symbol_h SymbolTable::addArray(
+    const Options& options, Context& ctx, adv_scope_h scope, vm_string_h type, adv_symbol_h baseType) {
+    auto prevScope = scope;
+    _scope = scope;
+
+    adv_node_t node{ADV_NODE_VAR_DECL};
+    node.var_decl.name = type;
+    auto symbol = addSymbol(options, ctx, &node);
+    symbol->kind = ADV_SYMBOL_KIND_ARRAY;
+    symbol->type = baseType;
+    symbol->slot_count = 1;
+
+    _scope = prevScope;
+    return node.var_decl.symbol;
+}
+
+adv_symbol_h SymbolTable::addMap(
+    const Options& options,
+    Context& ctx,
+    adv_scope_h scope,
+    vm_string_h type,
+    vm_value_type_t keyType,
+    adv_symbol_h valueType) {
+    auto prevScope = scope;
+    _scope = scope;
+
+    adv_node_t node{ADV_NODE_VAR_DECL};
+    node.var_decl.name = type;
+    auto symbol = addSymbol(options, ctx, &node);
+    symbol->kind = ADV_SYMBOL_KIND_MAP;
+    symbol->primitive_type = keyType;
+    symbol->type = valueType;
+    symbol->slot_count = 1;
+
+    _scope = prevScope;
+    return node.var_decl.symbol;
+}
+
 void SymbolTable::getVisibleSymbolsAt(
     const adv_location_t& loc, adv_symbol_h* symbols, adv_uint32_t& symbolCount) noexcept {}
 

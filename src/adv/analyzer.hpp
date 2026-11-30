@@ -45,6 +45,7 @@ private:
     [[nodiscard]] adv_node_t* promoteCastNode(adv_node_t* node, adv_symbol_h targetType);
     [[nodiscard]] CastResult getCastResult(adv_symbol_h from, adv_symbol_h to, bool isExplicitAs) noexcept;
     [[nodiscard]] adv_symbol_h findBaseType(adv_scope_h scope, vm_string_h type) const noexcept;
+    [[nodiscard]] bool unwrapCompositeType(adv_scope_h scope, vm_string_h type) const noexcept;
     [[nodiscard]] static bool isEqualityOp(adv_uint32_t op) noexcept;
     [[nodiscard]] static bool isOrderingOp(adv_uint32_t op) noexcept;
     [[nodiscard]] static bool isComparisonOp(adv_uint32_t op) noexcept;

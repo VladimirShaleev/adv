@@ -41,6 +41,9 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "function"       { return token::FUNCTION; }
 "struct"         { return token::STRUCT; }
 "var"            { return token::VAR; }
+"array"          { return token::ARRAY; }
+"map"            { return token::MAP; }
+"of"             { return token::OF; }
 "as"             { return token::AS; }
 "or"             { return token::OR; }
 "and"            { return token::AND; }

@@ -869,7 +869,8 @@ void Analyzer::resolveSlots() {
             if (!type) {
                 return false;
             }
-            if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
+            if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
+                type->kind == ADV_SYMBOL_KIND_MAP) {
                 sym->slot_count = 1;
                 return true;
             }
@@ -908,7 +909,8 @@ void Analyzer::resolveSlots() {
                 }
 
                 adv_uint32_t fieldSlotCount = 0;
-                if (fieldType->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
+                if (fieldType->kind == ADV_SYMBOL_KIND_PRIMITIVE || fieldType->kind == ADV_SYMBOL_KIND_ARRAY ||
+                    fieldType->kind == ADV_SYMBOL_KIND_MAP) {
                     fieldSlotCount = 1;
                 } else if (fieldType->kind == ADV_SYMBOL_KIND_STRUCTURE) {
                     if (!calculateStructureSlots(fieldType, field)) {
@@ -1062,13 +1064,71 @@ CastResult Analyzer::getCastResult(adv_symbol_h from, adv_symbol_h to, bool isEx
 }
 
 adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const noexcept {
+    if (!unwrapCompositeType(scope, type)) {
+        return Undefined;
+    }
     if (auto typeSymbol = _ctx.symbolTable().lookup(scope, type); typeSymbol != Undefined) {
         auto sym = _ctx.symbolTable().getSymbol(typeSymbol);
-        if (sym->kind == ADV_SYMBOL_KIND_PRIMITIVE || sym->kind == ADV_SYMBOL_KIND_STRUCTURE) {
+        if (sym->kind == ADV_SYMBOL_KIND_PRIMITIVE || sym->kind == ADV_SYMBOL_KIND_STRUCTURE ||
+            sym->kind == ADV_SYMBOL_KIND_ARRAY || sym->kind == ADV_SYMBOL_KIND_MAP) {
             return typeSymbol;
         }
     }
     return Undefined;
+}
+
+bool Analyzer::unwrapCompositeType(adv_scope_h scope, vm_string_h type) const noexcept {
+    std::vector<std::pair<std::string_view, adv_uint32_t>> types;
+    auto typeView = _ctx.getString(type);
+    while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv)) {
+        auto isArray = typeView.starts_with("array "sv);
+        if (isArray) {
+            types.emplace_back(typeView, utils::ExportTypeArray);
+            typeView = typeView.substr(6);
+        } else {
+            types.emplace_back(typeView, utils::ExportTypeMap);
+            typeView = typeView.substr(4);
+            auto pos = typeView.find_first_of(' ');
+            typeView = typeView.substr(pos + 4);
+        }
+    }
+    for (auto it = types.rbegin(); it != types.rend(); ++it) {
+        auto typeHanle = _ctx.intern(typeView);
+        const auto [composite, compositeType] = (*it);
+        auto compositeHandle = _ctx.intern(composite);
+        if (_ctx.symbolTable().lookup(scope, compositeHandle) == Undefined) {
+            auto typeSymbol = _ctx.symbolTable().lookup(scope, typeHanle);
+            if (typeSymbol == Undefined) {
+                return false;
+            }
+            auto typeKind = _ctx.symbolTable().getSymbol(typeSymbol)->kind;
+            if (typeKind != ADV_SYMBOL_KIND_PRIMITIVE && typeKind != ADV_SYMBOL_KIND_STRUCTURE &&
+                typeKind != ADV_SYMBOL_KIND_ARRAY && typeKind != ADV_SYMBOL_KIND_MAP) {
+                return false;
+            }
+            if (compositeType == utils::ExportTypeArray) {
+                _ctx.symbolTable().addArray(_options, _ctx, scope, compositeHandle, typeSymbol);
+            } else if (compositeType == utils::ExportTypeMap) {
+                auto keyType = composite.substr(4);
+                auto pos = keyType.find_first_of(' ');
+                keyType = keyType.substr(0, pos);
+                auto keySym = _ctx.symbolTable().lookup(scope, _ctx.intern(keyType));
+                if (keySym == Undefined) {
+                    return false;
+                }
+                if (_ctx.symbolTable().getSymbol(keySym)->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                    // TODO: log error
+                    return false;
+                }
+                const auto primitiveKey = _ctx.symbolTable().getSymbol(keySym)->primitive_type;
+                _ctx.symbolTable().addMap(_options, _ctx, scope, compositeHandle, primitiveKey, typeSymbol);
+            } else {
+                assert(!"unreachable code");
+            }
+        }
+        typeView = composite;
+    }
+    return true;
 }
 
 bool Analyzer::isEqualityOp(adv_uint32_t op) noexcept {

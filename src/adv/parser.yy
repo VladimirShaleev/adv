@@ -63,7 +63,7 @@ using namespace std::literals;
 }
 
 /* Keywords */
-%token IMPORT NATIVE FUNCTION STRUCT VAR AS IF ELSE WHILE YIELD WAIT RETURN
+%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF AS IF ELSE WHILE YIELD WAIT RETURN
 
 /* Operators */
 %token EQ NE LE GE AND OR NOT ASHL ASHR LSHL LSHR UNARY
@@ -97,6 +97,7 @@ using namespace std::literals;
 %type <adv_node_t*>  block
 %type <adv_node_t*>  init_expr
 %type <vm_string_h>  type_hint
+%type <vm_string_h>  type
 
 /* Operator priorities */
 %right '='
@@ -146,10 +147,10 @@ param
         p->param_decl.type_hint = intern("<error>"s);
         $$ = p;
     }
-    | IDENTIFIER ':' IDENTIFIER {
+    | IDENTIFIER ':' type {
         auto p = alloc_node(@1, PARAM_DECL);
         p->param_decl.name = intern($1);
-        p->param_decl.type_hint = intern($3);
+        p->param_decl.type_hint = $3;
         $$ = p;
     }
     ;
@@ -162,7 +163,20 @@ param_list:
 
 type_hint:
     /* empty */ { $$ = vm_string_h{0}; }
-    | ':' IDENTIFIER { $$ = intern($2); }
+    | ':' type { $$ = $2; }
+    ;
+
+type
+    : IDENTIFIER { $$ = intern($1); }
+    | ARRAY type { 
+        auto type = std::string(scanner.context().getString($2)); 
+        $$ = intern("array " + type);
+    }
+    | MAP type OF type { 
+        auto key = std::string(scanner.context().getString($2)); 
+        auto value = std::string(scanner.context().getString($4)); 
+        $$ = intern("map " + key + " of " + value); 
+    }
     ;
 
 init_expr:
@@ -184,12 +198,12 @@ var_decl
     ;
 
 native_decl
-    : NATIVE IDENTIFIER '(' param_list ')' ':' IDENTIFIER {
+    : NATIVE IDENTIFIER '(' param_list ')' ':' type {
         auto fn = alloc_node(@$, NATIVE_DECL);
         fn->func_decl.name = intern($2);
         fn->func_decl.first_param = $4.first;
         fn->func_decl.param_count = $4.count;
-        fn->func_decl.return_type_hint = intern($7);
+        fn->func_decl.return_type_hint = $7;
         $$ = fn;
     }
     | NATIVE IDENTIFIER '(' param_list ')' {
@@ -203,12 +217,12 @@ native_decl
     ;
 
 function_decl
-    : FUNCTION IDENTIFIER '(' param_list ')' ':' IDENTIFIER block {
+    : FUNCTION IDENTIFIER '(' param_list ')' ':' type block {
         auto fn = alloc_node(@$, FUNCTION_DECL);
         fn->func_decl.name = intern($2);
         fn->func_decl.first_param = $4.first;
         fn->func_decl.param_count = $4.count;
-        fn->func_decl.return_type_hint = intern($7);
+        fn->func_decl.return_type_hint = $7;
         fn->func_decl.body = $8;
         $$ = fn;
     }
@@ -224,10 +238,10 @@ function_decl
     ;
 
 field_decl
-    : IDENTIFIER ':' IDENTIFIER ';' {
+    : IDENTIFIER ':' type ';' {
         auto field = alloc_node(@$, FIELD_DECL);
         field->field_decl.name = intern($1);
-        field->field_decl.type_hint = intern($3);
+        field->field_decl.type_hint = $3;
         $$ = field;
     }
     ;
@@ -572,10 +586,10 @@ expr
         node->binary_expr.right = $3;
         $$ = node;
     }
-    | expr AS IDENTIFIER {
+    | expr AS type {
         auto node = alloc_node(@$, EXPLICIT_CAST_EXPR);
         node->cast_expr.operand = $1;
-        node->cast_expr.target_type_hint = intern($3);
+        node->cast_expr.target_type_hint = $3;
         $$ = node;
     }
     | '(' expr ')' {
