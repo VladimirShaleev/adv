@@ -20,8 +20,10 @@ var group__adv__structs =
     [ "adv_node_t::[struct].unnamed.unary_expr", "structadv__node__t_1_1_0fstruct_0e_8unnamed_8unary__expr.html", null ],
     [ "adv_node_t::[struct].unnamed.call_expr", "structadv__node__t_1_1_0fstruct_0e_8unnamed_8call__expr.html", null ],
     [ "adv_node_t::[struct].unnamed.member_access", "structadv__node__t_1_1_0fstruct_0e_8unnamed_8member__access.html", null ],
-    [ "adv_source_t", "structadv__source__t.html", null ],
+    [ "adv_node_t::[struct].unnamed.collection_get_expr", "structadv__node__t_1_1_0fstruct_0e_8unnamed_8collection__get__expr.html", null ],
+    [ "adv_node_t::[struct].unnamed.collection_set_stmt", "structadv__node__t_1_1_0fstruct_0e_8unnamed_8collection__set__stmt.html", null ],
     [ "adv_symbol_t", "structadv__symbol__t.html", null ],
-    [ "adv_scope_t", "structadv__scope__t.html", null ],
-    [ "adv_message_t", "structadv__message__t.html", null ]
+    [ "adv_source_t", "structadv__source__t.html", null ],
+    [ "adv_message_t", "structadv__message__t.html", null ],
+    [ "adv_scope_t", "structadv__scope__t.html", null ]
 ];

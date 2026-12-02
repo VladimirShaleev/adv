@@ -73,6 +73,13 @@ var group__vm__enums =
       [ "VM_RESULT_COUNT_ENUMS", "group__vm__enums.html#gga20d7eea9ac47eeb4a123d9f5f402afc3a62e3e28214a260736227989f9028696b", null ],
       [ "VM_RESULT_MAX_ENUM", "group__vm__enums.html#gga20d7eea9ac47eeb4a123d9f5f402afc3ab1dee2d3edf420bc4216c4fb6888b6dd", null ]
     ] ],
+    [ "vm_thread_state_t", "group__vm__enums.html#gad84d9b5ade89599deb9a5be438694f46", [
+      [ "VM_THREAD_STATE_DEAD", "group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46a674614e29b3030e84f878309e9b73987", null ],
+      [ "VM_THREAD_STATE_RUNNING", "group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46a171e48828b628f695b7176bb744d18cf", null ],
+      [ "VM_THREAD_STATE_WAITING", "group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46abfe9b4db6c68d248170cff6b541bf554", null ],
+      [ "VM_THREAD_STATE_COUNT_ENUMS", "group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46ae23d8bae5473adfd846cf03564a04063", null ],
+      [ "VM_THREAD_STATE_MAX_ENUM", "group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46adaad087d4c08ddc2649ec64b6140c7da", null ]
+    ] ],
     [ "vm_value_type_t", "group__vm__enums.html#ga207d08b1012e0b7db1081f714dae32a9", [
       [ "VM_VALUE_TYPE_UNKNOWN", "group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b", null ],
       [ "VM_VALUE_TYPE_BOOL", "group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a73ac314ef4b4963c339ca2c28d6d02fe", null ],

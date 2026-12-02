@@ -18,6 +18,8 @@ var adv_ast_8h =
       [ "ADV_NODE_YIELD_STMT", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa5f60cc4fadaf9634064b95a752cc6823", null ],
       [ "ADV_NODE_WAIT_STMT", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa5228c27ca79668efe0ef80a203db9a00", null ],
       [ "ADV_NODE_EXPR_STMT", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa0e5082403ddceff2eecef3071aad43e1", null ],
+      [ "ADV_NODE_COLLECTION_GET_EXPR", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa6b52299f94686d4aa2e0aae6494ec135", null ],
+      [ "ADV_NODE_COLLECTION_SET_STMT", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa3d039f5d4da2552af56a675245f35c72", null ],
       [ "ADV_NODE_IMPLICIT_CAST_EXPR", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa9542f807011fef4286df39be9296ed98", null ],
       [ "ADV_NODE_EXPLICIT_CAST_EXPR", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa37312242f54dbdff931212e7252b9a32", null ],
       [ "ADV_NODE_IDENTIFIER_EXPR", "group__adv__enums.html#ggaed1bf1d656039f0879ab36ba78d7c42fa2088623d271642bba73535224b837e11", null ],
