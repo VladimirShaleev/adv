@@ -53,6 +53,38 @@ table.memberdecls tr.groupHeader + tr td.ititle {
   border-color: var(--primary-color, #5e6f97);
 }
 
+.adv-playground-button.is-running {
+  color: #fff;
+  background: #c62828;
+  border-color: #b71c1c;
+}
+
+.adv-playground-button.is-running:hover {
+  background: #b71c1c;
+  border-color: #b71c1c;
+}
+
+.adv-playground-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #b71c1c;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adv-playground-running[hidden] {
+  display: none;
+}
+
+.adv-playground-running-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #c62828;
+}
+
 .adv-workbench {
   display: grid;
   grid-template-columns: minmax(145px, 210px) minmax(0, 1fr);
@@ -307,6 +339,34 @@ table.memberdecls tr.groupHeader + tr td.ititle {
 
 .adv-compiler-output[hidden] {
   display: none;
+}
+
+.adv-runtime-output {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border-top: 1px solid var(--separator-color, #c8ccd1);
+}
+
+.adv-runtime-output[hidden] {
+  display: none;
+}
+
+.adv-runtime-output h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.adv-runtime-output pre {
+  max-height: 18rem;
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  background: var(--side-nav-background, #f5f6f7);
+  border-radius: 0.25rem;
+  font: 0.85rem/1.5 SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  white-space: pre-wrap;
 }
 
 .adv-compiler-messages,

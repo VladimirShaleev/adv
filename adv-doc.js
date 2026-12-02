@@ -258,15 +258,33 @@ function find_ceil_sqrt(target: int): SearchReport {
       const viewStates = new Map();
       const openFiles = [];
       const compileButton = document.getElementById("adv-editor-compile");
+      const runButton = document.getElementById("adv-editor-run");
+      const runningIndicator = document.getElementById("adv-editor-running");
+      const originalPageTitle = document.title;
       const compilerOutput = document.getElementById("adv-compiler-output");
       const compilerMessages = document.getElementById("adv-compiler-messages");
       const compilerAssembly = document.getElementById("adv-compiler-assembly");
       const compilerPlaceholder = compilerAssembly.firstElementChild.cloneNode(true);
+      const runtimeOutput = document.getElementById("adv-runtime-output");
+      const runtimeStdout = document.getElementById("adv-runtime-stdout");
+      const maxRuntimeOutputLines = 200;
+      const maxRuntimeOutputMessages = 10000;
+      const maxRuntimeOutputCharacters = 1024 * 1024;
       const asmSections = new Set([".header", ".export", ".data", ".text"]);
       let activeFile;
       let pendingDelete;
       let editor;
       let compilerPromise;
+      let vmPromise;
+      let executionVM;
+      let executionFrame;
+      let executionStopped = true;
+      let runtimeOutputLines = [];
+      let runtimeOutputLineCount = 0;
+      let runtimeOutputFrame;
+      let runtimeOutputMessageCount = 0;
+      let runtimeOutputCharacterCount = 0;
+      let runtimeOutputSuppressed = false;
 
       function formatCompilerMessage(message) {
         const statusCode = message.status.value;
@@ -496,6 +514,327 @@ function find_ceil_sqrt(target: int): SearchReport {
         }
       }
 
+      function getModuleName(file) {
+        const filename = file.split(/[\\/]/).pop();
+        const extension = filename.lastIndexOf(".");
+        const stem = extension > 0 ? filename.slice(0, extension) : filename;
+        let name = "";
+        let previousCharacter = "";
+        for (const character of stem) {
+          if (/[A-Za-z0-9]/.test(character)) {
+            name += character.toLowerCase();
+          } else if (previousCharacter !== "_") {
+            name += "_";
+          }
+          previousCharacter = character;
+        }
+        return name.replace(/^_+|_+$/g, "");
+      }
+
+      async function compileWorkspace() {
+        if (!compilerPromise) {
+          compilerPromise = import("./adv-js.esm.mjs")
+            .then(({ default: initializeCompiler }) => initializeCompiler())
+            .then(module => ({ module, compiler: new module.Compiler() }))
+            .catch(error => {
+              compilerPromise = undefined;
+              throw error;
+            });
+        }
+        const { module, compiler } = await compilerPromise;
+        const sources = [...models.entries()].map(([name, model]) => ({ name, data: model.getValue() }));
+        const bytecodes = new Map();
+        const messages = [];
+        let hasErrors = false;
+        const options = new module.Options();
+        options.outputFormat = module.Format.BINARY;
+        try {
+          for (const [file] of models) {
+            let currentOutput;
+            options.writer = source => {
+              currentOutput = { name: source.name, data: new Uint8Array(source.data).slice() };
+            };
+            const result = compiler.compile(file, sources, options);
+            try {
+              messages.push(...result.messages.map(formatCompilerMessage));
+              hasErrors = hasErrors || result.hasErrors;
+            } finally {
+              result.delete();
+            }
+            if (currentOutput) {
+              if (bytecodes.has(currentOutput.name)) {
+                throw new Error(`Multiple workspace files resolve to module "${currentOutput.name}".`);
+              }
+              bytecodes.set(currentOutput.name, currentOutput.data);
+            }
+          }
+        } finally {
+          options.delete();
+        }
+        return { bytecodes, hasErrors, messages };
+      }
+
+      async function initializeVM() {
+        if (!vmPromise) {
+          vmPromise = import("./vm-js.esm.mjs")
+            .then(({ default: initialize }) => initialize())
+            .catch(error => {
+              vmPromise = undefined;
+              throw error;
+            });
+        }
+        return vmPromise;
+      }
+
+      function countRuntimeOutputLines(text) {
+        let count = 0;
+        for (let index = 0; index < text.length; index++) {
+          if (text.charCodeAt(index) === 10) {
+            count++;
+          }
+        }
+        return count + (text.length > 0 && text.charCodeAt(text.length - 1) !== 10 ? 1 : 0);
+      }
+
+      function keepLastRuntimeOutputLines(text, count) {
+        const endsWithNewline = text.endsWith("\n");
+        const lines = text.split("\n");
+        if (endsWithNewline) {
+          lines.pop();
+        }
+        return `${lines.slice(-count).join("\n")}${endsWithNewline ? "\n" : ""}`;
+      }
+
+      function scheduleRuntimeOutputRender() {
+        if (runtimeOutputFrame === undefined) {
+          runtimeOutputFrame = requestAnimationFrame(() => {
+            runtimeOutputFrame = undefined;
+            const fragment = document.createDocumentFragment();
+            runtimeOutputLines.forEach(({ text, count }) => {
+              fragment.append(document.createTextNode(count > 1 ? `(${count}) ${text}` : text));
+            });
+            runtimeStdout.replaceChildren(fragment);
+            runtimeStdout.scrollTop = runtimeStdout.scrollHeight;
+          });
+        }
+      }
+
+      function trimRuntimeOutputLines() {
+        while (runtimeOutputLineCount > maxRuntimeOutputLines) {
+          const firstLine = runtimeOutputLines[0];
+          const excessLines = runtimeOutputLineCount - maxRuntimeOutputLines;
+          if (firstLine.lineCount <= excessLines) {
+            runtimeOutputLines.shift();
+            runtimeOutputLineCount -= firstLine.lineCount;
+          } else {
+            firstLine.text = keepLastRuntimeOutputLines(firstLine.text, firstLine.lineCount - excessLines);
+            firstLine.lineCount = countRuntimeOutputLines(firstLine.text);
+            runtimeOutputLineCount -= excessLines;
+          }
+        }
+      }
+
+      function appendRuntimeOutputEntry(text) {
+        if (!text) {
+          return;
+        }
+        const lastLine = runtimeOutputLines[runtimeOutputLines.length - 1];
+        if (lastLine && lastLine.text === text) {
+          lastLine.count++;
+        } else {
+          const lineCount = countRuntimeOutputLines(text);
+          runtimeOutputLines.push({ text, count: 1, lineCount });
+          runtimeOutputLineCount += lineCount;
+          trimRuntimeOutputLines();
+        }
+        scheduleRuntimeOutputRender();
+      }
+
+      function suppressRuntimeOutput() {
+        if (!runtimeOutputSuppressed) {
+          runtimeOutputSuppressed = true;
+          appendRuntimeOutputEntry("[Further runtime output suppressed.]\n");
+        }
+      }
+
+      function appendRuntimeOutput(text, newline = false) {
+        if (runtimeOutputSuppressed) {
+          return;
+        }
+        if (runtimeOutputMessageCount >= maxRuntimeOutputMessages ||
+            runtimeOutputCharacterCount >= maxRuntimeOutputCharacters) {
+          suppressRuntimeOutput();
+          return;
+        }
+
+        const message = `${String(text)}${newline ? "\n" : ""}`;
+        const remainingCharacters = maxRuntimeOutputCharacters - runtimeOutputCharacterCount;
+        const visibleMessage = message.slice(0, remainingCharacters);
+        runtimeOutputMessageCount++;
+        runtimeOutputCharacterCount += visibleMessage.length;
+
+        const lineCount = countRuntimeOutputLines(visibleMessage);
+        const boundedMessage = lineCount > maxRuntimeOutputLines
+          ? `[Earlier lines omitted]\n${keepLastRuntimeOutputLines(visibleMessage, maxRuntimeOutputLines - 1)}`
+          : visibleMessage;
+        appendRuntimeOutputEntry(boundedMessage);
+
+        if (visibleMessage.length < message.length ||
+            runtimeOutputMessageCount >= maxRuntimeOutputMessages ||
+            runtimeOutputCharacterCount >= maxRuntimeOutputCharacters) {
+          suppressRuntimeOutput();
+        }
+      }
+
+      function clearRuntimeOutput() {
+        if (runtimeOutputFrame !== undefined) {
+          cancelAnimationFrame(runtimeOutputFrame);
+          runtimeOutputFrame = undefined;
+        }
+        runtimeOutputLines = [];
+        runtimeOutputLineCount = 0;
+        runtimeOutputMessageCount = 0;
+        runtimeOutputCharacterCount = 0;
+        runtimeOutputSuppressed = false;
+        runtimeStdout.replaceChildren();
+      }
+
+      function setExecutionIndicator(running) {
+        runButton.textContent = running ? "Stop" : "Run";
+        runButton.classList.toggle("is-running", running);
+        runningIndicator.hidden = !running;
+        document.title = running ? `Running | ${originalPageTitle}` : originalPageTitle;
+      }
+
+      function finishExecution(vm, message) {
+        if (executionVM !== vm) {
+          return;
+        }
+        executionStopped = true;
+        if (executionFrame !== undefined) {
+          cancelAnimationFrame(executionFrame);
+          executionFrame = undefined;
+        }
+        executionVM = undefined;
+        setExecutionIndicator(false);
+        vm.delete();
+        runButton.disabled = false;
+        compileButton.disabled = false;
+        status.textContent = message;
+      }
+
+      function stopExecution() {
+        if (executionVM) {
+          finishExecution(executionVM, "Execution stopped.");
+        }
+      }
+
+      async function startExecution() {
+        if (!activeFile || !models.has(activeFile)) {
+          status.textContent = "Open a file before running.";
+          return;
+        }
+        const entryModule = getModuleName(activeFile);
+        compileButton.disabled = true;
+        runButton.disabled = true;
+        status.textContent = "Compiling workspace...";
+        clearRuntimeOutput();
+        runtimeOutput.hidden = true;
+
+        let vm;
+        try {
+          const { bytecodes, hasErrors, messages } = await compileWorkspace();
+          compilerMessages.textContent = messages.join("\n");
+          if (hasErrors) {
+            compilerAssembly.replaceChildren();
+            compilerOutput.hidden = false;
+            status.textContent = "Compilation failed.";
+            return;
+          }
+          if (!bytecodes.has(entryModule)) {
+            throw new Error(`No bytecode was generated for module "${entryModule}".`);
+          }
+
+          compilerAssembly.replaceChildren();
+          compilerOutput.hidden = messages.length === 0;
+          runtimeOutput.hidden = false;
+          const { VM } = await initializeVM();
+          vm = new VM();
+          vm.maxIterationsPerStep = 5000;
+          vm.importer = moduleName => bytecodes.get(moduleName);
+          vm.registerNative("print", (_thread, _native, text) => appendRuntimeOutput(text));
+          vm.registerNative("println", (_thread, _native, text) => appendRuntimeOutput(text, true));
+          vm.logger = (_thread, instruction, message) => {
+            appendRuntimeOutput(`VM ${instruction}: ${message}\n`);
+          };
+
+          const script = vm.loadScript(bytecodes.get(entryModule));
+          if (!script) {
+            throw new Error(`Failed to load module "${entryModule}".`);
+          }
+          const thread = vm.runThread(script);
+          if (!thread) {
+            throw new Error(`Failed to start module "${entryModule}".`);
+          }
+
+          executionVM = vm;
+          executionStopped = false;
+          setExecutionIndicator(true);
+          runButton.disabled = false;
+          status.textContent = "Running...";
+
+          const stepMs = 16;
+          const maxCatchUpSteps = 5;
+          let previousTime = performance.now();
+          let lag = 0;
+          const tickFrame = now => {
+            if (executionStopped || executionVM !== vm) {
+              return;
+            }
+            try {
+              lag += now - previousTime;
+              previousTime = now;
+              let updates = 0;
+              while (lag >= stepMs && updates < maxCatchUpSteps && !executionStopped) {
+                if (!vm.tick(stepMs)) {
+                  finishExecution(vm, "Execution completed.");
+                  return;
+                }
+                lag -= stepMs;
+                updates++;
+              }
+              if (lag >= stepMs) {
+                lag %= stepMs;
+              }
+              executionFrame = requestAnimationFrame(tickFrame);
+            } catch (error) {
+              appendRuntimeOutput(`${error instanceof Error ? error.message : String(error)}\n`);
+              finishExecution(vm, "Execution failed.");
+            }
+          };
+          executionFrame = requestAnimationFrame(tickFrame);
+        } catch (error) {
+          if (vm) {
+            if (executionVM === vm) {
+              finishExecution(vm, "Execution failed.");
+            } else {
+              vm.delete();
+            }
+          }
+          compilerMessages.textContent = error instanceof Error ? error.message : String(error);
+          compilerAssembly.replaceChildren();
+          compilerOutput.hidden = false;
+          runtimeOutput.hidden = true;
+          status.textContent = "Execution failed.";
+        } finally {
+          compileButton.disabled = false;
+          if (!executionVM) {
+            setExecutionIndicator(false);
+            runButton.disabled = false;
+          }
+        }
+      }
+
       function isDirty(file) {
         return models.get(file).getValue() !== originalContents.get(file);
       }
@@ -648,6 +987,7 @@ function find_ceil_sqrt(target: int): SearchReport {
       }
 
       function resetWorkspace() {
+        stopExecution();
         if (editor) {
           editor.setModel(null);
         }
@@ -739,6 +1079,13 @@ function find_ceil_sqrt(target: int): SearchReport {
       });
       document.getElementById("adv-editor-reset").addEventListener("click", resetWorkspace);
       compileButton.addEventListener("click", compileActiveFile);
+      runButton.addEventListener("click", () => {
+        if (executionVM) {
+          stopExecution();
+        } else {
+          startExecution();
+        }
+      });
     }, () => {
       status.textContent = "The code editor failed to load. Check your connection and reload the page.";
     });
