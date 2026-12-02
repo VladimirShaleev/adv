@@ -57,7 +57,9 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         "${PROJECT_SOURCE_DIR}/build/wasm-debug/adv-dist/adv-js.esm")
 else()
     set(ADV_DOC_COMPILER_EXTENSIONS mjs)
-    set(ADV_DOC_COMPILER_DISTS "${CMAKE_CURRENT_LIST_DIR}")
+    set(ADV_DOC_COMPILER_DISTS
+        "${CMAKE_CURRENT_LIST_DIR}/vm-js.esm"
+        "${CMAKE_CURRENT_LIST_DIR}/adv-js.esm")
 endif()
 set(ADV_DOC_COMPILER_FILES)
 foreach(ADV_DOC_COMPILER_EXTENSION IN LISTS ADV_DOC_COMPILER_EXTENSIONS)
