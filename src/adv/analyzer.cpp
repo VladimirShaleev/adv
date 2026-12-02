@@ -169,6 +169,17 @@ void Analyzer::resolveSymbols() {
             node->parent = parent;
             acceptNode(node->member_access.target, node);
         }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
+            node->parent = parent;
+            acceptNode(node->array_get_expr.array, node);
+            acceptNode(node->array_get_expr.index, node);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
+            node->parent = parent;
+            acceptNode(node->array_set_stmt.array, node);
+            acceptNode(node->array_set_stmt.index, node);
+            acceptNode(node->array_set_stmt.value, node);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) { node->parent = parent; }
         void visit(adv_node_t* node, Tag<ADV_NODE_INT_LITERAL>) { node->parent = parent; }
         void visit(adv_node_t* node, Tag<ADV_NODE_FLOAT_LITERAL>) { node->parent = parent; }
@@ -758,6 +769,56 @@ void Analyzer::resolveTypes() {
             }
             ctx.log<ADV_STATUS_E3049>(options, node->location, targetTypeHandle, node->member_access.member);
         }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
+            const auto arrayType = acceptNode(node->array_get_expr.array);
+            const auto indexType = acceptNode(node->array_get_expr.index);
+            if (arrayType == Undefined || indexType == Undefined) {
+                return;
+            }
+
+            const auto arraySymbol = symbolTable.getSymbol(arrayType);
+            if (!arraySymbol || arraySymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
+                ctx.log<ADV_STATUS_E3050>(options, node->location, arrayType);
+                return;
+            }
+            const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
+            if (indexType != intType) {
+                ctx.log<ADV_STATUS_E3051>(options, node->array_get_expr.index->location, indexType);
+                return;
+            }
+            node->resolved_type = arraySymbol->type;
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
+            const auto arrayType = acceptNode(node->array_set_stmt.array);
+            const auto indexType = acceptNode(node->array_set_stmt.index);
+            const auto valueType = acceptNode(node->array_set_stmt.value);
+            if (arrayType == Undefined || indexType == Undefined || valueType == Undefined) {
+                return;
+            }
+
+            const auto arraySymbol = symbolTable.getSymbol(arrayType);
+            if (!arraySymbol || arraySymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
+                ctx.log<ADV_STATUS_E3050>(options, node->location, arrayType);
+                return;
+            }
+            const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
+            if (indexType != intType) {
+                ctx.log<ADV_STATUS_E3051>(options, node->array_set_stmt.index->location, indexType);
+                return;
+            }
+
+            const auto elementType = arraySymbol->type;
+            if (valueType != elementType) {
+                const auto result = analyzer.getCastResult(valueType, elementType, false);
+                if (result == CastResult::WarningTruncate) {
+                    ctx.log<ADV_STATUS_W2005>(options, node->location, valueType, elementType);
+                } else if (result == CastResult::ErrorForbidden) {
+                    ctx.log<ADV_STATUS_E3024>(options, node->location, valueType, elementType);
+                    return;
+                }
+                node->array_set_stmt.value = analyzer.promoteCastNode(node->array_set_stmt.value, elementType);
+            }
+        }
         void visitChildrens(adv_node_t* node) {
             analyzer.visitStmtsWithRules(node, [this](auto node, auto /* parent */) { acceptNode(node); });
         }
@@ -831,7 +892,7 @@ void Analyzer::resolveSlots() {
                 while (root->type == ADV_NODE_MEMBER_ACCESS) {
                     root = root->member_access.target;
                 }
-                if (root->type == ADV_NODE_CALL_EXPR) {
+                if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_ARRAY_GET_EXPR) {
                     auto type = symbolTable.getSymbol(root->resolved_type);
                     if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE && calculateStructureSlots(type, nullptr)) {
                         auto& frame = analyzer.currFrame();
@@ -840,6 +901,15 @@ void Analyzer::resolveSlots() {
                 }
             }
             acceptNode(node->member_access.target);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
+            acceptNode(node->array_get_expr.array);
+            acceptNode(node->array_get_expr.index);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
+            acceptNode(node->array_set_stmt.array);
+            acceptNode(node->array_set_stmt.index);
+            acceptNode(node->array_set_stmt.value);
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_EXPLICIT_CAST_EXPR>) { acceptNode(node->cast_expr.operand); }
         void visit(adv_node_t* node, Tag<ADV_NODE_IF_STMT>) {

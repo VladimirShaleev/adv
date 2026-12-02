@@ -137,6 +137,10 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Unknown type '{}' in declaration of structure field '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3049) {
         str = fmt::format("Type '{}' does not have field '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3050) {
+        str = fmt::format("Array get/set requires an array value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3051) {
+        str = fmt::format("Array get/set index must have type 'int', got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

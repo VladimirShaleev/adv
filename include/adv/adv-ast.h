@@ -44,24 +44,26 @@ typedef enum
     ADV_NODE_YIELD_STMT         = 13, /**< `yield`: yield statement (no additional union payload). */
     ADV_NODE_WAIT_STMT          = 14, /**< `wait expr`: expr_stmt. */
     ADV_NODE_EXPR_STMT          = 15, /**< Expression statement: expr_stmt. */
+    ADV_NODE_ARRAY_GET_EXPR     = 16, /**< `array get index`: array_get_expr. */
+    ADV_NODE_ARRAY_SET_STMT     = 17, /**< `array set index of value`: array_set_stmt. */
 
     /* Expressions and operations */
-    ADV_NODE_IMPLICIT_CAST_EXPR = 16, /**< Implicit type conversion node inserted during semantic analysis. */
-    ADV_NODE_EXPLICIT_CAST_EXPR = 17, /**< `expr AS type`: explicit cast_expr. */
-    ADV_NODE_IDENTIFIER_EXPR    = 18, /**< Identifier reference expression: id_expr. */
-    ADV_NODE_ASSIGN_EXPR        = 19, /**< `target = val`: assign_expr. */
-    ADV_NODE_BINARY_EXPR        = 20, /**< `a + b`, `a == b`: binary_expr. */
-    ADV_NODE_UNARY_EXPR         = 21, /**< `-a`, `!a`: unary_expr. */
-    ADV_NODE_CALL_EXPR          = 22, /**< `func(a, b)` or `coroutine[a, b]`: call_expr. */
-    ADV_NODE_MEMBER_ACCESS      = 23, /**< `obj.field`: member_access. */
+    ADV_NODE_IMPLICIT_CAST_EXPR = 18, /**< Implicit type conversion node inserted during semantic analysis. */
+    ADV_NODE_EXPLICIT_CAST_EXPR = 19, /**< `expr AS type`: explicit cast_expr. */
+    ADV_NODE_IDENTIFIER_EXPR    = 20, /**< Identifier reference expression: id_expr. */
+    ADV_NODE_ASSIGN_EXPR        = 21, /**< `target = val`: assign_expr. */
+    ADV_NODE_BINARY_EXPR        = 22, /**< `a + b`, `a == b`: binary_expr. */
+    ADV_NODE_UNARY_EXPR         = 23, /**< `-a`, `!a`: unary_expr. */
+    ADV_NODE_CALL_EXPR          = 24, /**< `func(a, b)` or `coroutine[a, b]`: call_expr. */
+    ADV_NODE_MEMBER_ACCESS      = 25, /**< `obj.field`: member_access. */
 
     /* Literals */
-    ADV_NODE_BOOL_LITERAL       = 24, /**< Boolean literal: bool_val. */
-    ADV_NODE_INT_LITERAL        = 25, /**< 32-bit signed integer literal: int_val. */
-    ADV_NODE_FLOAT_LITERAL      = 26, /**< 32-bit floating-point literal: float_val. */
-    ADV_NODE_STRING_LITERAL     = 27, /**< String literal handle: str_val. */
+    ADV_NODE_BOOL_LITERAL       = 26, /**< Boolean literal: bool_val. */
+    ADV_NODE_INT_LITERAL        = 27, /**< 32-bit signed integer literal: int_val. */
+    ADV_NODE_FLOAT_LITERAL      = 28, /**< 32-bit floating-point literal: float_val. */
+    ADV_NODE_STRING_LITERAL     = 29, /**< String literal handle: str_val. */
 
-    ADV_NODE_COUNT_ENUMS        = 28, /**< Count of constants in the enumeration. */
+    ADV_NODE_COUNT_ENUMS        = 30, /**< Count of constants in the enumeration. */
     ADV_NODE_MAX_ENUM           = 0x7FFFFFFF /**< Max value of enum (not used). */
 } adv_node_type_t;
 
@@ -277,6 +279,25 @@ struct adv_node_t
             vm_string_h  member;     /**< Member field name string handle. */
             adv_symbol_h symbol;     /**< Handle to the resolved field symbol. */
         } member_access; /**< Member access expression payload. */
+
+        /**
+         * @brief Payload for reading an array element.
+         **/
+        struct
+        {
+            adv_node_t* array; /**< Array expression. */
+            adv_node_t* index; /**< Element index expression. */
+        } array_get_expr; /**< Array get expression payload. */
+
+        /**
+         * @brief Payload for replacing an array element.
+         **/
+        struct
+        {
+            adv_node_t* array; /**< Array expression. */
+            adv_node_t* index; /**< Element index expression. */
+            adv_node_t* value; /**< Value to store in the element. */
+        } array_set_stmt; /**< Array set statement payload. */
 
         adv_bool_t    bool_val;    /**< Boolean literal value. */
         adv_sint32_t  int_val;     /**< Integer literal value. */

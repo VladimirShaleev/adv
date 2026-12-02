@@ -551,6 +551,19 @@ struct CodeGenVisitor {
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) { emitMemberAccess(node, false, node); }
+    void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
+        acceptNode(node->array_get_expr.array);
+        acceptNode(node->array_get_expr.index);
+        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+        code.emitString(ctx.intern("__builtin_array_get"));
+    }
+    void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
+        acceptNode(node->array_set_stmt.array);
+        acceptNode(node->array_set_stmt.index);
+        emitCallArgument(node->array_set_stmt.value);
+        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+        code.emitString(ctx.intern("__builtin_array_set"));
+    }
     void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) {
         code.emitByte(node->bool_val ? VM_OPCODE_PUSH_TRUE : VM_OPCODE_PUSH_FALSE);
     }
@@ -599,6 +612,10 @@ struct CodeGenVisitor {
             acceptNode(node);
             return;
         }
+        if (root->type == ADV_NODE_ARRAY_GET_EXPR) {
+            acceptNode(node);
+            return;
+        }
         if (root->type != ADV_NODE_IDENTIFIER_EXPR) {
             assert(!"unsupported structure argument expression");
             return;
@@ -640,7 +657,7 @@ struct CodeGenVisitor {
             members.push_back(root);
             root = root->member_access.target;
         }
-        if (root->type == ADV_NODE_CALL_EXPR) {
+        if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_ARRAY_GET_EXPR) {
             std::reverse(members.begin(), members.end());
             emitCallMemberAccess(node, root, members);
             return;
@@ -838,6 +855,9 @@ adv_result_t Generator::gen() {
             std::ref(emitterExportStruct),
             std::ref(emitterExportFunc),
             std::ref(emitterExportNative));
+        if (_ctx.hasErrors()) {
+            return ADV_RESULT_COMPILATION_FAILED;
+        }
         Emitter emitterExport(_ctx, strings, data, exportTable);
         emitterExport.emitString(_ctx.rootModule());
         emitterExport.emitUint16(_ctx.rootFrameSlots());

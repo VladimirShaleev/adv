@@ -63,7 +63,7 @@ using namespace std::literals;
 }
 
 /* Keywords */
-%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF AS IF ELSE WHILE YIELD WAIT RETURN
+%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET AS IF ELSE WHILE YIELD WAIT RETURN
 
 /* Operators */
 %token EQ NE LE GE AND OR NOT ASHL ASHR LSHL LSHR UNARY
@@ -81,6 +81,7 @@ using namespace std::literals;
 %type <adv_node_t*>  var_decl
 %type <adv_node_t*>  expr
 %type <adv_node_t*>  assign_expr
+%type <adv_node_t*>  array_set_stmt
 %type <adv_node_t*>  call_expr
 %type <adv_node_t*>  if_stmt
 %type <adv_node_t*>  while_stmt
@@ -101,6 +102,7 @@ using namespace std::literals;
 
 /* Operator priorities */
 %right '='
+%left GET
 %left OR
 %left AND
 %nonassoc EQ NE
@@ -283,6 +285,7 @@ statement
     | function_decl                { $$ = $1; }
     | struct_decl                  { $$ = $1; }
     | assign_expr ';'              { $$ = $1; }
+    | array_set_stmt ';'           { $$ = $1; }
     | if_stmt                      { $$ = $1; }
     | while_stmt                   { $$ = $1; }
     | return_stmt ';'              { $$ = $1; }
@@ -297,6 +300,16 @@ statement
         auto st = alloc_node(@$, EXPR_STMT);
         st->expr_stmt.expr = $1;
         $$ = st;
+    }
+    ;
+
+array_set_stmt
+    : expr SET expr OF expr {
+        auto node = alloc_node(@$, ARRAY_SET_STMT);
+        node->array_set_stmt.array = $1;
+        node->array_set_stmt.index = $3;
+        node->array_set_stmt.value = $5;
+        $$ = node;
     }
     ;
 
@@ -423,6 +436,12 @@ expr
         auto node = alloc_node(@$, MEMBER_ACCESS);
         node->member_access.target = $1;
         node->member_access.member = intern($3);
+        $$ = node;
+    }
+    | expr GET expr {
+        auto node = alloc_node(@$, ARRAY_GET_EXPR);
+        node->array_get_expr.array = $1;
+        node->array_get_expr.index = $3;
         $$ = node;
     }
     | call_expr { 
