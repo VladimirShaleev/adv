@@ -51,18 +51,22 @@ set(DOXYGEN_HTML_EXTRA_STYLESHEET
     "${DOXYGEN_CSS}/doxygen-awesome-sidebar-only-darkmode-toggle.css"
     "${CMAKE_CURRENT_LIST_DIR}/adv-doc.css")
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(ADV_DOC_COMPILER_DIR "${PROJECT_SOURCE_DIR}/build/wasm-debug/adv-dist")
     set(ADV_DOC_COMPILER_EXTENSIONS mjs wasm)
+    set(ADV_DOC_COMPILER_DISTS
+        "${PROJECT_SOURCE_DIR}/build/wasm-debug/vm-dist/vm-js.esm"
+        "${PROJECT_SOURCE_DIR}/build/wasm-debug/adv-dist/adv-js.esm")
 else()
-    set(ADV_DOC_COMPILER_DIR "${CMAKE_CURRENT_LIST_DIR}")
     set(ADV_DOC_COMPILER_EXTENSIONS mjs)
+    set(ADV_DOC_COMPILER_DISTS "${CMAKE_CURRENT_LIST_DIR}")
 endif()
 set(ADV_DOC_COMPILER_FILES)
 foreach(ADV_DOC_COMPILER_EXTENSION IN LISTS ADV_DOC_COMPILER_EXTENSIONS)
-    set(ADV_DOC_COMPILER_FILE "${ADV_DOC_COMPILER_DIR}/adv-js.esm.${ADV_DOC_COMPILER_EXTENSION}")
-    if(EXISTS "${ADV_DOC_COMPILER_FILE}")
-        list(APPEND ADV_DOC_COMPILER_FILES "${ADV_DOC_COMPILER_FILE}")
-    endif()
+    foreach(ADV_DOC_COMPILER_DISTRIBUTION IN LISTS ADV_DOC_COMPILER_DISTS)
+        set(ADV_DOC_COMPILER_FILE "${ADV_DOC_COMPILER_DISTRIBUTION}.${ADV_DOC_COMPILER_EXTENSION}")
+        if(EXISTS "${ADV_DOC_COMPILER_FILE}")
+            list(APPEND ADV_DOC_COMPILER_FILES "${ADV_DOC_COMPILER_FILE}")
+        endif()
+    endforeach()
 endforeach()
 set(DOXYGEN_HTML_EXTRA_FILES
     "${DOXYGEN_CSS}/doxygen-awesome-darkmode-toggle.js"

@@ -8,7 +8,12 @@ virtual machine. Try editing this example in the browser:
   <div class="adv-playground-toolbar">
     <span class="adv-playground-title">Adv workspace</span>
     <div class="adv-playground-actions">
+      <span class="adv-playground-running" id="adv-editor-running" hidden aria-hidden="true">
+        <span class="adv-playground-running-dot"></span>
+        Running
+      </span>
       <button class="adv-playground-button" id="adv-editor-compile" type="button">Compile</button>
+      <button class="adv-playground-button" id="adv-editor-run" type="button">Run</button>
       <button class="adv-playground-button" id="adv-editor-reset" type="button">Reset</button>
     </div>
   </div>
@@ -44,6 +49,10 @@ virtual machine. Try editing this example in the browser:
 0E 1F BA 0E</pre>
     </div>
   </div>
+  <section class="adv-runtime-output" id="adv-runtime-output" hidden aria-labelledby="adv-runtime-output-heading">
+    <h3 id="adv-runtime-output-heading">Program output</h3>
+    <pre id="adv-runtime-stdout" role="log" aria-live="polite"></pre>
+  </section>
   <dialog class="adv-confirm-dialog" id="adv-delete-file-dialog" aria-labelledby="adv-delete-file-message">
     <form class="adv-confirm-dialog-form">
       <p id="adv-delete-file-message"></p>

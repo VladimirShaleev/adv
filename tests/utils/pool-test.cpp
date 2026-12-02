@@ -83,6 +83,18 @@ TEST(Pool, ReusesHandlesReleasedOutOfOrder) {
     EXPECT_EQ(pool.size(), 4u);
 }
 
+TEST(Pool, ReusesHandlesWithIncrementingIndex) {
+    Pool<TrivialValue, IncreaseIndex> pool(2);
+    const auto original = pool.obtain();
+
+    pool.release(original);
+
+    const auto reused = pool.obtain();
+    EXPECT_NE(reused.handle, original.handle);
+    EXPECT_TRUE(pool.contains(reused));
+    EXPECT_FALSE(pool.contains(original));
+}
+
 TEST(Pool, FindsHandleForObjectPointer) {
     Pool<TrivialValue> pool(2);
     const auto first = pool.obtain();

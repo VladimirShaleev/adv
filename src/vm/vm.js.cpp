@@ -39,7 +39,7 @@ public:
 
     ~VM() { vm_destroy(_vm); }
 
-    void tick(vm_uint32_t elapsedMs) { vm_tick(_vm, elapsedMs); }
+    bool tick(vm_uint32_t elapsedMs) { return !!vm_tick(_vm, elapsedMs); }
 
     [[nodiscard]] std::optional<vm_script_h> loadScript(const Bytecode& code) {
         const auto buffer = readByteBuffer(code);
@@ -97,6 +97,15 @@ public:
         _importer = std::move(callback);
         vm_set_importer(_vm, &VM::importCallback, this);
         vm_set_release_import(_vm, &VM::releaseImportCallbackT, this);
+    }
+
+    [[nodiscard]] vm_uint32_t getMaxIterationsPerStep() const noexcept { return vm_get_max_iterations_per_step(_vm); }
+
+    void setMaxIterationsPerStep(vm_uint32_t maxIterations) noexcept {
+        if (maxIterations <= 0) {
+            throwError("RangeError", "Maximum iterations per step must be greater than zero");
+        }
+        vm_set_max_iterations_per_step(_vm, maxIterations);
     }
 
     [[nodiscard]] LoggerCallback getLogger() const noexcept { return _logger; }
@@ -273,5 +282,6 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
         .function("registerNative(name, func)", &VM::registerNative)
         .function("unregisterNative(native)", &VM::unregisterNative)
         .property("importer", &VM::getImporter, &VM::setImporter)
+        .property("maxIterationsPerStep", &VM::getMaxIterationsPerStep, &VM::setMaxIterationsPerStep)
         .property("logger", &VM::getLogger, &VM::setLogger);
 }

@@ -136,7 +136,7 @@ public:
         }
         std::memset((void*)&value.obj, 0, sizeof(value_type));
         value.handle = Undefined;
-        _handles[--_head] = handle;
+        _handles[--_head] = unpackedHandle;
     }
 
     [[nodiscard]] handle_type handle(const value_type* value) const noexcept {
