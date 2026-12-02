@@ -99,9 +99,11 @@ typedef enum
     ADV_STATUS_E3047       = 3047, /**< Symbol requires too many stack slots. */
     ADV_STATUS_E3048       = 3048, /**< Unknown type in structure field declaration. */
     ADV_STATUS_E3049       = 3049, /**< Type does not contain the requested field. */
-    ADV_STATUS_E3050       = 3050, /**< Array get/set requires an array value. */
-    ADV_STATUS_E3051       = 3051, /**< Array get/set index must be an integer. */
-    ADV_STATUS_COUNT_ENUMS = 59, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3050       = 3050, /**< Collection get/set requires an array or map value. */
+    ADV_STATUS_E3051       = 3051, /**< Array index must be an integer. */
+    ADV_STATUS_E3052       = 3052, /**< Map key must have a primitive type. */
+    ADV_STATUS_E3053       = 3053, /**< Map key type does not match the map declaration. */
+    ADV_STATUS_COUNT_ENUMS = 61, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 

@@ -138,9 +138,13 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3049) {
         str = fmt::format("Type '{}' does not have field '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3050) {
-        str = fmt::format("Array get/set requires an array value, got '{}'", args...);
+        str = fmt::format("Collection get/set requires an array or map value, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3051) {
-        str = fmt::format("Array get/set index must have type 'int', got '{}'", args...);
+        str = fmt::format("Array index must have type 'int', got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3052) {
+        str = fmt::format("Map key must have a primitive type, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3053) {
+        str = fmt::format("Map key must have type '{}', got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

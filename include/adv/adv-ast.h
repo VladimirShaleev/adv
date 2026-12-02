@@ -44,8 +44,8 @@ typedef enum
     ADV_NODE_YIELD_STMT         = 13, /**< `yield`: yield statement (no additional union payload). */
     ADV_NODE_WAIT_STMT          = 14, /**< `wait expr`: expr_stmt. */
     ADV_NODE_EXPR_STMT          = 15, /**< Expression statement: expr_stmt. */
-    ADV_NODE_ARRAY_GET_EXPR     = 16, /**< `array get index`: array_get_expr. */
-    ADV_NODE_ARRAY_SET_STMT     = 17, /**< `array set index of value`: array_set_stmt. */
+    ADV_NODE_COLLECTION_GET_EXPR = 16, /**< `collection get key`: collection_get_expr. */
+    ADV_NODE_COLLECTION_SET_STMT = 17, /**< `collection set key of value`: collection_set_stmt. */
 
     /* Expressions and operations */
     ADV_NODE_IMPLICIT_CAST_EXPR = 18, /**< Implicit type conversion node inserted during semantic analysis. */
@@ -62,7 +62,6 @@ typedef enum
     ADV_NODE_INT_LITERAL        = 27, /**< 32-bit signed integer literal: int_val. */
     ADV_NODE_FLOAT_LITERAL      = 28, /**< 32-bit floating-point literal: float_val. */
     ADV_NODE_STRING_LITERAL     = 29, /**< String literal handle: str_val. */
-
     ADV_NODE_COUNT_ENUMS        = 30, /**< Count of constants in the enumeration. */
     ADV_NODE_MAX_ENUM           = 0x7FFFFFFF /**< Max value of enum (not used). */
 } adv_node_type_t;
@@ -280,24 +279,22 @@ struct adv_node_t
             adv_symbol_h symbol;     /**< Handle to the resolved field symbol. */
         } member_access; /**< Member access expression payload. */
 
-        /**
-         * @brief Payload for reading an array element.
-         **/
+        /** @brief Collection get expression payload. */
         struct
         {
-            adv_node_t* array; /**< Array expression. */
-            adv_node_t* index; /**< Element index expression. */
-        } array_get_expr; /**< Array get expression payload. */
+            adv_node_t* collection; /**< Array or map expression. */
+            adv_node_t* key; /**< Array index or map key expression. */
+            adv_bool_t  is_map; /**< True when the collection is a map. */
+        } collection_get_expr; /**< Collection get expression payload. */
 
-        /**
-         * @brief Payload for replacing an array element.
-         **/
+        /** @brief Collection set statement payload. */
         struct
         {
-            adv_node_t* array; /**< Array expression. */
-            adv_node_t* index; /**< Element index expression. */
+            adv_node_t* collection; /**< Array or map expression. */
+            adv_node_t* key; /**< Array index or map key expression. */
             adv_node_t* value; /**< Value to store in the element. */
-        } array_set_stmt; /**< Array set statement payload. */
+            adv_bool_t  is_map; /**< True when the collection is a map. */
+        } collection_set_stmt; /**< Collection set statement payload. */
 
         adv_bool_t    bool_val;    /**< Boolean literal value. */
         adv_sint32_t  int_val;     /**< Integer literal value. */

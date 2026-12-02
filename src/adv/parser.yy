@@ -81,7 +81,7 @@ using namespace std::literals;
 %type <adv_node_t*>  var_decl
 %type <adv_node_t*>  expr
 %type <adv_node_t*>  assign_expr
-%type <adv_node_t*>  array_set_stmt
+%type <adv_node_t*>  collection_set_stmt
 %type <adv_node_t*>  call_expr
 %type <adv_node_t*>  if_stmt
 %type <adv_node_t*>  while_stmt
@@ -285,7 +285,7 @@ statement
     | function_decl                { $$ = $1; }
     | struct_decl                  { $$ = $1; }
     | assign_expr ';'              { $$ = $1; }
-    | array_set_stmt ';'           { $$ = $1; }
+    | collection_set_stmt ';'      { $$ = $1; }
     | if_stmt                      { $$ = $1; }
     | while_stmt                   { $$ = $1; }
     | return_stmt ';'              { $$ = $1; }
@@ -303,12 +303,13 @@ statement
     }
     ;
 
-array_set_stmt
+collection_set_stmt
     : expr SET expr OF expr {
-        auto node = alloc_node(@$, ARRAY_SET_STMT);
-        node->array_set_stmt.array = $1;
-        node->array_set_stmt.index = $3;
-        node->array_set_stmt.value = $5;
+        auto node = alloc_node(@$, COLLECTION_SET_STMT);
+        node->collection_set_stmt.collection = $1;
+        node->collection_set_stmt.key = $3;
+        node->collection_set_stmt.value = $5;
+        node->collection_set_stmt.is_map = false;
         $$ = node;
     }
     ;
@@ -439,9 +440,10 @@ expr
         $$ = node;
     }
     | expr GET expr {
-        auto node = alloc_node(@$, ARRAY_GET_EXPR);
-        node->array_get_expr.array = $1;
-        node->array_get_expr.index = $3;
+        auto node = alloc_node(@$, COLLECTION_GET_EXPR);
+        node->collection_get_expr.collection = $1;
+        node->collection_get_expr.key = $3;
+        node->collection_get_expr.is_map = false;
         $$ = node;
     }
     | call_expr { 

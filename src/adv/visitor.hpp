@@ -84,11 +84,11 @@ Visitor accept(adv_node_t* node, Args&&... args) {
         case ADV_NODE_MEMBER_ACCESS:
             visitor.visit(node, Tag<ADV_NODE_MEMBER_ACCESS>{});
             break;
-        case ADV_NODE_ARRAY_GET_EXPR:
-            visitor.visit(node, Tag<ADV_NODE_ARRAY_GET_EXPR>{});
+        case ADV_NODE_COLLECTION_GET_EXPR:
+            visitor.visit(node, Tag<ADV_NODE_COLLECTION_GET_EXPR>{});
             break;
-        case ADV_NODE_ARRAY_SET_STMT:
-            visitor.visit(node, Tag<ADV_NODE_ARRAY_SET_STMT>{});
+        case ADV_NODE_COLLECTION_SET_STMT:
+            visitor.visit(node, Tag<ADV_NODE_COLLECTION_SET_STMT>{});
             break;
         case ADV_NODE_BOOL_LITERAL:
             visitor.visit(node, Tag<ADV_NODE_BOOL_LITERAL>{});

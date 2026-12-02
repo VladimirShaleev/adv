@@ -3,7 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -103,6 +105,149 @@ TEST(Compiler, ExportsOnlyGlobalStructures) {
     ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
     EXPECT_NE(output.find("struct Global { child: Child; }"), std::string::npos);
     EXPECT_EQ(output.find("struct Local"), std::string::npos);
+}
+
+TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; y: int; }\n"
+        "var bool_values: map bool of int;\n"
+        "var int_values: map int of int;\n"
+        "var float_values: map float of int;\n"
+        "var string_values: map string of Point;\n"
+        "var array_values: array int;\n"
+        "var bool_key: bool;\n"
+        "var int_key: int;\n"
+        "var float_key: float;\n"
+        "var string_key: string = \"key\";\n"
+        "var array_value: int = array_values get 0;\n"
+        "array_values set 0 of array_value;\n"
+        "var bool_value: int = bool_values get bool_key;\n"
+        "var int_value: int = int_values get int_key;\n"
+        "var float_value: int = float_values get float_key;\n"
+        "var point: Point = string_values get string_key;\n"
+        "string_values set string_key of point;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto arrayGetCollection = output.find("push_global array_values");
+    const auto arrayGetCall = output.find("call __builtin_collection_get", arrayGetCollection);
+    const auto arraySetCollection = output.find("push_global array_values", arrayGetCall);
+    const auto arraySetCall = output.find("call __builtin_collection_set", arraySetCollection);
+    const auto getCollection = output.find("push_global string_values");
+    const auto getKey = output.find("push_global string_key", getCollection);
+    const auto getCall = output.find("call __builtin_collection_get", getKey);
+    const auto storeY = output.find("pop_global point.y", getCall);
+    const auto storeX = output.find("pop_global point.x", storeY);
+    const auto setCollection = output.find("push_global string_values", storeX);
+    const auto setKey = output.find("push_global string_key", setCollection);
+    const auto setX = output.find("push_global point.x", setKey);
+    const auto setY = output.find("push_global point.y", setX);
+    const auto setCall = output.find("call __builtin_collection_set", setY);
+    EXPECT_NE(output.find("call __builtin_collection_get"), std::string::npos);
+    ASSERT_NE(arrayGetCollection, std::string::npos);
+    ASSERT_NE(arrayGetCall, std::string::npos);
+    ASSERT_NE(arraySetCollection, std::string::npos);
+    EXPECT_NE(arraySetCall, std::string::npos);
+    ASSERT_NE(getCollection, std::string::npos);
+    ASSERT_NE(getKey, std::string::npos);
+    ASSERT_NE(getCall, std::string::npos);
+    ASSERT_NE(storeY, std::string::npos);
+    ASSERT_NE(storeX, std::string::npos);
+    ASSERT_NE(setCollection, std::string::npos);
+    ASSERT_NE(setKey, std::string::npos);
+    ASSERT_NE(setX, std::string::npos);
+    ASSERT_NE(setY, std::string::npos);
+    EXPECT_NE(setCall, std::string::npos);
+}
+
+TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
+    constexpr char sourceText[] =
+        "var values: map string of int;\n"
+        "var value: int = values get 0;\n"
+        "values set 0 of value;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3053;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsNonPrimitiveMapKeyExpressions) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; }\n"
+        "var points: array Point;\n"
+        "var values: map int of int;\n"
+        "var value: int = values get (points get 0);\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3052;
+    }));
+    adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, FlattensAssignmentsToStructsImportedFromBinary) {

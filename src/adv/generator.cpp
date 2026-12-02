@@ -551,18 +551,18 @@ struct CodeGenVisitor {
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) { emitMemberAccess(node, false, node); }
-    void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
-        acceptNode(node->array_get_expr.array);
-        acceptNode(node->array_get_expr.index);
-        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-        code.emitString(ctx.intern("__builtin_array_get"));
+    void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
+        acceptNode(node->collection_get_expr.collection);
+        acceptNode(node->collection_get_expr.key);
+        code.emitByte(VM_OPCODE_CALL_BY_NAME);
+        code.emitString(ctx.intern("__builtin_collection_get"));
     }
-    void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
-        acceptNode(node->array_set_stmt.array);
-        acceptNode(node->array_set_stmt.index);
-        emitCallArgument(node->array_set_stmt.value);
-        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-        code.emitString(ctx.intern("__builtin_array_set"));
+    void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
+        acceptNode(node->collection_set_stmt.collection);
+        acceptNode(node->collection_set_stmt.key);
+        emitCallArgument(node->collection_set_stmt.value);
+        code.emitByte(VM_OPCODE_CALL_BY_NAME);
+        code.emitString(ctx.intern("__builtin_collection_set"));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) {
         code.emitByte(node->bool_val ? VM_OPCODE_PUSH_TRUE : VM_OPCODE_PUSH_FALSE);
@@ -612,7 +612,7 @@ struct CodeGenVisitor {
             acceptNode(node);
             return;
         }
-        if (root->type == ADV_NODE_ARRAY_GET_EXPR) {
+        if (root->type == ADV_NODE_COLLECTION_GET_EXPR) {
             acceptNode(node);
             return;
         }
@@ -657,7 +657,7 @@ struct CodeGenVisitor {
             members.push_back(root);
             root = root->member_access.target;
         }
-        if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_ARRAY_GET_EXPR) {
+        if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR) {
             std::reverse(members.begin(), members.end());
             emitCallMemberAccess(node, root, members);
             return;

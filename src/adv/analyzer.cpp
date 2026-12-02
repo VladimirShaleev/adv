@@ -169,16 +169,16 @@ void Analyzer::resolveSymbols() {
             node->parent = parent;
             acceptNode(node->member_access.target, node);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
             node->parent = parent;
-            acceptNode(node->array_get_expr.array, node);
-            acceptNode(node->array_get_expr.index, node);
+            acceptNode(node->collection_get_expr.collection, node);
+            acceptNode(node->collection_get_expr.key, node);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
             node->parent = parent;
-            acceptNode(node->array_set_stmt.array, node);
-            acceptNode(node->array_set_stmt.index, node);
-            acceptNode(node->array_set_stmt.value, node);
+            acceptNode(node->collection_set_stmt.collection, node);
+            acceptNode(node->collection_set_stmt.key, node);
+            acceptNode(node->collection_set_stmt.value, node);
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) { node->parent = parent; }
         void visit(adv_node_t* node, Tag<ADV_NODE_INT_LITERAL>) { node->parent = parent; }
@@ -769,45 +769,77 @@ void Analyzer::resolveTypes() {
             }
             ctx.log<ADV_STATUS_E3049>(options, node->location, targetTypeHandle, node->member_access.member);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
-            const auto arrayType = acceptNode(node->array_get_expr.array);
-            const auto indexType = acceptNode(node->array_get_expr.index);
-            if (arrayType == Undefined || indexType == Undefined) {
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
+            const auto collectionType = acceptNode(node->collection_get_expr.collection);
+            const auto keyType = acceptNode(node->collection_get_expr.key);
+            if (collectionType == Undefined || keyType == Undefined) {
                 return;
             }
 
-            const auto arraySymbol = symbolTable.getSymbol(arrayType);
-            if (!arraySymbol || arraySymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
-                ctx.log<ADV_STATUS_E3050>(options, node->location, arrayType);
+            const auto collectionSymbol = symbolTable.getSymbol(collectionType);
+            if (!collectionSymbol ||
+                (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
+                ctx.log<ADV_STATUS_E3050>(options, node->location, collectionType);
                 return;
             }
-            const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
-            if (indexType != intType) {
-                ctx.log<ADV_STATUS_E3051>(options, node->array_get_expr.index->location, indexType);
-                return;
+            if (collectionSymbol->kind == ADV_SYMBOL_KIND_ARRAY) {
+                const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
+                if (keyType != intType) {
+                    ctx.log<ADV_STATUS_E3051>(options, node->collection_get_expr.key->location, keyType);
+                    return;
+                }
+            } else {
+                const auto keySymbol = symbolTable.getSymbol(keyType);
+                if (!keySymbol || keySymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                    ctx.log<ADV_STATUS_E3052>(options, node->collection_get_expr.key->location, keyType);
+                    return;
+                }
+                const auto expectedKeyType = symbolTable.lookup(collectionSymbol->primitive_type);
+                if (keyType != expectedKeyType) {
+                    ctx.log<ADV_STATUS_E3053>(
+                        options, node->collection_get_expr.key->location, expectedKeyType, keyType);
+                    return;
+                }
+                node->collection_get_expr.is_map = true;
             }
-            node->resolved_type = arraySymbol->type;
+            node->resolved_type = collectionSymbol->type;
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
-            const auto arrayType = acceptNode(node->array_set_stmt.array);
-            const auto indexType = acceptNode(node->array_set_stmt.index);
-            const auto valueType = acceptNode(node->array_set_stmt.value);
-            if (arrayType == Undefined || indexType == Undefined || valueType == Undefined) {
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
+            const auto collectionType = acceptNode(node->collection_set_stmt.collection);
+            const auto keyType = acceptNode(node->collection_set_stmt.key);
+            const auto valueType = acceptNode(node->collection_set_stmt.value);
+            if (collectionType == Undefined || keyType == Undefined || valueType == Undefined) {
                 return;
             }
 
-            const auto arraySymbol = symbolTable.getSymbol(arrayType);
-            if (!arraySymbol || arraySymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
-                ctx.log<ADV_STATUS_E3050>(options, node->location, arrayType);
+            const auto collectionSymbol = symbolTable.getSymbol(collectionType);
+            if (!collectionSymbol ||
+                (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
+                ctx.log<ADV_STATUS_E3050>(options, node->location, collectionType);
                 return;
             }
-            const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
-            if (indexType != intType) {
-                ctx.log<ADV_STATUS_E3051>(options, node->array_set_stmt.index->location, indexType);
-                return;
+            if (collectionSymbol->kind == ADV_SYMBOL_KIND_ARRAY) {
+                const auto intType = symbolTable.lookup(VM_VALUE_TYPE_INT);
+                if (keyType != intType) {
+                    ctx.log<ADV_STATUS_E3051>(options, node->collection_set_stmt.key->location, keyType);
+                    return;
+                }
+            } else {
+                const auto keySymbol = symbolTable.getSymbol(keyType);
+                if (!keySymbol || keySymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                    ctx.log<ADV_STATUS_E3052>(options, node->collection_set_stmt.key->location, keyType);
+                    return;
+                }
+                const auto expectedKeyType = symbolTable.lookup(collectionSymbol->primitive_type);
+                if (keyType != expectedKeyType) {
+                    ctx.log<ADV_STATUS_E3053>(
+                        options, node->collection_set_stmt.key->location, expectedKeyType, keyType);
+                    return;
+                }
+                node->collection_set_stmt.is_map = true;
             }
 
-            const auto elementType = arraySymbol->type;
+            const auto elementType = collectionSymbol->type;
             if (valueType != elementType) {
                 const auto result = analyzer.getCastResult(valueType, elementType, false);
                 if (result == CastResult::WarningTruncate) {
@@ -816,7 +848,8 @@ void Analyzer::resolveTypes() {
                     ctx.log<ADV_STATUS_E3024>(options, node->location, valueType, elementType);
                     return;
                 }
-                node->array_set_stmt.value = analyzer.promoteCastNode(node->array_set_stmt.value, elementType);
+                node->collection_set_stmt.value =
+                    analyzer.promoteCastNode(node->collection_set_stmt.value, elementType);
             }
         }
         void visitChildrens(adv_node_t* node) {
@@ -892,7 +925,7 @@ void Analyzer::resolveSlots() {
                 while (root->type == ADV_NODE_MEMBER_ACCESS) {
                     root = root->member_access.target;
                 }
-                if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_ARRAY_GET_EXPR) {
+                if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR) {
                     auto type = symbolTable.getSymbol(root->resolved_type);
                     if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE && calculateStructureSlots(type, nullptr)) {
                         auto& frame = analyzer.currFrame();
@@ -902,14 +935,19 @@ void Analyzer::resolveSlots() {
             }
             acceptNode(node->member_access.target);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_GET_EXPR>) {
-            acceptNode(node->array_get_expr.array);
-            acceptNode(node->array_get_expr.index);
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
+            const auto type = symbolTable.getSymbol(node->resolved_type);
+            if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE && calculateStructureSlots(type, nullptr)) {
+                auto& frame = analyzer.currFrame();
+                frame.maxTemporarySlots = std::max<adv_uint32_t>(frame.maxTemporarySlots, type->slot_count);
+            }
+            acceptNode(node->collection_get_expr.collection);
+            acceptNode(node->collection_get_expr.key);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_ARRAY_SET_STMT>) {
-            acceptNode(node->array_set_stmt.array);
-            acceptNode(node->array_set_stmt.index);
-            acceptNode(node->array_set_stmt.value);
+        void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
+            acceptNode(node->collection_set_stmt.collection);
+            acceptNode(node->collection_set_stmt.key);
+            acceptNode(node->collection_set_stmt.value);
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_EXPLICIT_CAST_EXPR>) { acceptNode(node->cast_expr.operand); }
         void visit(adv_node_t* node, Tag<ADV_NODE_IF_STMT>) {
