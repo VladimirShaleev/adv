@@ -31,19 +31,18 @@ void verifyReturnedStructureField(vm_t vm, vm_thread_h thread, vm_native_h, vm_u
 }
 
 TEST(Compiler, GeneratesTextForRecursiveNestedFunctionAfterImport) {
-    constexpr char sourceText[] =
-        "import \"dependency.adv\";\n"
-        "function outer() {\n"
-        "    var captured: int = 0;\n"
-        "    function inner(remaining: int) {\n"
-        "        if (remaining > 0) {\n"
-        "            captured = captured + 1;\n"
-        "            inner(remaining - 1);\n"
-        "        }\n"
-        "    }\n"
-        "    inner(2);\n"
-        "}\n"
-        "outer();\n";
+    constexpr char sourceText[] = "import \"dependency.adv\";\n"
+                                  "function outer() {\n"
+                                  "    var captured: int = 0;\n"
+                                  "    function inner(remaining: int) {\n"
+                                  "        if (remaining > 0) {\n"
+                                  "            captured = captured + 1;\n"
+                                  "            inner(remaining - 1);\n"
+                                  "        }\n"
+                                  "    }\n"
+                                  "    inner(2);\n"
+                                  "}\n"
+                                  "outer();\n";
     constexpr char importedSourceText[] = "var imported: int;\n";
     adv_source_t sources[] = {
         {"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)},
@@ -75,12 +74,11 @@ TEST(Compiler, GeneratesTextForRecursiveNestedFunctionAfterImport) {
 }
 
 TEST(Compiler, ExportsOnlyGlobalStructures) {
-    constexpr char sourceText[] =
-        "struct Child { value: int; }\n"
-        "struct Global { child: Child; }\n"
-        "function func() {\n"
-        "    struct Local { value: int; }\n"
-        "}\n";
+    constexpr char sourceText[] = "struct Child { value: int; }\n"
+                                  "struct Global { child: Child; }\n"
+                                  "function func() {\n"
+                                  "    struct Local { value: int; }\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -108,24 +106,23 @@ TEST(Compiler, ExportsOnlyGlobalStructures) {
 }
 
 TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; y: int; }\n"
-        "var bool_values: map bool of int;\n"
-        "var int_values: map int of int;\n"
-        "var float_values: map float of int;\n"
-        "var string_values: map string of Point;\n"
-        "var array_values: array int;\n"
-        "var bool_key: bool;\n"
-        "var int_key: int;\n"
-        "var float_key: float;\n"
-        "var string_key: string = \"key\";\n"
-        "var array_value: int = array_values get 0;\n"
-        "array_values set 0 of array_value;\n"
-        "var bool_value: int = bool_values get bool_key;\n"
-        "var int_value: int = int_values get int_key;\n"
-        "var float_value: int = float_values get float_key;\n"
-        "var point: Point = string_values get string_key;\n"
-        "string_values set string_key of point;\n";
+    constexpr char sourceText[] = "struct Point { x: int; y: int; }\n"
+                                  "var bool_values: map bool of int;\n"
+                                  "var int_values: map int of int;\n"
+                                  "var float_values: map float of int;\n"
+                                  "var string_values: map string of Point;\n"
+                                  "var array_values: array int;\n"
+                                  "var bool_key: bool;\n"
+                                  "var int_key: int;\n"
+                                  "var float_key: float;\n"
+                                  "var string_key: string = \"key\";\n"
+                                  "var array_value: int = array_values get 0;\n"
+                                  "array_values set 0 of array_value;\n"
+                                  "var bool_value: int = bool_values get bool_key;\n"
+                                  "var int_value: int = int_values get int_key;\n"
+                                  "var float_value: int = float_values get float_key;\n"
+                                  "var point: Point = string_values get string_key;\n"
+                                  "string_values set string_key of point;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -149,20 +146,20 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
 
     ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
     const auto arrayGetCollection = output.find("push_global array_values");
-    const auto arrayGetCall = output.find("call __builtin_collection_get", arrayGetCollection);
+    const auto arrayGetCall = output.find("call_native __builtin_collection_get", arrayGetCollection);
     const auto arraySetCollection = output.find("push_global array_values", arrayGetCall);
-    const auto arraySetCall = output.find("call __builtin_collection_set", arraySetCollection);
+    const auto arraySetCall = output.find("call_native __builtin_collection_set", arraySetCollection);
     const auto getCollection = output.find("push_global string_values");
     const auto getKey = output.find("push_global string_key", getCollection);
-    const auto getCall = output.find("call __builtin_collection_get", getKey);
+    const auto getCall = output.find("call_native __builtin_collection_get", getKey);
     const auto storeY = output.find("pop_global point.y", getCall);
     const auto storeX = output.find("pop_global point.x", storeY);
     const auto setCollection = output.find("push_global string_values", storeX);
     const auto setKey = output.find("push_global string_key", setCollection);
     const auto setX = output.find("push_global point.x", setKey);
     const auto setY = output.find("push_global point.y", setX);
-    const auto setCall = output.find("call __builtin_collection_set", setY);
-    EXPECT_NE(output.find("call __builtin_collection_get"), std::string::npos);
+    const auto setCall = output.find("call_native __builtin_collection_set", setY);
+    EXPECT_NE(output.find("call_native __builtin_collection_get"), std::string::npos);
     ASSERT_NE(arrayGetCollection, std::string::npos);
     ASSERT_NE(arrayGetCall, std::string::npos);
     ASSERT_NE(arraySetCollection, std::string::npos);
@@ -180,10 +177,9 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
 }
 
 TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
-    constexpr char sourceText[] =
-        "var values: map string of int;\n"
-        "var value: int = values get 0;\n"
-        "values set 0 of value;\n";
+    constexpr char sourceText[] = "var values: map string of int;\n"
+                                  "var value: int = values get 0;\n"
+                                  "values set 0 of value;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -215,11 +211,10 @@ TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
 }
 
 TEST(Compiler, RejectsNonPrimitiveMapKeyExpressions) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; }\n"
-        "var points: array Point;\n"
-        "var values: map int of int;\n"
-        "var value: int = values get (points get 0);\n";
+    constexpr char sourceText[] = "struct Point { x: int; }\n"
+                                  "var points: array Point;\n"
+                                  "var values: map int of int;\n"
+                                  "var value: int = values get (points get 0);\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -273,10 +268,9 @@ TEST(Compiler, FlattensAssignmentsToStructsImportedFromBinary) {
     const auto dependencyResult = adv_compiler_compile(compiler, nullptr, 1, &dependencySource, options, nullptr);
     ASSERT_EQ(dependencyResult, ADV_RESULT_SUCCESS) << adv_result_to_string(dependencyResult);
 
-    constexpr char operationsText[] =
-        "import \"geometry.adt\";\n"
-        "function add_points(origin: Point, offset: Point): Point { return origin; }\n"
-        "function print_point(point: Point) {}\n";
+    constexpr char operationsText[] = "import \"geometry.adt\";\n"
+                                      "function add_points(origin: Point, offset: Point): Point { return origin; }\n"
+                                      "function print_point(point: Point) {}\n";
     adv_source_t operationsSources[] = {
         {"operations.adv", operationsText, static_cast<adv_uint32_t>(sizeof(operationsText) - 1)},
         {"geometry.adt", dependencyBytecode.data(), static_cast<adv_uint32_t>(dependencyBytecode.size())}};
@@ -286,13 +280,12 @@ TEST(Compiler, FlattensAssignmentsToStructsImportedFromBinary) {
     const auto operationsResult = adv_compiler_compile(compiler, nullptr, 2, operationsSources, options, nullptr);
     ASSERT_EQ(operationsResult, ADV_RESULT_SUCCESS) << adv_result_to_string(operationsResult);
 
-    constexpr char sourceText[] =
-        "import \"operations.adb\";\n"
-        "var origin: Point;\n"
-        "var offset: Point;\n"
-        "var combined: Point;\n"
-        "combined = add_points(origin, offset);\n"
-        "print_point(combined);\n";
+    constexpr char sourceText[] = "import \"operations.adb\";\n"
+                                  "var origin: Point;\n"
+                                  "var offset: Point;\n"
+                                  "var combined: Point;\n"
+                                  "combined = add_points(origin, offset);\n"
+                                  "print_point(combined);\n";
     adv_source_t sources[] = {
         {"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)},
         {"operations.adb", operationsBytecode.data(), static_cast<adv_uint32_t>(operationsBytecode.size())},
@@ -323,22 +316,21 @@ TEST(Compiler, FlattensAssignmentsToStructsImportedFromBinary) {
 }
 
 TEST(Compiler, GeneratesStructureFieldAccess) {
-    constexpr char sourceText[] =
-        "struct Point { x: float; y: float; }\n"
-        "struct Sample { name: string; p: Point; }\n"
-        "var global: Sample;\n"
-        "global.p.y = 3.5;\n"
-        "var value: float;\n"
-        "value = global.p.y;\n"
-        "function outer() {\n"
-        "    var local: Sample;\n"
-        "    local.p.y = 1.5;\n"
-        "    value = local.p.y;\n"
-        "    function inner() {\n"
-        "        local.p.y = 2.5;\n"
-        "        value = local.p.y;\n"
-        "    }\n"
-        "}\n";
+    constexpr char sourceText[] = "struct Point { x: float; y: float; }\n"
+                                  "struct Sample { name: string; p: Point; }\n"
+                                  "var global: Sample;\n"
+                                  "global.p.y = 3.5;\n"
+                                  "var value: float;\n"
+                                  "value = global.p.y;\n"
+                                  "function outer() {\n"
+                                  "    var local: Sample;\n"
+                                  "    local.p.y = 1.5;\n"
+                                  "    value = local.p.y;\n"
+                                  "    function inner() {\n"
+                                  "        local.p.y = 2.5;\n"
+                                  "        value = local.p.y;\n"
+                                  "    }\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -369,21 +361,80 @@ TEST(Compiler, GeneratesStructureFieldAccess) {
     EXPECT_NE(output.find("push_outer 1 2"), std::string::npos);
 }
 
-TEST(Compiler, FlattensStructureArgumentsForCalls) {
+TEST(Compiler, InitializesStructureFieldsByDefault) {
     constexpr char sourceText[] =
-        "struct Point { x: int; y: int; }\n"
-        "struct Sample { id: int; point: Point; }\n"
-        "var source: Sample;\n"
-        "function consume(before: int, value: Sample, after: float) {}\n"
-        "native native_consume(value: Sample);\n"
-        "consume(555, source, 3.5);\n"
-        "native_consume(source);\n"
-        "function outer() {\n"
+        "struct Inner { enabled: bool; count: int; }\n"
+        "struct Sample { id: int; inner: Inner; text: string; values: array Inner; lookup: map string of Inner; }\n"
+        "var global: Sample;\n"
+        "function initializeLocal() {\n"
         "    var local: Sample;\n"
-        "    function inner() {\n"
-        "        consume(555, local, 3.5);\n"
-        "    }\n"
         "}\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    auto position = output.find("push 0");
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("push false", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("push 0", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("push 2", position);
+    ASSERT_NE(position, std::string::npos) << output;
+    position = output.find("call_native __builtin_new_array", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("push 2", position);
+    ASSERT_NE(position, std::string::npos) << output;
+    position = output.find("call_native __builtin_new_map", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.lookup", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.values", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.text", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.inner.count", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.inner.enabled", position);
+    ASSERT_NE(position, std::string::npos);
+    position = output.find("pop_global global.id", position);
+    EXPECT_NE(position, std::string::npos);
+    EXPECT_NE(output.find("pop_local 5"), std::string::npos);
+    EXPECT_NE(output.find("pop_local 0"), std::string::npos);
+}
+
+TEST(Compiler, FlattensStructureArgumentsForCalls) {
+    constexpr char sourceText[] = "struct Point { x: int; y: int; }\n"
+                                  "struct Sample { id: int; point: Point; }\n"
+                                  "var source: Sample;\n"
+                                  "function consume(before: int, value: Sample, after: float) {}\n"
+                                  "native native_consume(value: Sample);\n"
+                                  "consume(555, source, 3.5);\n"
+                                  "native_consume(source);\n"
+                                  "function outer() {\n"
+                                  "    var local: Sample;\n"
+                                  "    function inner() {\n"
+                                  "        consume(555, local, 3.5);\n"
+                                  "    }\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -434,19 +485,18 @@ TEST(Compiler, FlattensStructureArgumentsForCalls) {
 }
 
 TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
-    constexpr char sourceText[] =
-        "struct Inner { first: int; second: int; }\n"
-        "struct Sample { id: int; inner: Inner; }\n"
-        "var source: Sample;\n"
-        "var copy = source;\n"
-        "var copy_2: Sample;\n"
-        "copy_2 = source;\n"
-        "function copyLocals() {\n"
-        "    var local: Sample;\n"
-        "    var localCopy = local;\n"
-        "    var localCopy_2: Sample;\n"
-        "    localCopy_2 = local;\n"
-        "}\n";
+    constexpr char sourceText[] = "struct Inner { first: int; second: int; }\n"
+                                  "struct Sample { id: int; inner: Inner; }\n"
+                                  "var source: Sample;\n"
+                                  "var copy = source;\n"
+                                  "var copy_2: Sample;\n"
+                                  "copy_2 = source;\n"
+                                  "function copyLocals() {\n"
+                                  "    var local: Sample;\n"
+                                  "    var localCopy = local;\n"
+                                  "    var localCopy_2: Sample;\n"
+                                  "    localCopy_2 = local;\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -523,29 +573,28 @@ TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
 }
 
 TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
-    constexpr char sourceText[] =
-        "struct Inner { first: int; second: int; }\n"
-        "struct Sample { id: int; inner: Inner; }\n"
-        "struct Tiny { value: int; }\n"
-        "var global_source: Sample;\n"
-        "global_source.id = 1;\n"
-        "global_source.inner.first = 2;\n"
-        "global_source.inner.second = 9;\n"
-        "function make(value: Sample): Sample { return value; }\n"
-        "function makeTiny(): Tiny { var value: Tiny; value.value = 4; return value; }\n"
-        "var global_result = make(global_source).inner.second;\n"
-        "function getValue(): int {\n"
-        "    var source: Sample;\n"
-        "    source.id = 1;\n"
-        "    source.inner.first = 2;\n"
-        "    source.inner.second = 3;\n"
-        "    var copy = make(source);\n"
-        "    var tiny_value = makeTiny().value;\n"
-        "    return make(copy).inner.second;\n"
-        "}\n"
-        "native verify(value: int);\n"
-        "verify(global_result);\n"
-        "verify(getValue());\n";
+    constexpr char sourceText[] = "struct Inner { first: int; second: int; }\n"
+                                  "struct Sample { id: int; inner: Inner; }\n"
+                                  "struct Tiny { value: int; }\n"
+                                  "var global_source: Sample;\n"
+                                  "global_source.id = 1;\n"
+                                  "global_source.inner.first = 2;\n"
+                                  "global_source.inner.second = 9;\n"
+                                  "function make(value: Sample): Sample { return value; }\n"
+                                  "function makeTiny(): Tiny { var value: Tiny; value.value = 4; return value; }\n"
+                                  "var global_result = make(global_source).inner.second;\n"
+                                  "function getValue(): int {\n"
+                                  "    var source: Sample;\n"
+                                  "    source.id = 1;\n"
+                                  "    source.inner.first = 2;\n"
+                                  "    source.inner.second = 3;\n"
+                                  "    var copy = make(source);\n"
+                                  "    var tiny_value = makeTiny().value;\n"
+                                  "    return make(copy).inner.second;\n"
+                                  "}\n"
+                                  "native verify(value: int);\n"
+                                  "verify(global_result);\n"
+                                  "verify(getValue());\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -569,8 +618,7 @@ TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
 
     vm_script_export_native_t nativeExport{};
     ASSERT_NE(
-        vm_read_script_export_native(
-            bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, &nativeExport),
+        vm_read_script_export_native(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, &nativeExport),
         nullptr);
     EXPECT_EQ(nativeExport.param_count, 1);
     vm_script_export_param_t nativeParam{};
@@ -581,9 +629,7 @@ TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
     EXPECT_EQ(nativeParam.type, VM_VALUE_TYPE_INT);
     vm_script_export_t scriptExport{};
     ASSERT_NE(
-        vm_read_script_export(
-            bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport),
-        nullptr);
+        vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
     EXPECT_EQ(scriptExport.root_frame_slots, 3);
 
     vm_t vm{};

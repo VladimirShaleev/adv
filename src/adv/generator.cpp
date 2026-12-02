@@ -185,34 +185,16 @@ struct CodeGenVisitor {
             } else {
                 acceptNode(node->var_decl.init_expr);
             }
-        } else if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
-            switch (type->primitive_type) {
-            case VM_VALUE_TYPE_BOOL:
-                code.emitByte(VM_OPCODE_PUSH_FALSE);
-                break;
-            case VM_VALUE_TYPE_INT:
-                code.emitByte(VM_OPCODE_PUSH_INT);
-                code.emitInt32(0);
-                break;
-            case VM_VALUE_TYPE_FLOAT:
-                code.emitByte(VM_OPCODE_PUSH_FLOAT);
-                code.emitFloat(0.0f);
-                break;
-            case VM_VALUE_TYPE_STRING:
-                code.emitByte(VM_OPCODE_PUSH_STRING);
-                code.emitString({0});
-                break;
-            default:
-                assert(!"unreachable code");
-                break;
-            }
+        } else {
+            emitDefaultValue(sym->type);
         }
         if (sym->is_global) {
             exportVar.emitString(sym->name);
             exportVar.emitType(sym->type);
             exportVar.count++;
         }
-        if (type && type->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
+        if (type && (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
+                     type->kind == ADV_SYMBOL_KIND_MAP)) {
             if (sym->is_global) {
                 code.emitByte(VM_OPCODE_POP_GLOBAL_BY_NAME);
                 code.emitString(sym->name);
@@ -221,9 +203,7 @@ struct CodeGenVisitor {
                 code.emitUint16(sym->slot_index);
             }
         } else if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE) {
-            if (node->var_decl.init_expr) {
-                emitStructureStore(sym, sym->type, {}, sym->type, node);
-            }
+            emitStructureStore(sym, sym->type, {}, sym->type, node);
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_NATIVE_DECL>) {
@@ -554,14 +534,14 @@ struct CodeGenVisitor {
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
         acceptNode(node->collection_get_expr.collection);
         acceptNode(node->collection_get_expr.key);
-        code.emitByte(VM_OPCODE_CALL_BY_NAME);
+        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
         code.emitString(ctx.intern("__builtin_collection_get"));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
         acceptNode(node->collection_set_stmt.collection);
         acceptNode(node->collection_set_stmt.key);
         emitCallArgument(node->collection_set_stmt.value);
-        code.emitByte(VM_OPCODE_CALL_BY_NAME);
+        code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
         code.emitString(ctx.intern("__builtin_collection_set"));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) {
@@ -771,6 +751,62 @@ struct CodeGenVisitor {
             emitFieldPath(rootSymbol, rootType, *path, true, referenceNode);
         }
     }
+    void emitDefaultValue(adv_symbol_h typeHandle) {
+        const auto type = ctx.symbolTable().getSymbol(typeHandle);
+        assert(type);
+        switch (type->kind) {
+        case ADV_SYMBOL_KIND_PRIMITIVE:
+            switch (type->primitive_type) {
+            case VM_VALUE_TYPE_BOOL:
+                code.emitByte(VM_OPCODE_PUSH_FALSE);
+                break;
+            case VM_VALUE_TYPE_INT:
+                code.emitByte(VM_OPCODE_PUSH_INT);
+                code.emitInt32(0);
+                break;
+            case VM_VALUE_TYPE_FLOAT:
+                code.emitByte(VM_OPCODE_PUSH_FLOAT);
+                code.emitFloat(0.0f);
+                break;
+            case VM_VALUE_TYPE_STRING:
+                code.emitByte(VM_OPCODE_PUSH_STRING_FROM_DATA);
+                code.emitString(ctx.intern(""));
+                break;
+            default:
+                assert(!"unreachable code");
+                break;
+            }
+            break;
+        case ADV_SYMBOL_KIND_STRUCTURE:
+            for (const auto fieldHandle : type->linearChildren) {
+                const auto field = ctx.symbolTable().getSymbol(fieldHandle);
+                assert(field);
+                emitDefaultValue(field->type);
+            }
+            break;
+        case ADV_SYMBOL_KIND_ARRAY: {
+            const auto itemType = ctx.symbolTable().getSymbol(type->type);
+            assert(itemType);
+            code.emitByte(VM_OPCODE_PUSH_INT);
+            code.emitInt32(itemType->slot_count);
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_new_array"));
+            break;
+        }
+        case ADV_SYMBOL_KIND_MAP: {
+            const auto itemType = ctx.symbolTable().getSymbol(type->type);
+            assert(itemType);
+            code.emitByte(VM_OPCODE_PUSH_INT);
+            code.emitInt32(itemType->slot_count);
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_new_map"));
+            break;
+        }
+        default:
+            assert(!"unreachable code");
+            break;
+        }
+    }
     void collectStructureLeafPaths(
         Symbol* structure, std::vector<adv_symbol_h>& fields, std::vector<std::vector<adv_symbol_h>>& leafPaths) {
         assert(structure && structure->kind == ADV_SYMBOL_KIND_STRUCTURE);
@@ -926,7 +962,7 @@ adv_result_t Generator::text() {
     auto genIdentifier = [&identifiers](std::string_view str, size_t maxNameLength = 7) -> std::string_view {
         std::string base;
         if (str.empty() || !std::isalpha(static_cast<unsigned char>(str.front()))) {
-            if (str.front() != '@') {
+            if (str.empty() || str.front() != '@') {
                 base = "lit";
             }
         }
