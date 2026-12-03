@@ -113,6 +113,12 @@ var group__adv__enums =
       [ "ADV_STATUS_E3051", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa843a2458b05059e2bb52e57a1efe9537", null ],
       [ "ADV_STATUS_E3052", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa6fb39567963842c8c166207cdca8f139", null ],
       [ "ADV_STATUS_E3053", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa4c6538d1184c158e7f57f37a90faa26c", null ],
+      [ "ADV_STATUS_E3054", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa936bd373db206e08376a5b9d3def3bd0", null ],
+      [ "ADV_STATUS_E3055", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa3ecc72d0d06680690193dbde895d61b9", null ],
+      [ "ADV_STATUS_E3056", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fadd2ea5a47610ddd74981120e19692961", null ],
+      [ "ADV_STATUS_E3057", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fabd666ef2a74ea42a487d3034a4c113bc", null ],
+      [ "ADV_STATUS_E3058", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa801b2d9ae32bd584d31f9b5ad198bd29", null ],
+      [ "ADV_STATUS_E3059", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fad0ff6791707f940d6cd1ed5d626871ad", null ],
       [ "ADV_STATUS_COUNT_ENUMS", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f", null ],
       [ "ADV_STATUS_MAX_ENUM", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa02ff751cceceb0d0ac2df23d01e622a5", null ]
     ] ],

@@ -74,11 +74,13 @@ var searchData=
   ['vm_5fthread_5fstate_5fmax_5fenum_71',['VM_THREAD_STATE_MAX_ENUM',['../group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46adaad087d4c08ddc2649ec64b6140c7da',1,'vm.h']]],
   ['vm_5fthread_5fstate_5frunning_72',['VM_THREAD_STATE_RUNNING',['../group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46a171e48828b628f695b7176bb744d18cf',1,'vm.h']]],
   ['vm_5fthread_5fstate_5fwaiting_73',['VM_THREAD_STATE_WAITING',['../group__vm__enums.html#ggad84d9b5ade89599deb9a5be438694f46abfe9b4db6c68d248170cff6b541bf554',1,'vm.h']]],
-  ['vm_5fvalue_5ftype_5fbool_74',['VM_VALUE_TYPE_BOOL',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a73ac314ef4b4963c339ca2c28d6d02fe',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5fcount_5fenums_75',['VM_VALUE_TYPE_COUNT_ENUMS',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a0e377cbf6e369f363e697d89b128f5ec',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5ffloat_76',['VM_VALUE_TYPE_FLOAT',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a2ae69e34c9cdc034a681c668d85240aa',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5fint_77',['VM_VALUE_TYPE_INT',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a0e4afe065293bf50ebb7bc9507698ce3',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5fmax_5fenum_78',['VM_VALUE_TYPE_MAX_ENUM',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9af6b8b60a787874053a5861b8f930ef7d',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5fstring_79',['VM_VALUE_TYPE_STRING',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a2c61e960a92126ac7417f753b0ae64e5',1,'vm-value.h']]],
-  ['vm_5fvalue_5ftype_5funknown_80',['VM_VALUE_TYPE_UNKNOWN',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b',1,'vm-value.h']]]
+  ['vm_5fvalue_5ftype_5farray_74',['VM_VALUE_TYPE_ARRAY',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a8184a4579b69ada27c77214b7dda996c',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fbool_75',['VM_VALUE_TYPE_BOOL',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a73ac314ef4b4963c339ca2c28d6d02fe',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fcount_5fenums_76',['VM_VALUE_TYPE_COUNT_ENUMS',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a0e377cbf6e369f363e697d89b128f5ec',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5ffloat_77',['VM_VALUE_TYPE_FLOAT',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a2ae69e34c9cdc034a681c668d85240aa',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fint_78',['VM_VALUE_TYPE_INT',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a0e4afe065293bf50ebb7bc9507698ce3',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fmap_79',['VM_VALUE_TYPE_MAP',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a2c83d864d1fe8c915783964982df76f9',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fmax_5fenum_80',['VM_VALUE_TYPE_MAX_ENUM',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9af6b8b60a787874053a5861b8f930ef7d',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5fstring_81',['VM_VALUE_TYPE_STRING',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9a2c61e960a92126ac7417f753b0ae64e5',1,'vm-value.h']]],
+  ['vm_5fvalue_5ftype_5funknown_82',['VM_VALUE_TYPE_UNKNOWN',['../group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b',1,'vm-value.h']]]
 ];

@@ -46,7 +46,7 @@ sum_points();
 `,
     "asm.adt": `.header
     format: ADVT
-    version: 0.2.1
+    version: 0.2.4
 
 .export
     module asm 0
@@ -59,6 +59,10 @@ sum_points();
     jump label
 
 .function add_points (slots: 6, params: 4, rets: 2):
+    push 0.0
+    push 0.0
+    pop_local 5
+    pop_local 4
     push_local 0
     push_local 2
     add

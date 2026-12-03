@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.3</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.2.4</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -217,13 +217,31 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('vm-types_8h_so
 <div class="line"><span class="lineno">   67</span><span class="comment"> */</span></div>
 <div class="line"><a id="l00068" name="l00068"></a><span class="lineno"><a class="line" href="group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd">   68</a></span><a class="code hl_define" href="group__vm__macros.html#ga514320d3af87ea2a9bd51490603d837e">VM_HANDLE</a>(vm_native)</div>
 <div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span> </div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span><span class="comment">/** @} */</span></div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span> </div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span><span class="preprocessor">#</span><span class="preprocessor">ifdef</span> __cplusplus</div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>}</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span><span class="preprocessor">#</span><span class="preprocessor">endif</span></div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span> </div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">/* VM_TYPES_H */</span></div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno">   71</span><span class="comment"> * @struct  vm_array_h</span></div>
+<div class="line"><span class="lineno">   72</span><span class="comment"> * @brief   Handle of an array.</span></div>
+<div class="line"><span class="lineno">   73</span><span class="comment"> * @details Handle to an array managed by the VM.</span></div>
+<div class="line"><span class="lineno">   74</span><span class="comment"> * @var     vm_array_h::handle</span></div>
+<div class="line"><span class="lineno">   75</span><span class="comment"> * Array object descriptor on the heap.</span></div>
+<div class="line"><span class="lineno">   76</span><span class="comment"> */</span></div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno"><a class="line" href="group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd">   77</a></span><a class="code hl_define" href="group__vm__macros.html#ga514320d3af87ea2a9bd51490603d837e">VM_HANDLE</a>(vm_array)</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span> </div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span><span class="comment">/**</span></div>
+<div class="line"><span class="lineno">   80</span><span class="comment"> * @struct  vm_map_h</span></div>
+<div class="line"><span class="lineno">   81</span><span class="comment"> * @brief   Handle of a map.</span></div>
+<div class="line"><span class="lineno">   82</span><span class="comment"> * @details Handle to a map managed by the VM.</span></div>
+<div class="line"><span class="lineno">   83</span><span class="comment"> * @var     vm_map_h::handle</span></div>
+<div class="line"><span class="lineno">   84</span><span class="comment"> * Map object descriptor on the heap.</span></div>
+<div class="line"><span class="lineno">   85</span><span class="comment"> */</span></div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno"><a class="line" href="group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd">   86</a></span><a class="code hl_define" href="group__vm__macros.html#ga514320d3af87ea2a9bd51490603d837e">VM_HANDLE</a>(vm_map)</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span> </div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span><span class="comment">/** @} */</span></div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span> </div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span><span class="preprocessor">#</span><span class="preprocessor">ifdef</span> __cplusplus</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>}</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span><span class="preprocessor">#</span><span class="preprocessor">endif</span></div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span> </div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span><span class="preprocessor">#</span><span class="preprocessor">endif</span> <span class="comment">/* VM_TYPES_H */</span></div>
 <div class="ttc" id="agroup__vm__macros_html_ga195b2b1cdcb1bafddaf7189ca21e1431"><div class="ttname"><a href="group__vm__macros.html#ga195b2b1cdcb1bafddaf7189ca21e1431">VM_TYPE</a></div><div class="ttdeci">#define VM_TYPE(vm_name)</div><div class="ttdoc">Declares an opaque handle type.</div><div class="ttdef"><b>Definition</b> vm-platform.h:140</div></div>
 <div class="ttc" id="agroup__vm__macros_html_ga514320d3af87ea2a9bd51490603d837e"><div class="ttname"><a href="group__vm__macros.html#ga514320d3af87ea2a9bd51490603d837e">VM_HANDLE</a></div><div class="ttdeci">#define VM_HANDLE(vm_name)</div><div class="ttdoc">Declares an index-based handle type.</div><div class="ttdef"><b>Definition</b> vm-platform.h:151</div></div>
 </div><!-- fragment --></div><!-- contents -->
