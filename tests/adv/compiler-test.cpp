@@ -417,6 +417,74 @@ TEST(Compiler, RejectsCollectionCopyWithMismatchedDeclaredType) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesCollectionClearForArraysAndMaps) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var dict: map string of int;\n"
+                                  "values clear;\n"
+                                  "dict clear;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto firstClear = output.find("call_native __builtin_collection_clear");
+    const auto secondClear = output.find("call_native __builtin_collection_clear", firstClear + 1);
+    ASSERT_NE(firstClear, std::string::npos);
+    ASSERT_NE(secondClear, std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_clear", secondClear + 1), std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_clear\n    pop"), std::string::npos);
+}
+
+TEST(Compiler, RejectsClearOnNonCollection) {
+    constexpr char sourceText[] = "var value: int = 1;\n"
+                                  "value clear;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3059;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     constexpr char sourceText[] = "var b_var: bool;\n"
                                   "var m: map string of int;\n"

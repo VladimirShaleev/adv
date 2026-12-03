@@ -155,6 +155,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("The 'remove' operator requires an array or map value, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3058) {
         str = fmt::format("The 'copy' operator requires an array or map value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3059) {
+        str = fmt::format("The 'clear' operator requires an array or map value, got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

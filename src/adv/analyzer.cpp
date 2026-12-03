@@ -655,6 +655,14 @@ void Analyzer::resolveTypes() {
                 node->resolved_type = typeHandle;
                 return;
             }
+            if (node->unary_expr.op == Parser::token::CLEAR) {
+                if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY && typeSymbol->kind != ADV_SYMBOL_KIND_MAP) {
+                    ctx.log<ADV_STATUS_E3059>(options, node->location, typeSymbol->name);
+                    return;
+                }
+                node->resolved_type = symbolTable.lookupVoid();
+                return;
+            }
             if (typeSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
                 // TODO: err
                 return;

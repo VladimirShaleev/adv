@@ -108,7 +108,8 @@ typedef enum
     ADV_STATUS_E3056       = 3056, /**< Array contains expects an integer index. */
     ADV_STATUS_E3057       = 3057, /**< Collection remove requires an array or map value. */
     ADV_STATUS_E3058       = 3058, /**< Collection copy requires an array or map value. */
-    ADV_STATUS_COUNT_ENUMS = 66, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3059       = 3059, /**< Collection clear requires an array or map value. */
+    ADV_STATUS_COUNT_ENUMS = 67, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 

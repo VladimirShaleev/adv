@@ -538,6 +538,10 @@ struct CodeGenVisitor {
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern("__builtin_collection_copy"));
             break;
+        case Parser::token::CLEAR:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_collection_clear"));
+            break;
         default:
             break;
         }
