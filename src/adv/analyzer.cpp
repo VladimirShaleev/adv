@@ -493,6 +493,36 @@ void Analyzer::resolveTypes() {
             if (leftType == Undefined || rightType == Undefined) {
                 return;
             }
+            if (node->binary_expr.op == Parser::token::CONTAINS) {
+                const auto collectionType = symbolTable.getSymbol(leftType);
+                const auto keyType = symbolTable.getSymbol(rightType);
+                if (!collectionType) {
+                    return;
+                }
+                if (collectionType->kind != ADV_SYMBOL_KIND_ARRAY && collectionType->kind != ADV_SYMBOL_KIND_MAP) {
+                    ctx.log<ADV_STATUS_E3055>(options, node->binary_expr.left->location, collectionType->name);
+                    return;
+                }
+                if (collectionType->kind == ADV_SYMBOL_KIND_ARRAY) {
+                    if (rightType != symbolTable.lookup(VM_VALUE_TYPE_INT)) {
+                        ctx.log<ADV_STATUS_E3056>(options, node->binary_expr.right->location, rightType);
+                        return;
+                    }
+                } else {
+                    if (!keyType || keyType->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                        ctx.log<ADV_STATUS_E3052>(options, node->binary_expr.right->location, rightType);
+                        return;
+                    }
+                    const auto expectedKeyType = symbolTable.lookup(collectionType->primitive_type);
+                    if (rightType != expectedKeyType) {
+                        ctx.log<ADV_STATUS_E3053>(
+                            options, node->binary_expr.right->location, expectedKeyType, rightType);
+                        return;
+                    }
+                }
+                node->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+                return;
+            }
             const auto leftSymbol = symbolTable.getSymbol(leftType);
             const auto rightSymbol = symbolTable.getSymbol(rightType);
             if (leftSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE || rightSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {

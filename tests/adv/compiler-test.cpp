@@ -307,6 +307,101 @@ TEST(Compiler, RejectsLengthOnNonCollection) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
+    constexpr char sourceText[] = "var b_var: bool;\n"
+                                  "var m: map string of int;\n"
+                                  "var values: array int;\n"
+                                  "var indices: map int of int;\n"
+                                  "var i: int = 2;\n"
+                                  "var found: bool = indices contains i + 1;\n"
+                                  "if (b_var and m contains \"key0\") {\n"
+                                  "    b_var = values contains 0;\n"
+                                  "}\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto firstContains = output.find("call_native __builtin_collection_contains");
+    const auto secondContains = output.find("call_native __builtin_collection_contains", firstContains + 1);
+    const auto thirdContains = output.find("call_native __builtin_collection_contains", secondContains + 1);
+    ASSERT_NE(firstContains, std::string::npos);
+    ASSERT_NE(secondContains, std::string::npos);
+    ASSERT_NE(thirdContains, std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_contains", thirdContains + 1), std::string::npos);
+    EXPECT_NE(output.find("push_global b_var\n    jfalse"), std::string::npos);
+    EXPECT_NE(output.find("push_global m"), std::string::npos);
+    EXPECT_NE(output.find("push \"key0\""), std::string::npos);
+    EXPECT_NE(output.find("push_global values"), std::string::npos);
+    const auto keyStart = output.find("push_global i");
+    const auto keyValue = output.find("push 1", keyStart);
+    const auto keyAddition = output.find("add", keyValue);
+    const auto keyContains = output.find("call_native __builtin_collection_contains", keyAddition);
+    ASSERT_NE(keyStart, std::string::npos);
+    ASSERT_NE(keyValue, std::string::npos);
+    ASSERT_NE(keyAddition, std::string::npos);
+    ASSERT_NE(keyContains, std::string::npos);
+}
+
+TEST(Compiler, RejectsInvalidCollectionContainsOperands) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var map_values: map string of int;\n"
+                                  "var bad_array: bool = values contains \"key\";\n"
+                                  "var bad_map: bool = map_values contains 0;\n"
+                                  "var bad_receiver: bool = 1 contains 0;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3055;
+    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3056;
+    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3053;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
     constexpr char sourceText[] = "var values: map string of int;\n"
                                   "var value: int = values get 0;\n"

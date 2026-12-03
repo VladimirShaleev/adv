@@ -63,7 +63,7 @@ using namespace std::literals;
 }
 
 /* Keywords */
-%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH AS IF ELSE WHILE YIELD WAIT RETURN
+%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH CONTAINS AS IF ELSE WHILE YIELD WAIT RETURN
 
 /* Operators */
 %token EQ NE LE GE AND OR NOT ASHL ASHR LSHL LSHR UNARY
@@ -107,6 +107,7 @@ using namespace std::literals;
 %left AND
 %nonassoc EQ NE
 %nonassoc '<' '>' LE GE
+%left CONTAINS
 %left ASHL ASHR LSHL LSHR
 %left '|'
 %left '^'
@@ -450,6 +451,13 @@ expr
         auto node = alloc_node(@$, UNARY_EXPR);
         node->unary_expr.op = token::LENGTH;
         node->unary_expr.operand = $1;
+        $$ = node;
+    }
+    | expr CONTAINS expr {
+        auto node = alloc_node(@$, BINARY_EXPR);
+        node->binary_expr.op = token::CONTAINS;
+        node->binary_expr.left = $1;
+        node->binary_expr.right = $3;
         $$ = node;
     }
     | call_expr { 

@@ -433,6 +433,29 @@ struct CodeGenVisitor {
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BINARY_EXPR>) {
+        if (node->binary_expr.op == Parser::token::AND) {
+            acceptNode(node->binary_expr.left);
+            const auto leftFalseJump = code.emitJump(VM_OPCODE_JUMP_IF_FALSE);
+            acceptNode(node->binary_expr.right);
+            const auto rightFalseJump = code.emitJump(VM_OPCODE_JUMP_IF_FALSE);
+            code.emitByte(VM_OPCODE_PUSH_TRUE);
+            const auto endJump = code.emitJump(VM_OPCODE_JUMP);
+            code.patchJump(leftFalseJump);
+            code.patchJump(rightFalseJump);
+            code.emitByte(VM_OPCODE_PUSH_FALSE);
+            code.patchJump(endJump);
+            return;
+        }
+        if (node->binary_expr.op == Parser::token::OR) {
+            acceptNode(node->binary_expr.left);
+            const auto rightJump = code.emitJump(VM_OPCODE_JUMP_IF_FALSE);
+            code.emitByte(VM_OPCODE_PUSH_TRUE);
+            const auto endJump = code.emitJump(VM_OPCODE_JUMP);
+            code.patchJump(rightJump);
+            acceptNode(node->binary_expr.right);
+            code.patchJump(endJump);
+            return;
+        }
         acceptNode(node->binary_expr.left);
         acceptNode(node->binary_expr.right);
         switch (node->binary_expr.op) {
@@ -480,6 +503,10 @@ struct CodeGenVisitor {
             break;
         case Parser::token::LSHR:
             code.emitByte(VM_OPCODE_LOGIC_SHIFT_RIGHT);
+            break;
+        case Parser::token::CONTAINS:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_collection_contains"));
             break;
         default:
             assert(!"unreachable code");

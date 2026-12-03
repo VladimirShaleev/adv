@@ -104,7 +104,9 @@ typedef enum
     ADV_STATUS_E3052       = 3052, /**< Map key must have a primitive type. */
     ADV_STATUS_E3053       = 3053, /**< Map key type does not match the map declaration. */
     ADV_STATUS_E3054       = 3054, /**< Collection length requires an array or map value. */
-    ADV_STATUS_COUNT_ENUMS = 62, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3055       = 3055, /**< Collection contains requires an array or map value. */
+    ADV_STATUS_E3056       = 3056, /**< Array contains expects an integer index. */
+    ADV_STATUS_COUNT_ENUMS = 64, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 
