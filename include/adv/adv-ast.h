@@ -22,48 +22,48 @@ extern "C" {
  */
 typedef enum
 {
-    ADV_NODE_UNKNOWN            = 0, /**< Unknown or uninitialized AST node type. */
+    ADV_NODE_UNKNOWN             = 0, /**< Unknown or uninitialized AST node type. */
 
     /* Top-level and statements */
-    ADV_NODE_PROGRAM            = 1, /**< Root node: stmts.first_stmt -> list of top-level statements. */
-    ADV_NODE_BLOCK              = 2, /**< Block `{ ... }`: stmts.first_stmt -> list of block statements. */
+    ADV_NODE_PROGRAM             = 1, /**< Root node: stmts.first_stmt -> list of top-level statements. */
+    ADV_NODE_BLOCK               = 2, /**< Block `{ ... }`: stmts.first_stmt -> list of block statements. */
 
     /* Declarations */
-    ADV_NODE_VAR_DECL           = 3, /**< `var x: type = expr`: var_decl. */
-    ADV_NODE_NATIVE_DECL        = 4, /**< `native name(...)`: func_decl. */
-    ADV_NODE_FUNCTION_DECL      = 5, /**< `function name(...)`: func_decl. */
-    ADV_NODE_PARAM_DECL         = 6, /**< `a: int`: param_decl (used in func_decl). */
-    ADV_NODE_STRUCT_DECL        = 7, /**< `struct Name { ... }`: struct_decl. */
-    ADV_NODE_FIELD_DECL         = 8, /**< `name: type`: field_decl. */
+    ADV_NODE_VAR_DECL            = 3, /**< `var x: type = expr`: var_decl. */
+    ADV_NODE_NATIVE_DECL         = 4, /**< `native name(...)`: func_decl. */
+    ADV_NODE_FUNCTION_DECL       = 5, /**< `function name(...)`: func_decl. */
+    ADV_NODE_PARAM_DECL          = 6, /**< `a: int`: param_decl (used in func_decl). */
+    ADV_NODE_STRUCT_DECL         = 7, /**< `struct Name { ... }`: struct_decl. */
+    ADV_NODE_FIELD_DECL          = 8, /**< `name: type`: field_decl. */
 
     /* Control flow statements */
-    ADV_NODE_IMPORT_STMT        = 9, /**< `import "file"`: import_stmt (path). */
-    ADV_NODE_IF_STMT            = 10, /**< `if (cond) then else`: if_stmt. */
-    ADV_NODE_WHILE_STMT         = 11, /**< `while (cond) body`: while_stmt. */
-    ADV_NODE_RETURN_STMT        = 12, /**< `return expr`: expr_stmt. */
-    ADV_NODE_YIELD_STMT         = 13, /**< `yield`: yield statement (no additional union payload). */
-    ADV_NODE_WAIT_STMT          = 14, /**< `wait expr`: expr_stmt. */
-    ADV_NODE_EXPR_STMT          = 15, /**< Expression statement: expr_stmt. */
+    ADV_NODE_IMPORT_STMT         = 9, /**< `import "file"`: import_stmt (path). */
+    ADV_NODE_IF_STMT             = 10, /**< `if (cond) then else`: if_stmt. */
+    ADV_NODE_WHILE_STMT          = 11, /**< `while (cond) body`: while_stmt. */
+    ADV_NODE_RETURN_STMT         = 12, /**< `return expr`: expr_stmt. */
+    ADV_NODE_YIELD_STMT          = 13, /**< `yield`: yield statement (no additional union payload). */
+    ADV_NODE_WAIT_STMT           = 14, /**< `wait expr`: expr_stmt. */
+    ADV_NODE_EXPR_STMT           = 15, /**< Expression statement: expr_stmt. */
     ADV_NODE_COLLECTION_GET_EXPR = 16, /**< `collection get key`: collection_get_expr. */
     ADV_NODE_COLLECTION_SET_STMT = 17, /**< `collection set key of value`: collection_set_stmt. */
 
     /* Expressions and operations */
-    ADV_NODE_IMPLICIT_CAST_EXPR = 18, /**< Implicit type conversion node inserted during semantic analysis. */
-    ADV_NODE_EXPLICIT_CAST_EXPR = 19, /**< `expr AS type`: explicit cast_expr. */
-    ADV_NODE_IDENTIFIER_EXPR    = 20, /**< Identifier reference expression: id_expr. */
-    ADV_NODE_ASSIGN_EXPR        = 21, /**< `target = val`: assign_expr. */
-    ADV_NODE_BINARY_EXPR        = 22, /**< `a + b`, `a == b`: binary_expr. */
-    ADV_NODE_UNARY_EXPR         = 23, /**< `-a`, `!a`: unary_expr. */
-    ADV_NODE_CALL_EXPR          = 24, /**< `func(a, b)` or `coroutine[a, b]`: call_expr. */
-    ADV_NODE_MEMBER_ACCESS      = 25, /**< `obj.field`: member_access. */
+    ADV_NODE_IMPLICIT_CAST_EXPR  = 18, /**< Implicit type conversion node inserted during semantic analysis. */
+    ADV_NODE_EXPLICIT_CAST_EXPR  = 19, /**< `expr AS type`: explicit cast_expr. */
+    ADV_NODE_IDENTIFIER_EXPR     = 20, /**< Identifier reference expression: id_expr. */
+    ADV_NODE_ASSIGN_EXPR         = 21, /**< `target = val`: assign_expr. */
+    ADV_NODE_BINARY_EXPR         = 22, /**< `a + b`, `a == b`: binary_expr. */
+    ADV_NODE_UNARY_EXPR          = 23, /**< `-a`, `!a`: unary_expr. */
+    ADV_NODE_CALL_EXPR           = 24, /**< `func(a, b)` or `coroutine[a, b]`: call_expr. */
+    ADV_NODE_MEMBER_ACCESS       = 25, /**< `obj.field`: member_access. */
 
     /* Literals */
-    ADV_NODE_BOOL_LITERAL       = 26, /**< Boolean literal: bool_val. */
-    ADV_NODE_INT_LITERAL        = 27, /**< 32-bit signed integer literal: int_val. */
-    ADV_NODE_FLOAT_LITERAL      = 28, /**< 32-bit floating-point literal: float_val. */
-    ADV_NODE_STRING_LITERAL     = 29, /**< String literal handle: str_val. */
-    ADV_NODE_COUNT_ENUMS        = 30, /**< Count of constants in the enumeration. */
-    ADV_NODE_MAX_ENUM           = 0x7FFFFFFF /**< Max value of enum (not used). */
+    ADV_NODE_BOOL_LITERAL        = 26, /**< Boolean literal: bool_val. */
+    ADV_NODE_INT_LITERAL         = 27, /**< 32-bit signed integer literal: int_val. */
+    ADV_NODE_FLOAT_LITERAL       = 28, /**< 32-bit floating-point literal: float_val. */
+    ADV_NODE_STRING_LITERAL      = 29, /**< String literal handle: str_val. */
+    ADV_NODE_COUNT_ENUMS         = 30, /**< Count of constants in the enumeration. */
+    ADV_NODE_MAX_ENUM            = 0x7FFFFFFF /**< Max value of enum (not used). */
 } adv_node_type_t;
 
 /**

@@ -499,6 +499,10 @@ struct CodeGenVisitor {
         case Parser::token::NOT:
             code.emitByte(VM_OPCODE_LOGICAL_NOT);
             break;
+        case Parser::token::LENGTH:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_collection_length"));
+            break;
         default:
             break;
         }

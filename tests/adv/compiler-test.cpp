@@ -230,6 +230,83 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
     EXPECT_NE(setCall, std::string::npos);
 }
 
+TEST(Compiler, GeneratesCollectionLengthWithHighPrecedence) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var index: int;\n"
+                                  "var map_values: map string of int;\n"
+                                  "var array_size: int = values length;\n"
+                                  "var map_size: int = map_values length;\n"
+                                  "if (index < values length) {\n"
+                                  "    array_size = map_values length;\n"
+                                  "}\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto firstLengthCall = output.find("call_native __builtin_collection_length");
+    const auto secondLengthCall = output.find("call_native __builtin_collection_length", firstLengthCall + 1);
+    const auto thirdLengthCall = output.find("call_native __builtin_collection_length", secondLengthCall + 1);
+    const auto fourthLengthCall = output.find("call_native __builtin_collection_length", thirdLengthCall + 1);
+    ASSERT_NE(firstLengthCall, std::string::npos);
+    ASSERT_NE(secondLengthCall, std::string::npos);
+    ASSERT_NE(thirdLengthCall, std::string::npos);
+    ASSERT_NE(fourthLengthCall, std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_length", fourthLengthCall + 1), std::string::npos);
+    EXPECT_NE(output.find("push_global index\n    push_global values\n    call_native __builtin_collection_length\n"
+                          "    less"),
+              std::string::npos);
+}
+
+TEST(Compiler, RejectsLengthOnNonCollection) {
+    constexpr char sourceText[] = "var size: int = 1 length;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3054;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
     constexpr char sourceText[] = "var values: map string of int;\n"
                                   "var value: int = values get 0;\n"

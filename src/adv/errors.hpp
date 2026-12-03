@@ -145,6 +145,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Map key must have a primitive type, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3053) {
         str = fmt::format("Map key must have type '{}', got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3054) {
+        str = fmt::format("The 'length' operator requires an array or map value, got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

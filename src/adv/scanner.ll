@@ -46,6 +46,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "of"             { return token::OF; }
 "get"            { return token::GET; }
 "set"            { return token::SET; }
+"length"         { return token::LENGTH; }
 "as"             { return token::AS; }
 "or"             { return token::OR; }
 "and"            { return token::AND; }

@@ -595,8 +595,19 @@ void Analyzer::resolveTypes() {
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_UNARY_EXPR>) {
             auto typeHandle = acceptNode(node->unary_expr.operand);
+            if (typeHandle == Undefined) {
+                return;
+            }
             auto typeSymbol = symbolTable.getSymbol(typeHandle);
             assert(typeSymbol);
+            if (node->unary_expr.op == Parser::token::LENGTH) {
+                if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY && typeSymbol->kind != ADV_SYMBOL_KIND_MAP) {
+                    ctx.log<ADV_STATUS_E3054>(options, node->location, typeSymbol->name);
+                    return;
+                }
+                node->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_INT);
+                return;
+            }
             if (typeSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
                 // TODO: err
                 return;
