@@ -27,7 +27,9 @@ typedef enum
     VM_VALUE_TYPE_INT         = 2, /**< 32-bit signed integer value type. */
     VM_VALUE_TYPE_FLOAT       = 3, /**< 32-bit single-precision floating-point value type. */
     VM_VALUE_TYPE_STRING      = 4, /**< String handle value type. */
-    VM_VALUE_TYPE_COUNT_ENUMS = 5, /**< Count of constants in the enumeration. */
+    VM_VALUE_TYPE_ARRAY       = 5, /**< Array value type. */
+    VM_VALUE_TYPE_MAP         = 6, /**< Map value type. */
+    VM_VALUE_TYPE_COUNT_ENUMS = 7, /**< Count of constants in the enumeration. */
     VM_VALUE_TYPE_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used). */
 } vm_value_type_t;
 

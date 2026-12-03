@@ -64,7 +64,7 @@ private:
     adv_scope_h _scope{};
     std::vector<Scope> _scopePool;
     std::vector<Symbol> _symbolPool;
-    std::array<adv_symbol_h, VM_VALUE_TYPE_COUNT_ENUMS> _primitives;
+    std::array<adv_symbol_h, utils::PrimitiveCount> _primitives;
     adv_symbol_h _void;
 };
 

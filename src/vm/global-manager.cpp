@@ -16,9 +16,8 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
         layout.fields.reserve(structure.field_count);
         for (size_t fieldIndex = 0; fieldIndex < structure.field_count; ++fieldIndex) {
             const auto field = utils::read<vm_script_export_field_t>(bytecode, i, fieldIndex);
-            layout.fields.push_back({
-                _cache.pool.insert(utils::readString(field.name, data)),
-                readType(field.type, data)});
+            layout.fields.push_back(
+                {_cache.pool.insert(utils::readString(field.name, data)), readType(field.type, data)});
         }
     }
 
@@ -34,9 +33,10 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
         const auto fun = utils::read<vm_script_export_func_t>(bytecode, i);
         auto name = utils::readString(fun.name, data);
         std::optional<vm_value_type_t> returnType = std::nullopt;
-        if (fun.return_type >= VM_VALUE_TYPE_BOOL && fun.return_type <= VM_VALUE_TYPE_STRING) {
-            returnType = static_cast<vm_value_type_t>(fun.return_type);
-        }
+        // TODO:
+        // if (fun.return_type >= VM_VALUE_TYPE_BOOL && fun.return_type <= VM_VALUE_TYPE_STRING) {
+        //     returnType = static_cast<vm_value_type_t>(fun.return_type);
+        // }
         addGlobalFun(name, fun.param_count, script, fun.text_offset, returnType);
     }
 }
@@ -99,7 +99,7 @@ bool GlobalManager::collectGlobalSlots(
     const TypeRef& type,
     std::vector<std::pair<std::string, vm_value_type_t>>& slots,
     std::vector<vm_string_h>& structureStack) const {
-    if (type.baseType >= VM_VALUE_TYPE_BOOL && type.baseType <= VM_VALUE_TYPE_STRING) {
+    if (type.baseType >= VM_VALUE_TYPE_BOOL && type.baseType <= VM_VALUE_TYPE_MAP) {
         slots.emplace_back(name, static_cast<vm_value_type_t>(type.baseType));
         return true;
     }
@@ -152,7 +152,7 @@ void GlobalManager::addGlobalFun(
     vm_uint32_t offset,
     std::optional<vm_value_type_t> returnType) {
     const auto str = _cache.pool.insert(name);
-    const auto _ = _funcs.emplace(str, script, offset, paramCount, returnType);
+    const auto _ = _funcs.emplace(str, script, offset, paramCount /* , returnType */);
 }
 
 } // namespace vm

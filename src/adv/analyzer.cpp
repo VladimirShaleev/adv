@@ -218,10 +218,10 @@ void Analyzer::resolveSymbols() {
                 if (baseType > VM_VALUE_TYPE_UNKNOWN && baseType <= VM_VALUE_TYPE_STRING) {
                     return symbolTable.lookup(static_cast<vm_value_type_t>(baseType));
                 }
-                if (baseType == utils::ExportTypeStructure) {
+                if (baseType >= VM_VALUE_TYPE_ARRAY && baseType <= utils::ExportTypeStructure) {
                     const auto typeNameOffset = utils::exportTypeDataOffset(type);
                     const auto typeName = ctx.intern(utils::readString(typeNameOffset, data));
-                    return symbolTable.lookup(symbolTable.getGlobalScope(), typeName);
+                    return analyzer.findBaseType(symbolTable.getGlobalScope(), typeName);
                 }
                 return Undefined;
             };
@@ -1191,10 +1191,10 @@ bool Analyzer::unwrapCompositeType(adv_scope_h scope, vm_string_h type) const no
     while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv)) {
         auto isArray = typeView.starts_with("array "sv);
         if (isArray) {
-            types.emplace_back(typeView, utils::ExportTypeArray);
+            types.emplace_back(typeView, VM_VALUE_TYPE_ARRAY);
             typeView = typeView.substr(6);
         } else {
-            types.emplace_back(typeView, utils::ExportTypeMap);
+            types.emplace_back(typeView, VM_VALUE_TYPE_MAP);
             typeView = typeView.substr(4);
             auto pos = typeView.find_first_of(' ');
             typeView = typeView.substr(pos + 4);
@@ -1214,9 +1214,9 @@ bool Analyzer::unwrapCompositeType(adv_scope_h scope, vm_string_h type) const no
                 typeKind != ADV_SYMBOL_KIND_ARRAY && typeKind != ADV_SYMBOL_KIND_MAP) {
                 return false;
             }
-            if (compositeType == utils::ExportTypeArray) {
+            if (compositeType == VM_VALUE_TYPE_ARRAY) {
                 _ctx.symbolTable().addArray(_options, _ctx, scope, compositeHandle, typeSymbol);
-            } else if (compositeType == utils::ExportTypeMap) {
+            } else if (compositeType == VM_VALUE_TYPE_MAP) {
                 auto keyType = composite.substr(4);
                 auto pos = keyType.find_first_of(' ');
                 keyType = keyType.substr(0, pos);

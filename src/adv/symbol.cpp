@@ -10,16 +10,16 @@ namespace adv {
 void SymbolTable::init(const Options& options, Context& ctx) {
     auto addBaseType = [&ctx](vm_value_type_t type) {
         const auto handle = ctx.intern(getTypeString(type)).handle;
-        assert(handle < VM_VALUE_TYPE_COUNT_ENUMS && "the SymbolTable must be initialized before starting the parser.");
+        assert(handle < utils::PrimitiveCount && "the SymbolTable must be initialized before starting the parser.");
     };
-    for (int i = 1; i < VM_VALUE_TYPE_COUNT_ENUMS; ++i) {
+    for (int i = 1; i < utils::PrimitiveCount; ++i) {
         addBaseType((vm_value_type_t)i);
     }
 
     _glocalScope = allocScope(Scope::Undefined);
     _scope = _glocalScope;
 
-    for (int i = 1; i < VM_VALUE_TYPE_COUNT_ENUMS; ++i) {
+    for (int i = 1; i < utils::PrimitiveCount; ++i) {
         adv_node_t node{ADV_NODE_VAR_DECL};
         node.var_decl.name = vm_string_h{static_cast<adv_uint32_t>(i)};
         auto symbol = addSymbol(options, ctx, &node);
@@ -83,7 +83,7 @@ adv_symbol_h SymbolTable::lookupVoid() noexcept { return _void; }
 adv_symbol_h SymbolTable::lookup(vm_value_type_t primitiveType) noexcept { return _primitives[primitiveType]; }
 
 adv_symbol_h SymbolTable::lookup(adv_scope_h scope, vm_string_h name) noexcept {
-    if (name.handle > VM_VALUE_TYPE_UNKNOWN && name.handle < VM_VALUE_TYPE_COUNT_ENUMS) {
+    if (name.handle > VM_VALUE_TYPE_UNKNOWN && name.handle < utils::PrimitiveCount) {
         return lookup(static_cast<vm_value_type_t>(name.handle));
     }
     auto scopePtr = getScope(scope);

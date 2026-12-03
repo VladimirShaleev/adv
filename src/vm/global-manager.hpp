@@ -19,7 +19,7 @@ public:
         vm_script_h script;
         vm_uint32_t offset;
         vm_uint16_t paramCount;
-        std::optional<vm_value_type_t> returnType;
+        // std::optional<vm_value_type_t> returnType;
     };
 
     struct TypeRef {

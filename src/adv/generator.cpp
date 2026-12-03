@@ -79,7 +79,7 @@ public:
 
     void emitCast(vm_value_type_t from, vm_value_type_t to) {
         assert(from != to);
-        constexpr vm_opcode_t castOperations[VM_VALUE_TYPE_COUNT_ENUMS][VM_VALUE_TYPE_COUNT_ENUMS] = {
+        constexpr vm_opcode_t castOperations[utils::PrimitiveCount][utils::PrimitiveCount] = {
             {VM_OPCODE_NO_OPERATION,
              VM_OPCODE_NO_OPERATION,
              VM_OPCODE_NO_OPERATION,

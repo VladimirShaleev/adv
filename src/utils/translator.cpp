@@ -60,7 +60,7 @@ enum class SymbolKind {
 
 struct SymbolType {
     vm_uint32_t code;
-    std::string_view structureName;
+    std::string_view compositeName;
 };
 
 struct SymbolParameter {
@@ -72,7 +72,7 @@ struct Symbol {
     SymbolKind kind;
     std::string_view name;
     vm_uint8_t type{VM_VALUE_TYPE_UNKNOWN};
-    std::string_view structureName;
+    std::string_view compositeName;
     std::vector<SymbolParameter> parameters;
     std::vector<SymbolParameter> fields;
     vm_uint32_t offset{};
@@ -437,7 +437,7 @@ private:
                 advance();
                 const auto type = parseScriptType();
                 symbol.type = type.code;
-                symbol.structureName = type.structureName;
+                symbol.compositeName = type.compositeName;
             } else if (equals(declaration, "native"sv) || equals(declaration, "function"sv)) {
                 const bool isFunction = equals(declaration, "function"sv);
                 symbol.kind = isFunction ? SymbolKind::Function : SymbolKind::Native;
@@ -446,7 +446,7 @@ private:
                     advance();
                     const auto type = parseScriptType();
                     symbol.type = type.code;
-                    symbol.structureName = type.structureName;
+                    symbol.compositeName = type.compositeName;
                 }
             } else {
                 error(
@@ -705,6 +705,22 @@ private:
         if (equals(typeName, "string"sv)) {
             return {VM_VALUE_TYPE_STRING, {}};
         }
+        if (equals(typeName, "array"sv)) {
+            static_cast<void>(parseScriptType());
+            const auto end = _prevToken.value.data() + _prevToken.value.size();
+            return {VM_VALUE_TYPE_ARRAY, {typeName.data(), static_cast<size_t>(end - typeName.data())}};
+        }
+        if (equals(typeName, "map"sv)) {
+            static_cast<void>(parseScriptType());
+            expect(TokenType::Identifier, "Expected 'of' between map key and value types");
+            if (!equals(_currentToken.value, "of"sv)) {
+                error("Expected 'of' between map key and value types", TranslateResult::SyntaxError, true);
+            }
+            advance();
+            static_cast<void>(parseScriptType());
+            const auto end = _prevToken.value.data() + _prevToken.value.size();
+            return {VM_VALUE_TYPE_MAP, {typeName.data(), static_cast<size_t>(end - typeName.data())}};
+        }
         return {utils::ExportTypeStructure, typeName};
     }
 
@@ -917,15 +933,37 @@ private:
         };
         auto encodeType = [&](const SymbolType& type, vm_uint32_t line) {
             if (type.code > VM_VALUE_TYPE_STRING) {
-                const auto dataOffset = emplaceData(result, type.structureName);
-                if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 3)) {
-                    error(
-                        "Structure type name offset exceeds export type limit",
-                        TranslateResult::ValueOutOfRange,
-                        false,
-                        line);
+                const auto dataOffset = emplaceData(result, type.compositeName);
+                if (type.code == utils::ExportTypeStructure) {
+                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 3)) {
+                        error(
+                            "Structure type name offset exceeds export type limit",
+                            TranslateResult::ValueOutOfRange,
+                            false,
+                            line);
+                    }
+                    return utils::encodeExportStructureType(dataOffset);
+                } else if (type.code == VM_VALUE_TYPE_ARRAY) {
+                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 2)) {
+                        error(
+                            "Array type name offset exceeds export type limit",
+                            TranslateResult::ValueOutOfRange,
+                            false,
+                            line);
+                    }
+                    return utils::encodeExportArrayType(dataOffset);
+                } else if (type.code == VM_VALUE_TYPE_MAP) {
+                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 2)) {
+                        error(
+                            "Map type name offset exceeds export type limit",
+                            TranslateResult::ValueOutOfRange,
+                            false,
+                            line);
+                    }
+                    return utils::encodeExportMapType(dataOffset);
+                } else {
+                    error("Unknown composite type code", TranslateResult::SyntaxError, false, line);
                 }
-                return utils::encodeExportStructureType(dataOffset);
             }
             return type.code;
         };
@@ -949,7 +987,7 @@ private:
         }
         for (const auto& [_, symbol] : result.symbolMap) {
             if (symbol.kind == SymbolKind::Variable) {
-                const SymbolType type{symbol.type, symbol.structureName};
+                const SymbolType type{symbol.type, symbol.compositeName};
                 appendRecord(vm_script_export_var_t{emplaceData(result, symbol.name), encodeType(type, symbol.line)});
                 exports.var_count = checkedUint16(static_cast<size_t>(exports.var_count) + 1, symbol.line);
                 exports.var_size =
@@ -958,7 +996,7 @@ private:
         }
         for (const auto& [_, symbol] : result.symbolMap) {
             if (symbol.kind == SymbolKind::Function) {
-                const SymbolType type{symbol.type, symbol.structureName};
+                const SymbolType type{symbol.type, symbol.compositeName};
                 vm_script_export_func_t func{
                     emplaceData(result, symbol.name), symbol.offset, encodeType(type, symbol.line)};
                 func.param_count = checkedUint8(symbol.parameters.size(), symbol.line);
@@ -975,7 +1013,7 @@ private:
         }
         for (const auto& [_, symbol] : result.symbolMap) {
             if (symbol.kind == SymbolKind::Native) {
-                const SymbolType returnType{symbol.type, symbol.structureName};
+                const SymbolType returnType{symbol.type, symbol.compositeName};
                 vm_script_export_native_t native{emplaceData(result, symbol.name), encodeType(returnType, symbol.line)};
                 native.param_count = checkedUint8(symbol.parameters.size(), symbol.line);
                 appendRecord(native);
