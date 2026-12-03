@@ -47,6 +47,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "get"            { return token::GET; }
 "set"            { return token::SET; }
 "length"         { return token::LENGTH; }
+"copy"           { return token::COPY; }
 "contains"       { return token::CONTAINS; }
 "remove"         { return token::REMOVE; }
 "as"             { return token::AS; }

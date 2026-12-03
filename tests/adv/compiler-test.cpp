@@ -307,6 +307,116 @@ TEST(Compiler, RejectsLengthOnNonCollection) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesCollectionCopyWithHighPrecedenceAndResolvedType) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var map_values: map string of int;\n"
+                                  "var array_copy = values copy;\n"
+                                  "var typed_array_copy: array int = values copy;\n"
+                                  "var map_copy = map_values copy;\n"
+                                  "var typed_map_copy: map string of int = map_values copy;\n"
+                                  "var copy_length: int = values copy length;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto firstCopy = output.find("call_native __builtin_collection_copy");
+    const auto secondCopy = output.find("call_native __builtin_collection_copy", firstCopy + 1);
+    const auto thirdCopy = output.find("call_native __builtin_collection_copy", secondCopy + 1);
+    const auto fourthCopy = output.find("call_native __builtin_collection_copy", thirdCopy + 1);
+    const auto fifthCopy = output.find("call_native __builtin_collection_copy", fourthCopy + 1);
+    ASSERT_NE(firstCopy, std::string::npos);
+    ASSERT_NE(secondCopy, std::string::npos);
+    ASSERT_NE(thirdCopy, std::string::npos);
+    ASSERT_NE(fourthCopy, std::string::npos);
+    ASSERT_NE(fifthCopy, std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_copy", fifthCopy + 1), std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_collection_copy\n    call_native __builtin_collection_length"),
+              std::string::npos);
+}
+
+TEST(Compiler, RejectsCopyOnNonCollection) {
+    constexpr char sourceText[] = "var value: int = 1 copy;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3058;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsCollectionCopyWithMismatchedDeclaredType) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var bad_copy: array float = values copy;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3027;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     constexpr char sourceText[] = "var b_var: bool;\n"
                                   "var m: map string of int;\n"
@@ -802,7 +912,7 @@ TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
     constexpr char sourceText[] = "struct Inner { first: int; second: int; }\n"
                                   "struct Sample { id: int; inner: Inner; }\n"
                                   "var source: Sample;\n"
-                                  "var copy = source;\n"
+                                  "var copied = source;\n"
                                   "var copy_2: Sample;\n"
                                   "copy_2 = source;\n"
                                   "function copyLocals() {\n"
@@ -836,9 +946,9 @@ TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
     const auto globalSource0 = output.find("push_global source.id");
     const auto globalSource1 = output.find("push_global source.inner.first", globalSource0);
     const auto globalSource2 = output.find("push_global source.inner.second", globalSource1);
-    const auto globalDest2 = output.find("pop_global copy.inner.second", globalSource2);
-    const auto globalDest1 = output.find("pop_global copy.inner.first", globalDest2);
-    const auto globalDest0 = output.find("pop_global copy.id", globalDest1);
+    const auto globalDest2 = output.find("pop_global copied.inner.second", globalSource2);
+    const auto globalDest1 = output.find("pop_global copied.inner.first", globalDest2);
+    const auto globalDest0 = output.find("pop_global copied.id", globalDest1);
     ASSERT_NE(globalSource0, std::string::npos);
     ASSERT_NE(globalSource1, std::string::npos);
     ASSERT_NE(globalSource2, std::string::npos);
@@ -902,9 +1012,9 @@ TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
                                   "    source.id = 1;\n"
                                   "    source.inner.first = 2;\n"
                                   "    source.inner.second = 3;\n"
-                                  "    var copy = make(source);\n"
+                                  "    var copied = make(source);\n"
                                   "    var tiny_value = makeTiny().value;\n"
-                                  "    return make(copy).inner.second;\n"
+                                  "    return make(copied).inner.second;\n"
                                   "}\n"
                                   "native verify(value: int);\n"
                                   "verify(global_result);\n"

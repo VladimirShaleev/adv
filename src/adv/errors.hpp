@@ -153,6 +153,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Array 'contains' requires an integer index, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3057) {
         str = fmt::format("The 'remove' operator requires an array or map value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3058) {
+        str = fmt::format("The 'copy' operator requires an array or map value, got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }
