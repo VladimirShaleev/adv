@@ -850,7 +850,7 @@ struct CodeGenVisitor {
             }
             ++depth;
         }
-        return 0;
+        return depth;
     }
     Context& ctx;
     std::set<vm_string_h>& modules;
