@@ -67,6 +67,24 @@ VM_HANDLE(vm_thread)
  */
 VM_HANDLE(vm_native)
 
+/**
+ * @struct  vm_array_h
+ * @brief   Handle of an array.
+ * @details Handle to an array managed by the VM.
+ * @var     vm_array_h::handle
+ * Array object descriptor on the heap.
+ */
+VM_HANDLE(vm_array)
+
+/**
+ * @struct  vm_map_h
+ * @brief   Handle of a map.
+ * @details Handle to a map managed by the VM.
+ * @var     vm_map_h::handle
+ * Map object descriptor on the heap.
+ */
+VM_HANDLE(vm_map)
+
 /** @} */
 
 #ifdef __cplusplus
