@@ -493,19 +493,28 @@ void Analyzer::resolveTypes() {
             if (leftType == Undefined || rightType == Undefined) {
                 return;
             }
-            if (node->binary_expr.op == Parser::token::CONTAINS) {
+            if (node->binary_expr.op == Parser::token::CONTAINS || node->binary_expr.op == Parser::token::REMOVE) {
+                const auto isRemove = node->binary_expr.op == Parser::token::REMOVE;
                 const auto collectionType = symbolTable.getSymbol(leftType);
                 const auto keyType = symbolTable.getSymbol(rightType);
                 if (!collectionType) {
                     return;
                 }
                 if (collectionType->kind != ADV_SYMBOL_KIND_ARRAY && collectionType->kind != ADV_SYMBOL_KIND_MAP) {
-                    ctx.log<ADV_STATUS_E3055>(options, node->binary_expr.left->location, collectionType->name);
+                    if (isRemove) {
+                        ctx.log<ADV_STATUS_E3057>(options, node->binary_expr.left->location, collectionType->name);
+                    } else {
+                        ctx.log<ADV_STATUS_E3055>(options, node->binary_expr.left->location, collectionType->name);
+                    }
                     return;
                 }
                 if (collectionType->kind == ADV_SYMBOL_KIND_ARRAY) {
                     if (rightType != symbolTable.lookup(VM_VALUE_TYPE_INT)) {
-                        ctx.log<ADV_STATUS_E3056>(options, node->binary_expr.right->location, rightType);
+                        if (isRemove) {
+                            ctx.log<ADV_STATUS_E3051>(options, node->binary_expr.right->location, rightType);
+                        } else {
+                            ctx.log<ADV_STATUS_E3056>(options, node->binary_expr.right->location, rightType);
+                        }
                         return;
                     }
                 } else {

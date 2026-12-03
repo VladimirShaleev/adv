@@ -508,6 +508,10 @@ struct CodeGenVisitor {
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern("__builtin_collection_contains"));
             break;
+        case Parser::token::REMOVE:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern("__builtin_collection_remove"));
+            break;
         default:
             assert(!"unreachable code");
             break;

@@ -402,6 +402,94 @@ TEST(Compiler, RejectsInvalidCollectionContainsOperands) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var map_values: map string of int;\n"
+                                  "var removed_array: bool = values remove 0;\n"
+                                  "var removed_map: bool = map_values remove \"key0\";\n"
+                                  "values remove 1;\n"
+                                  "map_values remove \"key1\";\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    const auto firstRemove = output.find("call_native __builtin_collection_remove");
+    const auto secondRemove = output.find("call_native __builtin_collection_remove", firstRemove + 1);
+    const auto thirdRemove = output.find("call_native __builtin_collection_remove", secondRemove + 1);
+    const auto fourthRemove = output.find("call_native __builtin_collection_remove", thirdRemove + 1);
+    ASSERT_NE(firstRemove, std::string::npos);
+    ASSERT_NE(secondRemove, std::string::npos);
+    ASSERT_NE(thirdRemove, std::string::npos);
+    ASSERT_NE(fourthRemove, std::string::npos);
+    EXPECT_EQ(output.find("call_native __builtin_collection_remove", fourthRemove + 1), std::string::npos);
+
+    const auto firstDiscard = output.find("call_native __builtin_collection_remove\n    pop");
+    const auto secondDiscard =
+        output.find("call_native __builtin_collection_remove\n    pop", firstDiscard + 1);
+    ASSERT_NE(firstDiscard, std::string::npos);
+    EXPECT_NE(secondDiscard, std::string::npos);
+}
+
+TEST(Compiler, RejectsInvalidCollectionRemoveOperands) {
+    constexpr char sourceText[] = "var values: array int;\n"
+                                  "var map_values: map string of int;\n"
+                                  "values remove \"key\";\n"
+                                  "map_values remove 0;\n"
+                                  "1 remove 0;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    adv_compilation_result_t compilationResult{};
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    EXPECT_EQ(compileResult, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t messageCount = 0;
+    adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
+    std::vector<adv_message_t> messages(messageCount);
+    adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3051;
+    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3053;
+    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3057;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
     constexpr char sourceText[] = "var values: map string of int;\n"
                                   "var value: int = values get 0;\n"

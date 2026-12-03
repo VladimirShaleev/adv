@@ -48,6 +48,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "set"            { return token::SET; }
 "length"         { return token::LENGTH; }
 "contains"       { return token::CONTAINS; }
+"remove"         { return token::REMOVE; }
 "as"             { return token::AS; }
 "or"             { return token::OR; }
 "and"            { return token::AND; }
