@@ -21,6 +21,7 @@
 #include <regex>
 #include <span>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "sources.hpp"
@@ -55,6 +56,8 @@ template <typename T>
     }
     return std::nullopt;
 }
+
+[[nodiscard]] vm_value_t* vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset) noexcept;
 
 } // namespace vm
 

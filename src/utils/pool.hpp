@@ -94,8 +94,8 @@ public:
     void clear() noexcept {
         if constexpr (!std::is_trivially_destructible_v<T>) {
             for (uint32_t i = 0; i < _capacity; ++i) {
-                if (_values[i].handle != Undefined) {
-                    access({i})->~T();
+                if (const auto handle = _values[i].handle; handle != Undefined) {
+                    access(handle)->~T();
                 }
             }
         }
@@ -118,10 +118,10 @@ public:
         }
         const auto index = _handles[_head++];
         const auto handle = handle_type{index};
+        const auto packedHandle = _indexer.pack(handle);
         if constexpr (!std::is_trivially_default_constructible_v<T>) {
-            new (access(handle)) T();
+            new (access(packedHandle)) T();
         }
-        auto packedHandle = _indexer.pack(handle);
         _values[handle.handle].handle = packedHandle;
         return packedHandle;
     }
@@ -217,6 +217,13 @@ struct IncreaseIndex {
     static constexpr ubase_type lowMask = (ubase_type{1} << shift) - 1;
 
     base_type index{};
+};
+
+template <typename T>
+struct StartWithOneIndex {
+    using handle_type = T::Handle;
+    [[nodiscard]] handle_type pack(handle_type handle) noexcept { return {handle.handle + 1}; }
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return {handle.handle - 1}; }
 };
 
 } // namespace utils

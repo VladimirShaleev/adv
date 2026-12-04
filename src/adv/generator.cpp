@@ -506,11 +506,11 @@ struct CodeGenVisitor {
             break;
         case Parser::token::CONTAINS:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_collection_contains"));
+            code.emitString(ctx.intern(utils::BuiltinCollectionContains));
             break;
         case Parser::token::REMOVE:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_collection_remove"));
+            code.emitString(ctx.intern(utils::BuiltinCollectionRemove));
             break;
         default:
             assert(!"unreachable code");
@@ -532,15 +532,15 @@ struct CodeGenVisitor {
             break;
         case Parser::token::LENGTH:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_collection_length"));
+            code.emitString(ctx.intern(utils::BuiltinCollectionLength));
             break;
         case Parser::token::COPY:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_collection_copy"));
+            code.emitString(ctx.intern(utils::BuiltinCollectionCopy));
             break;
         case Parser::token::CLEAR:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_collection_clear"));
+            code.emitString(ctx.intern(utils::BuiltinCollectionClear));
             break;
         default:
             break;
@@ -575,17 +575,17 @@ struct CodeGenVisitor {
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) { emitMemberAccess(node, false, node); }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
-        acceptNode(node->collection_get_expr.collection);
         acceptNode(node->collection_get_expr.key);
+        acceptNode(node->collection_get_expr.collection);
         code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-        code.emitString(ctx.intern("__builtin_collection_get"));
+        code.emitString(ctx.intern(utils::BuiltinCollectionGet));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
-        acceptNode(node->collection_set_stmt.collection);
-        acceptNode(node->collection_set_stmt.key);
         emitCallArgument(node->collection_set_stmt.value);
+        acceptNode(node->collection_set_stmt.key);
+        acceptNode(node->collection_set_stmt.collection);
         code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-        code.emitString(ctx.intern("__builtin_collection_set"));
+        code.emitString(ctx.intern(utils::BuiltinCollectionSet));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) {
         code.emitByte(node->bool_val ? VM_OPCODE_PUSH_TRUE : VM_OPCODE_PUSH_FALSE);
@@ -833,7 +833,7 @@ struct CodeGenVisitor {
             code.emitByte(VM_OPCODE_PUSH_INT);
             code.emitInt32(itemType->slot_count);
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_new_array"));
+            code.emitString(ctx.intern(utils::BuiltinNewArray));
             break;
         }
         case ADV_SYMBOL_KIND_MAP: {
@@ -842,7 +842,7 @@ struct CodeGenVisitor {
             code.emitByte(VM_OPCODE_PUSH_INT);
             code.emitInt32(itemType->slot_count);
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern("__builtin_new_map"));
+            code.emitString(ctx.intern(utils::BuiltinNewMap));
             break;
         }
         default:

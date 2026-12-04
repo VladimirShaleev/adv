@@ -361,12 +361,13 @@ void Analyzer::resolveTypes() {
             }
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_FIELD_DECL>) {
-            auto field = symbolTable.getSymbol(node->field_decl.symbol);
-            const auto fieldType = analyzer.findBaseType(field->scope, node->field_decl.type_hint);
+            auto scope = symbolTable.getSymbol(node->field_decl.symbol)->scope;
+            const auto fieldType = analyzer.findBaseType(scope, node->field_decl.type_hint);
             if (fieldType == Undefined) {
                 ctx.log<ADV_STATUS_E3048>(options, node->location, node->field_decl.type_hint, node->field_decl.name);
                 return;
             }
+            auto field = symbolTable.getSymbol(node->field_decl.symbol);
             field->type = fieldType;
             node->resolved_type = fieldType;
         }
@@ -1002,11 +1003,6 @@ void Analyzer::resolveSlots() {
             acceptNode(node->member_access.target);
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
-            const auto type = symbolTable.getSymbol(node->resolved_type);
-            if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE && calculateStructureSlots(type, nullptr)) {
-                auto& frame = analyzer.currFrame();
-                frame.maxTemporarySlots = std::max<adv_uint32_t>(frame.maxTemporarySlots, type->slot_count);
-            }
             acceptNode(node->collection_get_expr.collection);
             acceptNode(node->collection_get_expr.key);
         }

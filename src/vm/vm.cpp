@@ -1,3 +1,4 @@
+#include "collection-manager.hpp"
 #include "global-manager.hpp"
 #include "module-manager.hpp"
 #include "native-manager.hpp"
@@ -13,7 +14,7 @@ namespace vm {
 
 class VM final : public _vm {
 public:
-    VM() : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache) {
+    VM() : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache), _collectionManager(_cache) {
         _cache.strTrue = _cache.pool.insert("true");
         _cache.strFalse = _cache.pool.insert("false");
         for (size_t i = 0; i < _cache.strInts.size(); ++i) {
@@ -22,6 +23,7 @@ public:
         auto _ = _threads.obtain();
         auto __ = _nativeManager.registerFunc("print", nativePrint, this);
         auto ___ = _nativeManager.registerFunc("println", nativePrintLn, this);
+        _collectionManager.registerBuiltins(_nativeManager);
     }
 
     [[nodiscard]] vm_script_h loadScript(vm_script_h script, bool forceLoad) noexcept {
@@ -81,6 +83,15 @@ public:
         return _threads.contains(thread) ? _threads.access(thread)->state : VM_THREAD_STATE_DEAD;
     }
 
+    [[nodiscard]] vm_value_t* getThreadStackN(vm_thread_h thread, vm_uint16_t offset) noexcept {
+        if (auto threadPtr = _threads.access(thread)) {
+            const auto native = _nativeManager.func(threadPtr->currentNative);
+            assert(native);
+            return &threadPtr->stack[threadPtr->stackPos - offset];
+        }
+        return nullptr;
+    }
+
     [[nodiscard]] const vm_value_t* getThreadArg(vm_thread_h thread, vm_uint16_t index) const noexcept {
         if (const auto threadPtr = _threads.access(thread)) {
             const auto native = _nativeManager.func(threadPtr->currentNative);
@@ -97,7 +108,9 @@ public:
         if (const auto threadPtr = _threads.access(thread)) {
             const auto native = _nativeManager.func(threadPtr->currentNative);
             assert(native);
-            threadPtr->stack[threadPtr->stackPos + index] = value;
+            if (index < native->returnSlotCount) {
+                threadPtr->stack[threadPtr->stackPos + index] = value;
+            }
         }
     }
 
@@ -831,6 +844,7 @@ private:
     ModuleManager _moduleManager;
     GlobalManager _globalManager;
     NativeManager _nativeManager;
+    CollectionManager _collectionManager;
     ScriptThreadPool _threads;
     std::vector<vm_thread_h> _threadHandles;
 
@@ -1096,6 +1110,15 @@ vm_value_t vm_get_thread_arg(vm_t vm, vm_thread_h thread, vm_uint32_t index) {
     if (vm) {
         if (auto result = vm->as<vm::VM>()->getThreadArg(thread, index)) {
             return *result;
+        }
+    }
+    return {};
+}
+
+vm_value_t* vm::vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset) noexcept {
+    if (vm) {
+        if (auto result = vm->as<vm::VM>()->getThreadStackN(thread, offset)) {
+            return result;
         }
     }
     return {};

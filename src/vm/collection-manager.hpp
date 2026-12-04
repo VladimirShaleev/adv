@@ -1,0 +1,64 @@
+#ifndef VM_COLLECTION_MANAGER_HPP
+#define VM_COLLECTION_MANAGER_HPP
+
+#include "cache.hpp"
+
+namespace vm {
+
+class NativeManager;
+
+class CollectionManager {
+public:
+    explicit CollectionManager(Cache& cache) noexcept;
+
+    void registerBuiltins(NativeManager& nativeManager) noexcept;
+
+private:
+    template <size_t N>
+    using Page = std::array<vm_value_t, N>;
+    using Map16 = std::unordered_map<vm_value_t, Page<16>>;
+    using Map32 = std::unordered_map<vm_value_t, Page<32>>;
+    using Map64 = std::unordered_map<vm_value_t, Page<64>>;
+    using Map128 = std::unordered_map<vm_value_t, Page<128>>;
+    using Vector = std::vector<vm_value_t>;
+
+    struct Collection {
+        struct Handle {
+            vm_uint32_t handle;
+        };
+
+        vm_uint16_t itemSize{};
+        std::variant<Vector, Map16, Map32, Map64, Map128> data;
+    };
+
+    [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
+    void set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
+    [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
+    [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
+    [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
+
+    static void
+    builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionRemove(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionLength(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionCopy(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionClear(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionGet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinCollectionSet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinNewArray(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinNewMap(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+
+    Cache& _cache;
+    NativeManager* _nativeManager;
+    utils::Pool<Collection, utils::StartWithOneIndex> _collections;
+};
+
+} // namespace vm
+
+#endif // VM_COLLECTION_MANAGER_HPP

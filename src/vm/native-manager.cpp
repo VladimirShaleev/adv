@@ -2,7 +2,17 @@
 
 namespace vm {
 
-NativeManager::NativeManager(Cache& cache) noexcept : _cache(cache) {}
+NativeManager::NativeManager(Cache& cache) noexcept : _cache(cache) {
+    addNative(Undefined, utils::BuiltinCollectionContains, 2, 2, 1);
+    addNative(Undefined, utils::BuiltinCollectionRemove, 2, 2, 1);
+    addNative(Undefined, utils::BuiltinCollectionLength, 1, 1, 1);
+    addNative(Undefined, utils::BuiltinCollectionCopy, 1, 1, 1);
+    addNative(Undefined, utils::BuiltinCollectionClear, 1, 1, 0);
+    addNative(Undefined, utils::BuiltinCollectionGet, 2, 2, 0); // dynamic return slot count
+    addNative(Undefined, utils::BuiltinCollectionSet, 2, 2, 0); // dynamic arg slot count
+    addNative(Undefined, utils::BuiltinNewArray, 1, 1, 1);
+    addNative(Undefined, utils::BuiltinNewMap, 1, 1, 1);
+}
 
 void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> bytecode) {
     const auto data = utils::read<utils::SectionData>(bytecode).data;
@@ -223,6 +233,13 @@ void NativeManager::unregisterFunc(vm_native_h native) noexcept {
     if (auto nativePtr = _natives.get(native)) {
         nativePtr->func = nullptr;
         nativePtr->data = nullptr;
+    }
+}
+
+void NativeManager::changeSlots(vm_native_h native, vm_uint32_t argSlotCount, vm_uint16_t returnSlotCount) noexcept {
+    if (auto nativePtr = _natives.get(native)) {
+        nativePtr->argSlotCount = argSlotCount;
+        nativePtr->returnSlotCount = returnSlotCount;
     }
 }
 

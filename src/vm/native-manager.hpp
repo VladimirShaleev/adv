@@ -33,6 +33,8 @@ public:
 
     void unregisterFunc(vm_native_h native) noexcept;
 
+    void changeSlots(vm_native_h native, vm_uint32_t argSlotCount, vm_uint16_t returnSlotCount) noexcept;
+
 private:
     void addNative(
         vm_script_h script,

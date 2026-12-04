@@ -88,13 +88,57 @@ template <IsHandle H>
     return lhs.handle <=> 0;
 }
 
+UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
+    if (lhs.type != rhs.type) {
+        return false;
+    }
+    switch (lhs.type) {
+    case VM_VALUE_TYPE_BOOL:
+        return lhs.b == rhs.b;
+    case VM_VALUE_TYPE_INT:
+        return lhs.i32 == rhs.i32;
+    case VM_VALUE_TYPE_FLOAT:
+        return lhs.f32 == rhs.f32;
+    case VM_VALUE_TYPE_STRING:
+        return lhs.str == rhs.str;
+    case VM_VALUE_TYPE_ARRAY:
+        return lhs.arr == rhs.arr;
+    case VM_VALUE_TYPE_MAP:
+        return lhs.map == rhs.map;
+    default:
+        return false;
+    }
+}
+
 namespace std {
+
 template <IsHandle H>
 struct hash<H> {
     [[nodiscard]] UTILS_FORCE_INLINE constexpr size_t operator()(H handle) const noexcept {
         return std::hash<decltype(handle.handle)>{}(handle.handle);
     }
 };
+
+template <>
+struct hash<vm_value_t> {
+    [[nodiscard]] UTILS_FORCE_INLINE constexpr size_t operator()(const vm_value_t& value) const noexcept {
+        switch (value.type) {
+        case VM_VALUE_TYPE_INT:
+            return std::hash<decltype(value.i32)>{}(value.i32);
+        case VM_VALUE_TYPE_FLOAT:
+            return std::hash<decltype(value.f32)>{}(value.f32);
+        case VM_VALUE_TYPE_STRING:
+            return std::hash<decltype(value.str)>{}(value.str);
+        case VM_VALUE_TYPE_ARRAY:
+            return std::hash<decltype(value.arr)>{}(value.arr);
+        case VM_VALUE_TYPE_MAP:
+            return std::hash<decltype(value.map)>{}(value.map);
+        default:
+            return 0;
+        }
+    }
+};
+
 } // namespace std
 
 namespace utils {
@@ -102,6 +146,16 @@ namespace utils {
 inline constexpr vm_uint32_t PrimitiveCount = VM_VALUE_TYPE_ARRAY;
 inline constexpr vm_uint32_t ExportTypeBaseMask = 0x7;
 inline constexpr vm_uint32_t ExportTypeStructure = VM_VALUE_TYPE_COUNT_ENUMS;
+
+inline constexpr std::string_view BuiltinCollectionContains = "__builtin_collection_contains";
+inline constexpr std::string_view BuiltinCollectionRemove = "__builtin_collection_remove";
+inline constexpr std::string_view BuiltinCollectionLength = "__builtin_collection_length";
+inline constexpr std::string_view BuiltinCollectionCopy = "__builtin_collection_copy";
+inline constexpr std::string_view BuiltinCollectionClear = "__builtin_collection_clear";
+inline constexpr std::string_view BuiltinCollectionGet = "__builtin_collection_get";
+inline constexpr std::string_view BuiltinCollectionSet = "__builtin_collection_set";
+inline constexpr std::string_view BuiltinNewArray = "__builtin_new_array";
+inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
 [[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept { return type & ExportTypeBaseMask; }
 

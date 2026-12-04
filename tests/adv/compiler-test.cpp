@@ -230,6 +230,37 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
     EXPECT_NE(setCall, std::string::npos);
 }
 
+TEST(Compiler, DoesNotReserveSlotsForDirectStructureCollectionGet) {
+    constexpr char sourceText[] = "struct Point { x: float; y: float; }\n"
+                                  "struct Sample { point: Point; values: map string of int; }\n"
+                                  "var items: array Sample;\n"
+                                  "var item: Sample;\n"
+                                  "var result = items get 0;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+
+    adv_compiler_t compiler{};
+    const auto createResult = adv_compiler_create(&compiler);
+    if (createResult != ADV_RESULT_SUCCESS) {
+        adv_options_destroy(options);
+        FAIL() << adv_result_to_string(createResult);
+    }
+
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+    EXPECT_NE(output.find("module test 0"), std::string::npos);
+}
+
 TEST(Compiler, GeneratesCollectionLengthWithHighPrecedence) {
     constexpr char sourceText[] = "var values: array int;\n"
                                   "var index: int;\n"
