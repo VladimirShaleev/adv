@@ -212,7 +212,8 @@ function find_ceil_sqrt(target: int): SearchReport {
       monaco.languages.setMonarchTokensProvider("adv", {
         keywords: [
           "import", "native", "function", "struct", "var", "as", "or", "and", "not",
-          "if", "else", "while", "yield", "wait", "return"
+          "if", "else", "while", "yield", "wait", "return", "array", "map", "of",
+          "get", "set", "length", "copy", "remove", "contains", "clear"
         ],
         typeKeywords: ["bool", "int", "float", "string"],
         tokenizer: {
@@ -223,7 +224,7 @@ function find_ceil_sqrt(target: int): SearchReport {
             [/"/, { token: "string.quote", next: "@string" }],
             [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
             [/\d+/, "number"],
-            [/(:)(\s*)([a-zA-Z_]\w*)/, ["delimiter", "", "type"]],
+            [/:/, { token: "delimiter", next: "@type" }],
             [/[a-zA-Z_]\w*/, {
               cases: {
                 "@keywords": "keyword",
@@ -238,6 +239,18 @@ function find_ceil_sqrt(target: int): SearchReport {
             [/[{}()[\]]/, "@brackets"],
             [/[,:;]/, "delimiter"]
           ],
+          type: [
+            [/\s+/, ""],
+            [/[a-zA-Z_]\w*/, {
+              cases: {
+                "@keywords": "keyword",
+                "@typeKeywords": "type",
+                "@default": "type"
+              }
+            }],
+            [/[=;,){}]/, { token: "delimiter", next: "@pop" }],
+            [/./, { token: "delimiter", next: "@pop" }]
+          ],
           comment: [
             [/[^/*]+/, "comment"],
             [/\*\//, { token: "comment", next: "@pop" }],
@@ -249,6 +262,173 @@ function find_ceil_sqrt(target: int): SearchReport {
             [/"/, { token: "string.quote", next: "@pop" }]
           ]
         }
+      });
+      monaco.languages.register({ id: "advt", extensions: [".adt", ".advt"] });
+      monaco.languages.setLanguageConfiguration("advt", {
+        comments: { lineComment: ";" },
+        brackets: [["{", "}"], ["[", "]"], ["(", ")"]],
+        autoClosingPairs: [
+          { open: "{", close: "}" },
+          { open: "[", close: "]" },
+          { open: "(", close: ")" },
+          { open: "\"", close: "\"" }
+        ],
+        surroundingPairs: [
+          { open: "{", close: "}" },
+          { open: "[", close: "]" },
+          { open: "(", close: ")" },
+          { open: "\"", close: "\"" }
+        ]
+      });
+      monaco.languages.setMonarchTokensProvider("advt", {
+        tokenizer: {
+          root: [
+            [/^\s*\.header\b/, { token: "section", switchTo: "@header" }],
+            [/^\s*\.export\b/, { token: "section", switchTo: "@export" }],
+            [/^\s*\.data\b/, { token: "section", switchTo: "@data" }],
+            [/^\s*\.text\b/, { token: "section", switchTo: "@text" }],
+            [/^\s*;.*$/, "comment"],
+            [/^\s*\.function\b/, "section"],
+            [/^([A-Za-z_@$][A-Za-z0-9_.$@]*)(:)/, ["label", "delimiter"]],
+            [/^(\s+)([A-Za-z_]\w*)/, ["", "opcode"]],
+            [/"/, { token: "string.quote", next: "@string" }],
+            [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
+            [/\d+/, "number"],
+            [/[A-Za-z_]\w*/, {
+              cases: {
+                "true": "constant",
+                "false": "constant",
+                "@default": "label"
+              }
+            }],
+            [/[,:;(){}[\]]/, "delimiter"],
+            [/[=+\-*\/%<>~|&^]/, "operator"]
+          ],
+          header: [
+            [/^\s*\.header\b/, { token: "section", switchTo: "@header" }],
+            [/^\s*\.export\b/, { token: "section", switchTo: "@export" }],
+            [/^\s*\.data\b/, { token: "section", switchTo: "@data" }],
+            [/^\s*\.text\b/, { token: "section", switchTo: "@text" }],
+            [/^\s*;.*$/, "comment"],
+            [/[A-Za-z_]\w*(?=\s*:)/, "property"],
+            [/:/, "delimiter"],
+            [/"(?:\\.|[^"\\])*"/, "string"],
+            [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
+            [/\d+/, "number"],
+            [/[A-Za-z_]\w*/, "value"],
+            [/[,:;(){}]/, "delimiter"]
+          ],
+          export: [
+            [/^\s*\.header\b/, { token: "section", switchTo: "@header" }],
+            [/^\s*\.export\b/, { token: "section", switchTo: "@export" }],
+            [/^\s*\.data\b/, { token: "section", switchTo: "@data" }],
+            [/^\s*\.text\b/, { token: "section", switchTo: "@text" }],
+            [/^\s*;.*$/, "comment"],
+            [/\b(var)(\s+)([A-Za-z_]\w*)/, ["keyword", "", "label"]],
+            [/[A-Za-z_]\w*(?=\s*:)/, "property"],
+            [/:/, { token: "delimiter", next: "@exportType" }],
+            [/\b(?:module|native|function|struct)\b/, "keyword"],
+            [/"(?:\\.|[^"\\])*"/, "string"],
+            [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
+            [/\d+/, "number"],
+            [/[A-Za-z_]\w*/, {
+              cases: {
+                "true": "constant",
+                "false": "constant",
+                "@default": "label"
+              }
+            }],
+            [/[,:;(){}]/, "delimiter"]
+          ],
+          exportType: [
+            [/^/, { token: "", next: "@pop" }],
+            [/\s+/, ""],
+            [/[A-Za-z_]\w*/, {
+              cases: {
+                "array": "keyword",
+                "map": "keyword",
+                "of": "keyword",
+                "@default": "type"
+              }
+            }],
+            [/[;,)}]/, { token: "delimiter", next: "@pop" }],
+            [/./, { token: "delimiter", next: "@pop" }]
+          ],
+          data: [
+            [/^\s*\.header\b/, { token: "section", switchTo: "@header" }],
+            [/^\s*\.export\b/, { token: "section", switchTo: "@export" }],
+            [/^\s*\.data\b/, { token: "section", switchTo: "@data" }],
+            [/^\s*\.text\b/, { token: "section", switchTo: "@text" }],
+            [/^\s*;.*$/, "comment"],
+            [/^([A-Za-z_@$][A-Za-z0-9_.$@]*)(:)/, ["label", "delimiter"]],
+            [/"(?:\\.|[^"\\])*"/, "string"],
+            [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
+            [/\d+/, "number"],
+            [/[,:;(){}]/, "delimiter"]
+          ],
+          text: [
+            [/^\s*\.header\b/, { token: "section", switchTo: "@header" }],
+            [/^\s*\.export\b/, { token: "section", switchTo: "@export" }],
+            [/^\s*\.data\b/, { token: "section", switchTo: "@data" }],
+            [/^\s*\.text\b/, { token: "section", switchTo: "@text" }],
+            [/^\s*;.*$/, "comment"],
+            [/^\s*\.function\b/, "section"],
+            [/^([A-Za-z_@$][A-Za-z0-9_.$@]*)(:)/, ["label", "delimiter"]],
+            [/^(\s+)([A-Za-z_]\w*)/, ["", "opcode"]],
+            [/[A-Za-z_]\w*(?=\s*:)/, "property"],
+            [/"/, { token: "string.quote", next: "@string" }],
+            [/\d+\.\d+([eE][-+]?\d+)?/, "number.float"],
+            [/\d+/, "number"],
+            [/[A-Za-z_]\w*/, {
+              cases: {
+                "true": "constant",
+                "false": "constant",
+                "@default": "label"
+              }
+            }],
+            [/[,:;(){}]/, "delimiter"],
+            [/[=+\-*\/%<>~|&^]/, "operator"]
+          ],
+          string: [
+            [/[^\\"]+/, "string"],
+            [/\\./, "string.escape"],
+            [/"/, { token: "string.quote", next: "@pop" }]
+          ]
+        }
+      });
+      monaco.editor.defineTheme("adv-playground-light", {
+        base: "vs",
+        inherit: true,
+        rules: [
+          { token: "section", foreground: "8a3fa0" },
+          { token: "label", foreground: "006a8a" },
+          { token: "opcode", foreground: "795e26" },
+          { token: "keyword", foreground: "0000ff" },
+          { token: "type", foreground: "267f99" },
+          { token: "value", foreground: "267f99" },
+          { token: "property", foreground: "0451a5" },
+          { token: "number", foreground: "098658" },
+          { token: "number.float", foreground: "098658" },
+          { token: "constant", foreground: "098658" }
+        ],
+        colors: {}
+      });
+      monaco.editor.defineTheme("adv-playground-dark", {
+        base: "vs-dark",
+        inherit: true,
+        rules: [
+          { token: "section", foreground: "c586c0" },
+          { token: "label", foreground: "9cdcfe" },
+          { token: "opcode", foreground: "dcdcaa" },
+          { token: "keyword", foreground: "569cd6" },
+          { token: "type", foreground: "4ec9b0" },
+          { token: "value", foreground: "4ec9b0" },
+          { token: "property", foreground: "9cdcfe" },
+          { token: "number", foreground: "b5cea8" },
+          { token: "number.float", foreground: "b5cea8" },
+          { token: "constant", foreground: "569cd6" }
+        ],
+        colors: {}
       });
 
       const explorer = document.getElementById("adv-file-tree");
@@ -317,7 +497,7 @@ function find_ceil_sqrt(target: int): SearchReport {
         const pattern = /\s+|[A-Za-z_@$][A-Za-z0-9_.$@]*|-?\d+(?:\.\d+)*|"(?:\\.|[^"\\])*"|[^\s]/gy;
         let lastIndex = 0;
         let match;
-        let expectingType = false;
+        let inType = false;
         while ((match = pattern.exec(text))) {
           const value = match[0];
           if (/^\s+$/.test(value)) {
@@ -327,8 +507,7 @@ function find_ceil_sqrt(target: int): SearchReport {
           }
           appendAsmToken(line, "", text.slice(lastIndex, match.index));
           const next = text.slice(pattern.lastIndex).match(/^\s*:/);
-          const isType = section === ".export" && expectingType;
-          expectingType = value === ":";
+          const isType = section === ".export" && inType && value !== ":";
           let className = "";
           if (value.startsWith("\"")) {
             className = "asm-string";
@@ -336,10 +515,12 @@ function find_ceil_sqrt(target: int): SearchReport {
             className = "asm-number";
           } else if (/^[A-Za-z_@$]/.test(value)) {
             if (isType) {
-              className = "asm-type";
+              className = ["array", "map", "of"].includes(value) ? "asm-keyword" : "asm-type";
             } else if (section === ".export" && value === "module") {
               className = "asm-keyword";
             } else if (section === ".export" && ["var", "native", "function", "struct"].includes(value)) {
+              className = "asm-keyword";
+            } else if (section === ".export" && ["array", "map", "of"].includes(value)) {
               className = "asm-keyword";
             } else if (section === ".export" && ["bool", "int", "float", "string"].includes(value)) {
               className = "asm-type";
@@ -358,6 +539,13 @@ function find_ceil_sqrt(target: int): SearchReport {
             className = "asm-punctuation";
           }
           appendAsmToken(line, className, value);
+          if (section === ".export") {
+            if (value === ":") {
+              inType = true;
+            } else if (inType && [",", ";", ")", "}"].includes(value)) {
+              inType = false;
+            }
+          }
           lastIndex = pattern.lastIndex;
         }
         appendAsmToken(line, "", text.slice(lastIndex));
@@ -967,7 +1155,8 @@ function find_ceil_sqrt(target: int): SearchReport {
 
       function createModel(file, contents) {
         const uri = monaco.Uri.parse(`file:///adv-playground/${encodeURIComponent(file)}`);
-        const model = monaco.editor.createModel(contents, "adv", uri);
+        const language = /\.(adt|advt)$/i.test(file) ? "advt" : "adv";
+        const model = monaco.editor.createModel(contents, language, uri);
         models.set(file, model);
       }
 
@@ -1012,9 +1201,11 @@ function find_ceil_sqrt(target: int): SearchReport {
       }
 
       const isDarkMode = document.documentElement.classList.contains("dark-mode");
-      monaco.editor.setTheme(isDarkMode ? "vs-dark" : "vs");
+      monaco.editor.setTheme(isDarkMode ? "adv-playground-dark" : "adv-playground-light");
       const darkModeObserver = new MutationObserver(() => {
-        monaco.editor.setTheme(document.documentElement.classList.contains("dark-mode") ? "vs-dark" : "vs");
+        monaco.editor.setTheme(
+          document.documentElement.classList.contains("dark-mode") ? "adv-playground-dark" : "adv-playground-light"
+        );
       });
       darkModeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
@@ -1036,7 +1227,7 @@ function find_ceil_sqrt(target: int): SearchReport {
         scrollBeyondLastLine: false,
         suggestOnTriggerCharacters: false,
         tabSize: 4,
-        theme: isDarkMode ? "vs-dark" : "vs",
+        theme: isDarkMode ? "adv-playground-dark" : "adv-playground-light",
         wordBasedSuggestions: "off",
         wordWrap: "off"
       });
