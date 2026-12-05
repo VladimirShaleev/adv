@@ -575,15 +575,15 @@ struct CodeGenVisitor {
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) { emitMemberAccess(node, false, node); }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
-        acceptNode(node->collection_get_expr.key);
         acceptNode(node->collection_get_expr.collection);
+        acceptNode(node->collection_get_expr.key);
         code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
         code.emitString(ctx.intern(utils::BuiltinCollectionGet));
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_SET_STMT>) {
         emitCallArgument(node->collection_set_stmt.value);
-        acceptNode(node->collection_set_stmt.key);
         acceptNode(node->collection_set_stmt.collection);
+        acceptNode(node->collection_set_stmt.key);
         code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
         code.emitString(ctx.intern(utils::BuiltinCollectionSet));
     }
