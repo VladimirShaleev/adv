@@ -5,6 +5,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -99,6 +100,10 @@ void captureRuntimeLog(vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t message, vm_dat
     }
 }
 
+void captureCollectionResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
+    static_cast<std::vector<vm_value_t>*>(data)->push_back(vm_get_thread_arg(vm, thread, 0));
+}
+
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     constexpr char sourceText[] =
         "struct Inner { count: int; extra: float; }\n"
@@ -187,6 +192,95 @@ TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
     }
 
     EXPECT_TRUE(log.stackOverflow);
+}
+
+TEST(VM, RunsCollectionBuiltins) {
+    constexpr char sourceText[] =
+        "native verifyBool(value: bool);\n"
+        "native verifyInt(value: int);\n"
+        "var values: array int;\n"
+        "values set 0 of 11;\n"
+        "values set 1 of 22;\n"
+        "var valuesCopy = values copy;\n"
+        "verifyBool(values contains 0);\n"
+        "verifyBool(values contains 2);\n"
+        "verifyInt(values length);\n"
+        "verifyBool(values remove 0);\n"
+        "verifyBool(values contains 0);\n"
+        "verifyBool(values contains 1);\n"
+        "verifyInt(values length);\n"
+        "verifyInt(values get 1);\n"
+        "verifyBool(values remove 0);\n"
+        "verifyBool(valuesCopy contains 0);\n"
+        "verifyInt(valuesCopy length);\n"
+        "values clear;\n"
+        "verifyInt(values length);\n"
+        "verifyInt(valuesCopy get 1);\n"
+        "var valuesCopy2 = valuesCopy copy;\n"
+        "verifyInt(valuesCopy2 length);\n"
+        "var entries: map string of int;\n"
+        "entries set \"key\" of 33;\n"
+        "var entriesCopy = entries copy;\n"
+        "verifyBool(entries contains \"key\");\n"
+        "verifyInt(entries length);\n"
+        "verifyBool(entries remove \"key\");\n"
+        "verifyBool(entries contains \"key\");\n"
+        "verifyInt(entries length);\n"
+        "verifyBool(entriesCopy contains \"key\");\n"
+        "verifyInt(entriesCopy get \"key\");\n"
+        "entries set \"other\" of 44;\n"
+        "entries clear;\n"
+        "verifyInt(entries length);\n"
+        "verifyBool(entriesCopy remove \"missing\");\n"
+        "verifyInt(entriesCopy length);\n";
+    adv_source_t source{"collections.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyBool", captureCollectionResult, &results).handle, 0);
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    const auto thread = vm_run_thread(guard.vm, script);
+    ASSERT_NE(thread.handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    ASSERT_EQ(results.size(), 24u);
+    const std::vector<std::pair<vm_value_type_t, vm_sint32_t>> expected = {
+        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_INT, 2},
+        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_BOOL, 1},
+        {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_INT, 22},  {VM_VALUE_TYPE_BOOL, 0},
+        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_INT, 0},
+        {VM_VALUE_TYPE_INT, 22},  {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_BOOL, 1},
+        {VM_VALUE_TYPE_INT, 1},   {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},
+        {VM_VALUE_TYPE_INT, 0},   {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_INT, 33},
+        {VM_VALUE_TYPE_INT, 0},   {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_INT, 1}};
+    for (size_t i = 0; i < expected.size(); ++i) {
+        EXPECT_EQ(results[i].type, expected[i].first) << "result index " << i;
+        if (results[i].type == VM_VALUE_TYPE_BOOL) {
+            EXPECT_EQ(results[i].b, expected[i].second != 0) << "result index " << i;
+        } else {
+            EXPECT_EQ(results[i].i32, expected[i].second) << "result index " << i;
+        }
+    }
 }
 
 } // namespace

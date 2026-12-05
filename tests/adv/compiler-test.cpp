@@ -208,11 +208,11 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
     const auto getCall = output.find("call_native __builtin_collection_get", getKey);
     const auto storeY = output.find("pop_global point.y", getCall);
     const auto storeX = output.find("pop_global point.x", storeY);
-    const auto setCollection = output.find("push_global string_values", storeX);
-    const auto setKey = output.find("push_global string_key", setCollection);
-    const auto setX = output.find("push_global point.x", setKey);
+    const auto setX = output.find("push_global point.x", storeX);
     const auto setY = output.find("push_global point.y", setX);
-    const auto setCall = output.find("call_native __builtin_collection_set", setY);
+    const auto setCollection = output.find("push_global string_values", setY);
+    const auto setKey = output.find("push_global string_key", setCollection);
+    const auto setCall = output.find("call_native __builtin_collection_set", setKey);
     EXPECT_NE(output.find("call_native __builtin_collection_get"), std::string::npos);
     ASSERT_NE(arrayGetCollection, std::string::npos);
     ASSERT_NE(arrayGetCall, std::string::npos);
@@ -559,11 +559,13 @@ TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     EXPECT_NE(output.find("push_global m"), std::string::npos);
     EXPECT_NE(output.find("push \"key0\""), std::string::npos);
     EXPECT_NE(output.find("push_global values"), std::string::npos);
-    const auto keyStart = output.find("push_global i");
+    const auto keyCollection = output.find("push_global indices");
+    const auto keyStart = output.find("push_global i", keyCollection);
     const auto keyValue = output.find("push 1", keyStart);
     const auto keyAddition = output.find("add", keyValue);
     const auto keyContains = output.find("call_native __builtin_collection_contains", keyAddition);
     ASSERT_NE(keyStart, std::string::npos);
+    ASSERT_NE(keyCollection, std::string::npos);
     ASSERT_NE(keyValue, std::string::npos);
     ASSERT_NE(keyAddition, std::string::npos);
     ASSERT_NE(keyContains, std::string::npos);
@@ -649,6 +651,10 @@ TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
     ASSERT_NE(thirdRemove, std::string::npos);
     ASSERT_NE(fourthRemove, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_remove", fourthRemove + 1), std::string::npos);
+    EXPECT_NE(output.find("push_global values\n    push 0\n    call_native __builtin_collection_remove"),
+              std::string::npos);
+    EXPECT_NE(output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"),
+              std::string::npos);
 
     const auto firstDiscard = output.find("call_native __builtin_collection_remove\n    pop");
     const auto secondDiscard =

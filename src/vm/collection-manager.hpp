@@ -31,6 +31,11 @@ private:
         std::variant<Vector, Map16, Map32, Map64, Map128> data;
     };
 
+    [[nodiscard]] bool contains(Collection::Handle handle, const vm_value_t& key) noexcept;
+    [[nodiscard]] bool remove(Collection::Handle handle, const vm_value_t& key) noexcept;
+    [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
+    void clear(Collection::Handle handle) noexcept;
+    [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
     [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
     void set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
