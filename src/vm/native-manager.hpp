@@ -5,14 +5,17 @@
 
 namespace vm {
 
+typedef std::pair<vm_uint16_t, vm_uint16_t> (*CalcSlotsCallback)(
+    vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+
 struct Native {
     vm_string_h name;
     vm_script_h script;
     vm_native_callback_t func;
-    vm_uint16_t paramCount;
-    vm_uint32_t argSlotCount;
-    vm_uint16_t returnSlotCount;
+    CalcSlotsCallback calcSlots;
     vm_data_t data;
+    vm_uint16_t paramSlotCount;
+    vm_uint16_t returnSlotCount;
 };
 
 class NativeManager {
@@ -25,7 +28,11 @@ public:
 
     [[nodiscard]] vm_native_h find(std::string_view name) const noexcept;
 
-    [[nodiscard]] vm_native_h registerFunc(std::string_view name, vm_native_callback_t func, vm_data_t data) noexcept;
+    [[nodiscard]] vm_native_h registerFunc(
+        std::string_view name,
+        vm_native_callback_t func,
+        vm_data_t data,
+        CalcSlotsCallback calcSlots = nullptr) noexcept;
 
     [[nodiscard]] vm_script_h script(vm_native_h native) const noexcept;
 
@@ -33,15 +40,8 @@ public:
 
     void unregisterFunc(vm_native_h native) noexcept;
 
-    void changeSlots(vm_native_h native, vm_uint32_t argSlotCount, vm_uint16_t returnSlotCount) noexcept;
-
 private:
-    void addNative(
-        vm_script_h script,
-        std::string_view name,
-        vm_uint16_t paramCount,
-        vm_uint32_t argSlotCount,
-        vm_uint16_t returnCount);
+    void addNative(vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount);
 
     struct FuncReflect : vm_reflect_func_t {
         struct StructReflect {

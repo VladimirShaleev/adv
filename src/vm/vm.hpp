@@ -57,7 +57,8 @@ template <typename T>
     return std::nullopt;
 }
 
-[[nodiscard]] vm_value_t* vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset) noexcept;
+[[nodiscard]] vm_value_t*
+vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept;
 
 } // namespace vm
 

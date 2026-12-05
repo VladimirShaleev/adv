@@ -31,7 +31,7 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     result.called = true;
 
     const auto* func = vm_reflect_native_func(vm, native);
-    if (!func || argCount != 3 || func->param_count != 3 || !func->return_type) {
+    if (!func || argCount != 5 || func->param_count != 3 || !func->return_type) {
         return;
     }
 
@@ -51,6 +51,7 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     const auto extra = vm_get_thread_arg(vm, thread, 2);
     const auto childActive = vm_get_thread_arg(vm, thread, 3);
     const auto active = vm_get_thread_arg(vm, thread, 4);
+    const auto invalidArg = vm_get_thread_arg(vm, thread, 0x10000);
     result.valid = std::string_view(outer->fields[0].name) == "child" &&
                    std::string_view(inner->fields[0].name) == "count" &&
                    inner->fields[0].type.primitive_type == VM_VALUE_TYPE_INT &&
@@ -65,6 +66,7 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
                    func->params[2].slot_index == 4 && func->params[2].slot_count == 1 &&
                    func->return_type->structure == outer &&
                    func->return_slot_count == outer->slot_count &&
+                   invalidArg.type == VM_VALUE_TYPE_UNKNOWN &&
                    prefix.type == VM_VALUE_TYPE_INT && prefix.i32 == 7 &&
                    count.type == VM_VALUE_TYPE_INT && count.i32 == 42 &&
                    extra.type == VM_VALUE_TYPE_FLOAT && extra.f32 == 1.5f &&
@@ -77,12 +79,24 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     vm_set_thread_result(vm, thread, 0, &returnCount);
     vm_set_thread_result(vm, thread, 1, &returnExtra);
     vm_set_thread_result(vm, thread, 2, &returnActive);
+    const vm_value_t invalidResult{.type = VM_VALUE_TYPE_INT, .i32 = 99};
+    vm_set_thread_result(vm, thread, 0x10000, &invalidResult);
 }
 
 void verifyNativeResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
     result.returned = true;
     result.returnedValue = vm_get_thread_arg(vm, thread, 0).i32;
+}
+
+struct RuntimeLog {
+    bool stackOverflow{};
+};
+
+void captureRuntimeLog(vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t message, vm_data_t data) {
+    if (std::string_view(message) == "Call Stack Overflow in thread") {
+        static_cast<RuntimeLog*>(data)->stackOverflow = true;
+    }
 }
 
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
@@ -134,6 +148,45 @@ TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     EXPECT_TRUE(reflection.valid);
     EXPECT_TRUE(reflection.returned);
     EXPECT_EQ(reflection.returnedValue, 1);
+}
+
+TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
+    std::string sourceText = "struct Huge {\n";
+    for (int i = 0; i < 255; ++i) {
+        sourceText += "field" + std::to_string(i) + ": int;\n";
+    }
+    sourceText += "}\nvar values: array Huge;\nvar item = values get 0;\n";
+    adv_source_t source{"overflow.adv", sourceText.data(), static_cast<adv_uint32_t>(sourceText.size())};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    RuntimeLog log;
+    vm_set_logger(guard.vm, captureRuntimeLog, &log);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+
+    const auto thread = vm_run_thread(guard.vm, script);
+    ASSERT_NE(thread.handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    EXPECT_TRUE(log.stackOverflow);
 }
 
 } // namespace

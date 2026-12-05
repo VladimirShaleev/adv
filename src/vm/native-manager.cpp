@@ -3,15 +3,15 @@
 namespace vm {
 
 NativeManager::NativeManager(Cache& cache) noexcept : _cache(cache) {
-    addNative(Undefined, utils::BuiltinCollectionContains, 2, 2, 1);
-    addNative(Undefined, utils::BuiltinCollectionRemove, 2, 2, 1);
-    addNative(Undefined, utils::BuiltinCollectionLength, 1, 1, 1);
-    addNative(Undefined, utils::BuiltinCollectionCopy, 1, 1, 1);
-    addNative(Undefined, utils::BuiltinCollectionClear, 1, 1, 0);
-    addNative(Undefined, utils::BuiltinCollectionGet, 2, 2, 0); // dynamic return slot count
-    addNative(Undefined, utils::BuiltinCollectionSet, 2, 2, 0); // dynamic arg slot count
-    addNative(Undefined, utils::BuiltinNewArray, 1, 1, 1);
-    addNative(Undefined, utils::BuiltinNewMap, 1, 1, 1);
+    addNative(Undefined, utils::BuiltinCollectionContains, 2, 1);
+    addNative(Undefined, utils::BuiltinCollectionRemove, 2, 1);
+    addNative(Undefined, utils::BuiltinCollectionLength, 1, 1);
+    addNative(Undefined, utils::BuiltinCollectionCopy, 1, 1);
+    addNative(Undefined, utils::BuiltinCollectionClear, 1, 0);
+    addNative(Undefined, utils::BuiltinCollectionGet, 2, 0); // dynamic return slot count
+    addNative(Undefined, utils::BuiltinCollectionSet, 2, 0); // dynamic arg slot count
+    addNative(Undefined, utils::BuiltinNewArray, 1, 1);
+    addNative(Undefined, utils::BuiltinNewMap, 1, 1);
 }
 
 void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> bytecode) {
@@ -65,8 +65,9 @@ void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> byte
             const auto param = utils::read<utils::NativeParam>(bytecode, i, j).param;
             argSlotCount += countSlots(countSlots, param.type, structureStack);
         }
-        const auto returnCount = static_cast<vm_uint16_t>(countSlots(countSlots, native.return_type, structureStack));
-        addNative(script, name, native.param_count, argSlotCount, returnCount);
+        const auto returnSlotCount =
+            static_cast<vm_uint16_t>(countSlots(countSlots, native.return_type, structureStack));
+        addNative(script, name, argSlotCount, returnSlotCount);
     }
 }
 
@@ -80,15 +81,17 @@ vm_native_h NativeManager::find(std::string_view name) const noexcept {
     return Undefined;
 }
 
-vm_native_h NativeManager::registerFunc(std::string_view name, vm_native_callback_t func, vm_data_t data) noexcept {
+vm_native_h NativeManager::registerFunc(
+    std::string_view name, vm_native_callback_t func, vm_data_t data, CalcSlotsCallback calcSlots) noexcept {
     auto str = _cache.pool.insert(name);
     auto [handle, native] = _natives.find(str);
     if (native) {
         native->func = func;
         native->data = data;
+        native->calcSlots = calcSlots;
         return handle;
     }
-    auto [resultHandle, _] = _natives.emplace(str, str, vm_script_h{0}, func, 0, 0, 0, data);
+    auto [resultHandle, _] = _natives.emplace(str, str, vm_script_h{0}, func, calcSlots, data, 0, 0);
     return resultHandle;
 }
 
@@ -236,28 +239,16 @@ void NativeManager::unregisterFunc(vm_native_h native) noexcept {
     }
 }
 
-void NativeManager::changeSlots(vm_native_h native, vm_uint32_t argSlotCount, vm_uint16_t returnSlotCount) noexcept {
-    if (auto nativePtr = _natives.get(native)) {
-        nativePtr->argSlotCount = argSlotCount;
-        nativePtr->returnSlotCount = returnSlotCount;
-    }
-}
-
 void NativeManager::addNative(
-    vm_script_h script,
-    std::string_view name,
-    vm_uint16_t paramCount,
-    vm_uint32_t argSlotCount,
-    vm_uint16_t returnSlotCount) {
+    vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount) {
     auto str = _cache.pool.insert(name);
     if (auto [handle, native] = _natives.find(str); native) {
         native->script = script;
-        native->paramCount = paramCount;
-        native->argSlotCount = argSlotCount;
+        native->paramSlotCount = paramSlotCount;
         native->returnSlotCount = returnSlotCount;
         _reflections.erase(handle);
     } else {
-        auto __ = _natives.emplace(str, str, script, nullptr, paramCount, argSlotCount, returnSlotCount);
+        auto __ = _natives.emplace(str, str, script, nullptr, nullptr, nullptr, paramSlotCount, returnSlotCount);
     }
 }
 

@@ -177,7 +177,7 @@ typedef struct
  * @param[in] vm Active VM instance.
  * @param[in] thread Calling thread context.
  * @param[in] native Native function registration handle.
- * @param[in] arg_count Number of arguments supplied by the caller.
+ * @param[in] arg_count Number of argument slots supplied by the caller.
  * @param[in] data User data registered with the native function.
  * @ingroup   vm_callbacks
  */

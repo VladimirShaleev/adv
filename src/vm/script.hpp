@@ -29,6 +29,8 @@ struct ScriptThread {
     vm_uint32_t stackPos;
     vm_uint32_t frameCount;
     vm_native_h currentNative;
+    vm_uint16_t currentNativeParamCount;
+    vm_uint16_t currentNativeReturnCount;
     vm_value_t stack[StackSize];
     CallFrame frames[MaxFrames];
 };

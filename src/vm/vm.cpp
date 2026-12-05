@@ -83,32 +83,36 @@ public:
         return _threads.contains(thread) ? _threads.access(thread)->state : VM_THREAD_STATE_DEAD;
     }
 
-    [[nodiscard]] vm_value_t* getThreadStackN(vm_thread_h thread, vm_uint16_t offset) noexcept {
+    [[nodiscard]] vm_value_t* getThreadStackN(vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept {
         if (auto threadPtr = _threads.access(thread)) {
-            const auto native = _nativeManager.func(threadPtr->currentNative);
-            assert(native);
-            return &threadPtr->stack[threadPtr->stackPos - offset];
-        }
-        return nullptr;
-    }
-
-    [[nodiscard]] const vm_value_t* getThreadArg(vm_thread_h thread, vm_uint16_t index) const noexcept {
-        if (const auto threadPtr = _threads.access(thread)) {
-            const auto native = _nativeManager.func(threadPtr->currentNative);
-            assert(native);
-            const auto argBase = threadPtr->stackPos - native->argSlotCount;
-            if (index < native->argSlotCount) {
-                return &threadPtr->stack[argBase + index];
+            if (threadPtr->stackPos <= StackSize && offset <= threadPtr->stackPos) {
+                const auto start = threadPtr->stackPos - offset;
+                if (count <= StackSize - start) {
+                    return &threadPtr->stack[start];
+                }
             }
         }
         return nullptr;
     }
 
-    void setThreadResult(vm_thread_h thread, vm_uint16_t index, const vm_value_t& value) {
+    [[nodiscard]] const vm_value_t* getThreadArg(vm_thread_h thread, vm_uint32_t index) const noexcept {
         if (const auto threadPtr = _threads.access(thread)) {
-            const auto native = _nativeManager.func(threadPtr->currentNative);
-            assert(native);
-            if (index < native->returnSlotCount) {
+            if (threadPtr->stackPos <= StackSize && threadPtr->currentNativeParamCount <= threadPtr->stackPos &&
+                index < threadPtr->currentNativeParamCount) {
+                const auto argBase = threadPtr->stackPos - threadPtr->currentNativeParamCount;
+                const auto slot = argBase + index;
+                if (slot < threadPtr->stackPos && slot < StackSize) {
+                    return &threadPtr->stack[slot];
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    void setThreadResult(vm_thread_h thread, vm_uint32_t index, const vm_value_t& value) {
+        if (const auto threadPtr = _threads.access(thread)) {
+            if (threadPtr->stackPos <= StackSize && index < threadPtr->currentNativeReturnCount &&
+                index < StackSize - threadPtr->stackPos) {
                 threadPtr->stack[threadPtr->stackPos + index] = value;
             }
         }
@@ -705,22 +709,47 @@ private:
 
     template <typename Logger>
     void callNative(ScriptThread* thread, vm_native_h nativeHandle, const Native& native, Logger&& log) {
-        if (thread->stackPos + native.returnSlotCount < StackSize) {
-            thread->currentNative = nativeHandle;
-            if (native.func) {
-                native.func(this, _threads.handle(thread), nativeHandle, native.paramCount, native.data);
-            }
-            const auto argBase = thread->stackPos - native.argSlotCount;
-            if (native.returnSlotCount) {
-                std::memmove(
-                    &thread->stack[argBase],
-                    &thread->stack[thread->stackPos],
-                    native.returnSlotCount * sizeof(vm_value_t));
-            }
-            thread->stackPos = argBase + native.returnSlotCount;
-        } else {
+        if (thread->stackPos > StackSize) {
             log("Call Stack Overflow in thread");
+            return;
         }
+
+        auto paramSlotCount = static_cast<vm_uint32_t>(native.paramSlotCount);
+        auto returnSlotCount = static_cast<vm_uint32_t>(native.returnSlotCount);
+        if (native.func && native.calcSlots) {
+            if (paramSlotCount > thread->stackPos) {
+                log("Call Stack Underflow in thread");
+                return;
+            }
+            const auto slots = native.calcSlots(
+                this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
+            paramSlotCount = slots.first;
+            returnSlotCount = slots.second;
+        }
+
+        if (paramSlotCount > thread->stackPos) {
+            log("Call Stack Underflow in thread");
+            return;
+        }
+        if (returnSlotCount > StackSize - thread->stackPos) {
+            log("Call Stack Overflow in thread");
+            return;
+        }
+
+        if (native.func) {
+            thread->currentNative = nativeHandle;
+            thread->currentNativeParamCount = paramSlotCount;
+            thread->currentNativeReturnCount = returnSlotCount;
+            native.func(
+                this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
+        }
+
+        const auto argBase = thread->stackPos - paramSlotCount;
+        if (returnSlotCount > 0) {
+            std::memmove(
+                &thread->stack[argBase], &thread->stack[thread->stackPos], returnSlotCount * sizeof(vm_value_t));
+        }
+        thread->stackPos = argBase + returnSlotCount;
     }
 
     template <typename Logger>
@@ -1115,9 +1144,9 @@ vm_value_t vm_get_thread_arg(vm_t vm, vm_thread_h thread, vm_uint32_t index) {
     return {};
 }
 
-vm_value_t* vm::vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset) noexcept {
+vm_value_t* vm::vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept {
     if (vm) {
-        if (auto result = vm->as<vm::VM>()->getThreadStackN(thread, offset)) {
+        if (auto result = vm->as<vm::VM>()->getThreadStackN(thread, offset, count)) {
             return result;
         }
     }
