@@ -177,18 +177,77 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                 return slots;
             };
 
-            const auto reflectType = [&](vm_uint32_t packedType) {
+            const auto reflectTypeText = [&](auto&& self, std::string_view typeText) -> vm_reflect_type_t {
                 vm_reflect_type_t type{};
-                const auto baseType = utils::exportTypeBase(packedType);
-                if (baseType >= VM_VALUE_TYPE_BOOL && baseType <= VM_VALUE_TYPE_STRING) {
-                    type.primitive_type = static_cast<vm_value_type_t>(baseType);
-                } else if (baseType == utils::ExportTypeStructure) {
-                    const auto structureName = utils::readString(utils::exportTypeDataOffset(packedType), data);
-                    if (const auto it = structsByName.find(std::string(structureName)); it != structsByName.end()) {
-                        type.structure = it->second;
+                if (typeText.starts_with("array ")) {
+                    auto collection = std::make_unique<FuncReflect::CollectionReflect>();
+                    collection->valueType = self(self, typeText.substr(6));
+                    collection->info.value_type = &collection->valueType;
+                    const auto* collectionInfo = &collection->info;
+                    func->collections.push_back(std::move(collection));
+                    type.collection = collectionInfo;
+                    return type;
+                }
+
+                if (typeText.starts_with("map ")) {
+                    const auto separator = typeText.find(" of ", 4);
+                    if (separator == std::string_view::npos) {
+                        return type;
                     }
+
+                    const auto keyText = typeText.substr(4, separator - 4);
+                    if (keyText == "bool") {
+                        type.primitive_type = VM_VALUE_TYPE_BOOL;
+                    } else if (keyText == "int") {
+                        type.primitive_type = VM_VALUE_TYPE_INT;
+                    } else if (keyText == "float") {
+                        type.primitive_type = VM_VALUE_TYPE_FLOAT;
+                    } else if (keyText == "string") {
+                        type.primitive_type = VM_VALUE_TYPE_STRING;
+                    } else {
+                        return vm_reflect_type_t{};
+                    }
+
+                    auto collection = std::make_unique<FuncReflect::CollectionReflect>();
+                    collection->valueType = self(self, typeText.substr(separator + 4));
+                    collection->info.value_type = &collection->valueType;
+                    collection->info.is_map = 1;
+                    const auto* collectionInfo = &collection->info;
+                    func->collections.push_back(std::move(collection));
+                    type.collection = collectionInfo;
+                    return type;
+                }
+
+                if (typeText == "bool") {
+                    type.primitive_type = VM_VALUE_TYPE_BOOL;
+                } else if (typeText == "int") {
+                    type.primitive_type = VM_VALUE_TYPE_INT;
+                } else if (typeText == "float") {
+                    type.primitive_type = VM_VALUE_TYPE_FLOAT;
+                } else if (typeText == "string") {
+                    type.primitive_type = VM_VALUE_TYPE_STRING;
+                } else if (const auto it = structsByName.find(std::string(typeText)); it != structsByName.end()) {
+                    type.structure = it->second;
                 }
                 return type;
+            };
+
+            const auto reflectType = [&](vm_uint32_t packedType) {
+                const auto baseType = utils::exportTypeBase(packedType);
+                if (baseType == VM_VALUE_TYPE_ARRAY || baseType == VM_VALUE_TYPE_MAP) {
+                    return reflectTypeText(
+                        reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
+                }
+                if (baseType >= VM_VALUE_TYPE_BOOL && baseType <= VM_VALUE_TYPE_STRING) {
+                    vm_reflect_type_t type{};
+                    type.primitive_type = static_cast<vm_value_type_t>(baseType);
+                    return type;
+                }
+                if (baseType == utils::ExportTypeStructure) {
+                    return reflectTypeText(
+                        reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
+                }
+                return vm_reflect_type_t{};
             };
 
             for (auto& structure : func->structures) {

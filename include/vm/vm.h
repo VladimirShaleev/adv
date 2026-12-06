@@ -93,17 +93,47 @@ typedef struct
 typedef struct vm_reflect_struct_t vm_reflect_struct_t;
 
 /**
- * @brief   Reference to a primitive value type or a reflected structure.
- * @details If @p structure is non-NULL, it identifies a structure and
- *          @p primitive_type is ::VM_VALUE_TYPE_UNKNOWN. Otherwise,
- *          @p primitive_type identifies the primitive type.
+ * @brief   Forward declaration of a reflected collection.
+ * @details The struct definition follows below; pointers to this type describe
+ *          reflected arrays and maps.
+ * @ingroup vm_types
+ */
+typedef struct vm_reflect_collection_t vm_reflect_collection_t;
+
+/**
+ * @brief   Forward declaration of a reflected type.
+ * @details The struct definition follows below; pointers to this type are used
+ *          to describe primitive values, structures, and collections.
+ * @ingroup vm_types
+ */
+typedef struct vm_reflect_type_t vm_reflect_type_t;
+
+/**
+ * @brief   Description of a reflected array or map.
+ * @details @p value_type describes the array element type or map value type.
+ *          The map key type is stored in the containing ::vm_reflect_type_t.
  * @ingroup vm_structs
  */
-typedef struct
+struct vm_reflect_collection_t
 {
-    vm_value_type_t            primitive_type; /**< Primitive type, or UNKNOWN for a structure. */
-    const vm_reflect_struct_t* structure; /**< Reflected structure, or NULL for a primitive. */
-} vm_reflect_type_t;
+    const vm_reflect_type_t* value_type; /**< Array element type or map value type. */
+    vm_bool_t                is_map; /**< *TRUE* for a map; *FALSE* for an array. */
+};
+
+/**
+ * @brief   Reference to a primitive value type, reflected structure, or collection.
+ * @details If @p structure is non-NULL, it identifies a structure. If
+ *          @p collection is non-NULL, it identifies an array or map. For maps,
+ *          @p primitive_type identifies the primitive key type. Otherwise,
+ *          @p primitive_type identifies the primitive value type.
+ * @ingroup vm_structs
+ */
+struct vm_reflect_type_t
+{
+    vm_value_type_t                primitive_type; /**< Primitive type or map key type. */
+    const vm_reflect_struct_t*     structure; /**< Reflected structure, or NULL when not a structure. */
+    const vm_reflect_collection_t* collection; /**< Reflected collection, or NULL when not a collection. */
+};
 
 /**
  * @brief   Field information for a reflected structure.

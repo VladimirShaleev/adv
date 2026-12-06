@@ -84,6 +84,55 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     vm_set_thread_result(vm, thread, 0x10000, &invalidResult);
 }
 
+struct CollectionReflectionResult {
+    vm_native_h target{};
+    bool valid{};
+};
+
+void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t, vm_data_t data) {
+    auto& result = *static_cast<CollectionReflectionResult*>(data);
+    const auto* func = vm_reflect_native_func(vm, result.target);
+    if (!func || func->param_count != 3) {
+        return;
+    }
+
+    const auto& arrayType = func->params[0].type;
+    const auto* array = arrayType.collection;
+    const auto* map = array && array->value_type ? array->value_type->collection : nullptr;
+    const auto* point = map && map->value_type ? map->value_type->structure : nullptr;
+
+    const auto& mapType = func->params[1].type;
+    const auto* mapOfArray = mapType.collection;
+    const auto* arrayOfStruct =
+        mapOfArray && mapOfArray->value_type ? mapOfArray->value_type->collection : nullptr;
+    const auto* packet = arrayOfStruct && arrayOfStruct->value_type ? arrayOfStruct->value_type->structure : nullptr;
+
+    const auto* packetType = func->params[2].type.structure;
+    const auto* lookupType = packetType && packetType->field_count > 1 ? &packetType->fields[1].type : nullptr;
+    const auto* lookupMap = lookupType ? lookupType->collection : nullptr;
+    const auto* lookupArray = lookupMap && lookupMap->value_type ? lookupMap->value_type->collection : nullptr;
+    const auto* returnMap = func->return_type ? func->return_type->collection : nullptr;
+    const auto* returnArray = returnMap && returnMap->value_type ? returnMap->value_type->collection : nullptr;
+    result.valid = array && !array->is_map && arrayType.primitive_type == VM_VALUE_TYPE_UNKNOWN &&
+            map && map->is_map && array->value_type &&
+            array->value_type->primitive_type == VM_VALUE_TYPE_STRING &&
+            point && std::string_view(point->name) == "Point" && point->slot_count == 1 &&
+            mapOfArray && mapOfArray->is_map && mapType.primitive_type == VM_VALUE_TYPE_INT &&
+            arrayOfStruct && !arrayOfStruct->is_map && packet &&
+            std::string_view(packet->name) == "Packet" && packet->slot_count == 2 &&
+            packetType && std::string_view(packetType->name) == "Packet" && packetType->field_count == 2 &&
+            packetType->slot_count == 2 && packetType->fields[0].slot_count == 1 &&
+            packetType->fields[0].type.collection && !packetType->fields[0].type.collection->is_map &&
+            packetType->fields[1].slot_index == 1 && packetType->fields[1].slot_count == 1 &&
+            lookupMap && lookupMap->is_map && lookupArray && !lookupArray->is_map &&
+            returnMap && returnMap->is_map && func->return_type->primitive_type == VM_VALUE_TYPE_FLOAT &&
+            returnArray && !returnArray->is_map && returnArray->value_type &&
+            returnArray->value_type->structure == point && func->return_slot_count == 1 &&
+            func->params[0].slot_index == 0 && func->params[0].slot_count == 1 &&
+            func->params[1].slot_index == 1 && func->params[1].slot_count == 1 &&
+            func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
+}
+
 void verifyNativeResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
     result.returned = true;
@@ -153,6 +202,47 @@ TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     EXPECT_TRUE(reflection.valid);
     EXPECT_TRUE(reflection.returned);
     EXPECT_EQ(reflection.returnedValue, 1);
+}
+
+TEST(VM, ReflectsNestedArrayAndMapTypes) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; }\n"
+        "struct Packet { points: array Point; lookup: map string of array int; }\n"
+        "native inspect(values: array map string of Point, keyed: map int of array Packet, packet: Packet): map float of array Point;\n"
+        "native trigger();\n"
+        "trigger();\n";
+    adv_source_t source{"collection-reflection.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    CollectionReflectionResult result;
+    result.target = vm_register_native(guard.vm, "inspect", nullptr, nullptr);
+    ASSERT_NE(result.target.handle, 0);
+    ASSERT_NE(vm_register_native(guard.vm, "trigger", triggerCollectionReflection, &result).handle, 0);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    const auto thread = vm_run_thread(guard.vm, script);
+    ASSERT_NE(thread.handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    EXPECT_TRUE(result.valid);
 }
 
 TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {

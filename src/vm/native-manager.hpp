@@ -52,8 +52,14 @@ private:
             std::vector<vm_uint32_t> fieldTypes;
         };
 
+        struct CollectionReflect {
+            vm_reflect_collection_t info{};
+            vm_reflect_type_t valueType{};
+        };
+
         std::string nameFunc;
         std::vector<StructReflect> structures;
+        std::vector<std::unique_ptr<CollectionReflect>> collections;
         std::vector<std::string> linearParamNames;
         std::vector<vm_reflect_param_t> linearParams;
         vm_reflect_type_t reflectedReturn{};
