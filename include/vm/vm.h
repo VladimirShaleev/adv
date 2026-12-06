@@ -477,6 +477,166 @@ vm_intern_string(vm_t vm,
                  vm_utf8_t string);
 
 /**
+ * @brief      Checks whether a collection contains an item at the given key.
+ * @details    For arrays, @p key must be a non-negative integer index and the
+ *             item is considered present when its first slot is not
+ *             ::VM_VALUE_TYPE_UNKNOWN. For maps, @p key is compared with the
+ *             stored map keys.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to query.
+ * @param[in]  key Array index or map key.
+ * @return     Nonzero if the item is present; zero otherwise.
+ * @ingroup    vm_functions
+ */
+VM_API vm_bool_t
+vm_value_collection_contains(vm_t vm,
+                             const vm_value_t* collection,
+                             const vm_value_t* key);
+
+/**
+ * @brief      Removes an item from a collection.
+ * @details    For arrays, the item slots are cleared without shifting later
+ *             elements, so the array length is unchanged. For maps, the entry
+ *             associated with @p key is erased.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to modify.
+ * @param[in]  key Array index or map key.
+ * @return     Nonzero if an item was removed; zero if no item was removed.
+ * @ingroup    vm_functions
+ */
+VM_API vm_bool_t
+vm_value_collection_remove(vm_t vm,
+                           const vm_value_t* collection,
+                           const vm_value_t* key);
+
+/**
+ * @brief      Gets the number of items in a collection.
+ * @details    For arrays, returns the number of allocated item positions,
+ *             including positions cleared by ::vm_value_collection_remove.
+ *             For maps, returns the number of stored entries.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to query.
+ * @return     Number of array positions or map entries.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint32_t
+vm_value_collection_length(vm_t vm,
+                           const vm_value_t* collection);
+
+/**
+ * @brief      Removes all items from a collection.
+ * @details    Clears all array positions or removes all map entries.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to clear.
+ * @ingroup    vm_functions
+ */
+VM_API void
+vm_value_collection_clear(vm_t vm,
+                          const vm_value_t* collection);
+
+/**
+ * @brief      Creates a copy of a collection.
+ * @details    Copies all entries and item slots into a new array or map.
+ *             Collection values stored in the item slots are copied as
+ *             handles, so nested collections remain shared with the source.
+ * @param[in]  vm VM instance that owns the source and copied collections.
+ * @param[in]  collection Array or map value to copy.
+ * @return     A value containing the copied collection, or a value of type
+ *             ::VM_VALUE_TYPE_UNKNOWN if @p collection is not a valid
+ *             collection.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_collection_copy(vm_t vm,
+                         const vm_value_t* collection);
+
+/**
+ * @brief      Creates an array containing a copy of a selected item range.
+ * @details    Copies @p item_count consecutive items beginning at
+ *             @p start_item into a newly allocated array. Each item occupies
+ *             the same number of VM slots as in the source array. Collection
+ *             values stored in the item slots are copied as handles, so
+ *             nested collections remain shared with the source.
+ * @param[in]  vm VM instance that owns the source and new arrays.
+ * @param[in]  array Source array value.
+ * @param[in]  start_item Zero-based index of the first item to copy.
+ * @param[in]  item_count Number of consecutive items to copy.
+ * @return     A value containing the array slice, or a value of type
+ *             ::VM_VALUE_TYPE_UNKNOWN if @p array is invalid or the requested
+ *             range is outside the array.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_array_slice(vm_t vm,
+                     const vm_value_t* array,
+                     vm_uint32_t start_item,
+                     vm_uint32_t item_count);
+
+/**
+ * @brief      Reads an item from a collection.
+ * @details    Copies the item's flattened VM slots into @p item. @p item_slots
+ *             is the capacity of that buffer. The operation does not write a
+ *             partial item when the buffer is too small. A return value of
+ *             zero indicates that no slots were written, for example because
+ *             the key was not present or the buffer was too small.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to read from.
+ * @param[in]  key Array index or map key.
+ * @param[out] item Buffer that receives the flattened item slots. It must
+ *             contain at least @p item_slots entries.
+ * @param[in]  item_slots Capacity of @p item.
+ * @return     Number of item slots written, or zero if no slots were written.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint16_t
+vm_value_collection_get(vm_t vm,
+                        const vm_value_t* collection,
+                        const vm_value_t* key,
+                        vm_value_t* item,
+                        vm_uint16_t item_slots);
+
+/**
+ * @brief      Writes an item to a collection.
+ * @details    Copies @p item_slots flattened VM slots into the position
+ *             identified by @p key. For arrays, a non-negative integer key
+ *             selects the array index; for maps, it selects the map key.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to modify.
+ * @param[in]  key Array index or map key.
+ * @param[in]  item Buffer containing the flattened item slots.
+ * @param[in]  item_slots Number of slots in @p item.
+ * @return     Number of item slots written, or zero if the item was rejected.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint16_t
+vm_value_collection_set(vm_t vm,
+                        const vm_value_t* collection,
+                        const vm_value_t* key,
+                        const vm_value_t* item,
+                        vm_uint16_t item_slots);
+
+/**
+ * @brief      Creates an array value.
+ * @details    Each array item occupies @p item_slots consecutive VM slots.
+ * @param[in]  item_slots Number of VM slots in each array item.
+ * @return     A value containing the new array.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_new_array(vm_uint16_t item_slots);
+
+/**
+ * @brief      Creates a map value.
+ * @details    Each map value occupies @p item_slots consecutive VM slots.
+ *             Map keys are single VM values.
+ * @param[in]  item_slots Number of VM slots in each map value.
+ * @return     A value containing the new map.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_new_map(vm_uint16_t item_slots);
+
+/**
  * @brief      Resolves the callback for a native function.
  * @details    Returns the registered callback and optional user data pointer
  *             associated with the native registration.
