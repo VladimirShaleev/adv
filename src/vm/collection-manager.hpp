@@ -9,11 +9,6 @@ class NativeManager;
 
 class CollectionManager {
 public:
-    explicit CollectionManager(Cache& cache) noexcept;
-
-    void registerBuiltins(NativeManager& nativeManager) noexcept;
-
-private:
     template <size_t N>
     using Page = std::array<vm_value_t, N>;
     using Map16 = std::unordered_map<vm_value_t, Page<16>>;
@@ -31,17 +26,24 @@ private:
         std::variant<Vector, Map16, Map32, Map64, Map128> data;
     };
 
+    explicit CollectionManager(Cache& cache) noexcept;
+
+    void registerBuiltins(NativeManager& nativeManager) noexcept;
+
+    [[nodiscard]] bool isValidHandle(Collection::Handle handle) const noexcept;
     [[nodiscard]] bool contains(Collection::Handle handle, const vm_value_t& key) noexcept;
     [[nodiscard]] bool remove(Collection::Handle handle, const vm_value_t& key) noexcept;
     [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
     void clear(Collection::Handle handle) noexcept;
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
+    [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
     [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
-    void set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
+    bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
 
+private:
     static void
     builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void

@@ -598,8 +598,9 @@ vm_value_collection_get(vm_t vm,
 /**
  * @brief      Writes an item to a collection.
  * @details    Copies @p item_slots flattened VM slots into the position
- *             identified by @p key. For arrays, a non-negative integer key
- *             selects the array index; for maps, it selects the map key.
+ *             identified by @p key. @p item_slots must match the collection's
+ *             item size. For arrays, a non-negative integer key selects the
+ *             array index; for maps, it selects the map key.
  * @param[in]  vm VM instance that owns the collection.
  * @param[in]  collection Array or map value to modify.
  * @param[in]  key Array index or map key.
@@ -618,23 +619,27 @@ vm_value_collection_set(vm_t vm,
 /**
  * @brief      Creates an array value.
  * @details    Each array item occupies @p item_slots consecutive VM slots.
+ * @param[in]  vm VM instance that owns the collection.
  * @param[in]  item_slots Number of VM slots in each array item.
  * @return     A value containing the new array.
  * @ingroup    vm_functions
  */
 VM_API vm_value_t
-vm_value_new_array(vm_uint16_t item_slots);
+vm_value_new_array(vm_t vm,
+                   vm_uint16_t item_slots);
 
 /**
  * @brief      Creates a map value.
  * @details    Each map value occupies @p item_slots consecutive VM slots.
  *             Map keys are single VM values.
+ * @param[in]  vm VM instance that owns the collection.
  * @param[in]  item_slots Number of VM slots in each map value.
  * @return     A value containing the new map.
  * @ingroup    vm_functions
  */
 VM_API vm_value_t
-vm_value_new_map(vm_uint16_t item_slots);
+vm_value_new_map(vm_t vm,
+                 vm_uint16_t item_slots);
 
 /**
  * @brief      Resolves the callback for a native function.

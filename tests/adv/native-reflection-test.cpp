@@ -373,4 +373,64 @@ TEST(VM, RunsCollectionBuiltins) {
     }
 }
 
+TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto vm = guard.vm;
+
+    auto array = vm_value_new_array(vm, 2);
+    ASSERT_EQ(array.type, VM_VALUE_TYPE_ARRAY);
+
+    const vm_value_t firstKey{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    EXPECT_EQ(vm_value_collection_set(vm, &array, &firstKey, &firstKey, 1), 0);
+
+    for (vm_sint32_t index = 0; index < 3; ++index) {
+        const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = index};
+        vm_value_t item[2]{};
+        item[0].type = VM_VALUE_TYPE_INT;
+        item[0].i32 = index + 10;
+        item[1].type = VM_VALUE_TYPE_INT;
+        item[1].i32 = index + 20;
+        EXPECT_EQ(vm_value_collection_set(vm, &array, &key, item, 2), 2);
+    }
+
+    vm_value_t slice = vm_value_array_slice(vm, &array, 1, 2);
+    ASSERT_EQ(slice.type, VM_VALUE_TYPE_ARRAY);
+    EXPECT_EQ(vm_value_collection_length(vm, &slice), 2);
+
+    vm_value_t output[2]{};
+    output[0].type = VM_VALUE_TYPE_INT;
+    output[0].i32 = 99;
+    EXPECT_EQ(vm_value_collection_get(vm, &slice, &firstKey, output, 1), 0);
+    EXPECT_EQ(output[0].i32, 99);
+    EXPECT_EQ(vm_value_collection_get(vm, &slice, &firstKey, output, 2), 2);
+    EXPECT_EQ(output[0].i32, 11);
+    EXPECT_EQ(output[1].i32, 21);
+
+    const vm_value_t sourceKey{.type = VM_VALUE_TYPE_INT, .i32 = 1};
+    EXPECT_TRUE(vm_value_collection_remove(vm, &array, &sourceKey));
+    EXPECT_EQ(vm_value_collection_get(vm, &array, &sourceKey, output, 2), 0);
+    EXPECT_EQ(vm_value_collection_get(vm, &slice, &firstKey, output, 2), 2);
+    EXPECT_EQ(output[0].i32, 11);
+
+    const vm_value_t missingKey{.type = VM_VALUE_TYPE_INT, .i32 = 3};
+    EXPECT_EQ(vm_value_collection_get(vm, &array, &missingKey, output, 2), 0);
+
+    auto invalidArray = array;
+    invalidArray.arr.handle = 0xFFFFFFFF;
+    EXPECT_EQ(vm_value_collection_get(vm, &invalidArray, &firstKey, output, 2), 0);
+    EXPECT_EQ(vm_value_collection_set(vm, &invalidArray, &firstKey, output, 2), 0);
+    EXPECT_EQ(vm_value_collection_copy(vm, &invalidArray).type, VM_VALUE_TYPE_UNKNOWN);
+
+    const auto emptySlice = vm_value_array_slice(vm, &array, 3, 0);
+    ASSERT_EQ(emptySlice.type, VM_VALUE_TYPE_ARRAY);
+    EXPECT_EQ(vm_value_collection_length(vm, &emptySlice), 0);
+    EXPECT_EQ(vm_value_array_slice(vm, &array, 2, 2).type, VM_VALUE_TYPE_UNKNOWN);
+
+    const auto map = vm_value_new_map(vm, 1);
+    ASSERT_EQ(map.type, VM_VALUE_TYPE_MAP);
+    EXPECT_EQ(vm_value_array_slice(vm, &map, 0, 0).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_new_map(vm, 129).type, VM_VALUE_TYPE_UNKNOWN);
+}
+
 } // namespace
