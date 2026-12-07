@@ -213,7 +213,8 @@ function find_ceil_sqrt(target: int): SearchReport {
         keywords: [
           "import", "native", "function", "struct", "var", "as", "or", "and", "not",
           "if", "else", "while", "yield", "wait", "return", "array", "map", "of",
-          "get", "set", "length", "copy", "remove", "contains", "clear"
+          "get", "set", "length", "copy", "remove", "contains", "clear",
+          "sort", "lowerbound", "upperbound", "keys", "values"
         ],
         typeKeywords: ["bool", "int", "float", "string"],
         tokenizer: {

@@ -164,10 +164,10 @@ Data Fields</h2></td></tr>
 <tr class="memdesc:ab0868e62ec766d26b695bb51770cc566"><td class="mdescLeft">&#160;</td><td class="mdescRight">Symbol kind (variable, parameter, function, field, structure). <br /></td></tr>
 <tr class="memitem:ac2524f0574dbc4f9389d031fea256bfe" id="r_ac2524f0574dbc4f9389d031fea256bfe"><td class="memItemLeft"><a id="ac2524f0574dbc4f9389d031fea256bfe" name="ac2524f0574dbc4f9389d031fea256bfe"></a>
 <a class="el" href="group__vm__enums.html#ga207d08b1012e0b7db1081f714dae32a9">vm_value_type_t</a>&#160;</td><td class="memItemRight"><b>primitive_type</b></td></tr>
-<tr class="memdesc:ac2524f0574dbc4f9389d031fea256bfe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Primitive type of the symbol (for primitive symbols). <br /></td></tr>
+<tr class="memdesc:ac2524f0574dbc4f9389d031fea256bfe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Primitive type, or key type for map symbols. <br /></td></tr>
 <tr class="memitem:a842fc155c4dbd9eb5bee65770195fe11" id="r_a842fc155c4dbd9eb5bee65770195fe11"><td class="memItemLeft"><a id="a842fc155c4dbd9eb5bee65770195fe11" name="a842fc155c4dbd9eb5bee65770195fe11"></a>
 <a class="el" href="structadv__symbol__h.html">adv_symbol_h</a>&#160;</td><td class="memItemRight"><b>type</b></td></tr>
-<tr class="memdesc:a842fc155c4dbd9eb5bee65770195fe11"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolved type of the symbol. <br /></td></tr>
+<tr class="memdesc:a842fc155c4dbd9eb5bee65770195fe11"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolved type, array element type, or map value type. <br /></td></tr>
 <tr class="memitem:a257c3e0888a4b1e1f920ed444a77bbba" id="r_a257c3e0888a4b1e1f920ed444a77bbba"><td class="memItemLeft"><a id="a257c3e0888a4b1e1f920ed444a77bbba" name="a257c3e0888a4b1e1f920ed444a77bbba"></a>
 <a class="el" href="structadv__location__t.html">adv_location_t</a>&#160;</td><td class="memItemRight"><b>location</b></td></tr>
 <tr class="memdesc:a257c3e0888a4b1e1f920ed444a77bbba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Source location of the symbol declaration. <br /></td></tr>
@@ -192,7 +192,7 @@ const <a class="el" href="structadv__symbol__h.html">adv_symbol_h</a> *&#160;</t
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Symbol table entry. </p>
-<p>Represents a symbol in the symbol table with its name, kind, type, and other attributes. </p>
+<p>Represents a symbol in the symbol table with its name, kind, type, and other attributes. Array and map type symbols are shared when their component type symbols are identical. Their scope is the scope where the canonical symbol was first created. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>adv/<a class="el" href="adv-symbol_8h_source.html">adv-symbol.h</a></li>
 </ul>

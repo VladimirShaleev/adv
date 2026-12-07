@@ -12,6 +12,7 @@ var annotated_dup =
     [ "vm_bytecode_t", "structvm__bytecode__t.html", null ],
     [ "vm_map_h", "structvm__map__h.html", null ],
     [ "vm_native_h", "structvm__native__h.html", null ],
+    [ "vm_reflect_collection_t", "structvm__reflect__collection__t.html", null ],
     [ "vm_reflect_field_t", "structvm__reflect__field__t.html", null ],
     [ "vm_reflect_func_t", "structvm__reflect__func__t.html", null ],
     [ "vm_reflect_param_t", "structvm__reflect__param__t.html", null ],

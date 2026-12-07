@@ -45,5 +45,16 @@ var searchData=
   ['vm_5funregister_5fnative_42',['vm_unregister_native',['../group__vm__functions.html#gacb8e4743c257f2055e569b7feec38b58',1,'vm.h']]],
   ['vm_5fvalidate_5fchecksum_43',['vm_validate_checksum',['../group__vm__functions.html#gaef27aca43219e9b805def39ce4a9b42b',1,'vm-script.h']]],
   ['vm_5fvalidate_5fversion_44',['vm_validate_version',['../group__vm__functions.html#gae0816e2eb1b0dfe514ac77c38ad6167b',1,'vm-script.h']]],
-  ['vm_5fversion_45',['vm_version',['../group__vm__functions.html#gaa065fbf99c37df9966bb4dc5e3a70bef',1,'vm.h']]]
+  ['vm_5fvalue_5farray_5fslice_45',['vm_value_array_slice',['../group__vm__functions.html#ga3a5189518b254cb12bf6c59127704264',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fclear_46',['vm_value_collection_clear',['../group__vm__functions.html#ga3cbaa545986bddf4959ba1e7abd977b6',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fcontains_47',['vm_value_collection_contains',['../group__vm__functions.html#ga2f913a9cdfe87030a0ec36b8cc93f084',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fcopy_48',['vm_value_collection_copy',['../group__vm__functions.html#gae5a707340dc7231588161a7079dfe652',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fget_49',['vm_value_collection_get',['../group__vm__functions.html#gac69ebcb18cb82061e3042a1bc593f873',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fget_5fkeys_50',['vm_value_collection_get_keys',['../group__vm__functions.html#ga9b08cc65947893863c95d3afe3cd95ce',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5flength_51',['vm_value_collection_length',['../group__vm__functions.html#gabb2482d9281f3aae6321093b74ed5313',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fremove_52',['vm_value_collection_remove',['../group__vm__functions.html#ga9eceac4fec053651463a01f774ec7912',1,'vm.h']]],
+  ['vm_5fvalue_5fcollection_5fset_53',['vm_value_collection_set',['../group__vm__functions.html#ga37e568b4070b108697c43a17ff9ec2f9',1,'vm.h']]],
+  ['vm_5fvalue_5fnew_5farray_54',['vm_value_new_array',['../group__vm__functions.html#ga67076f472e6b5aec7308bbefb5751620',1,'vm.h']]],
+  ['vm_5fvalue_5fnew_5fmap_55',['vm_value_new_map',['../group__vm__functions.html#ga6923b842aa82cbe4bd8b58af94a3944a',1,'vm.h']]],
+  ['vm_5fversion_56',['vm_version',['../group__vm__functions.html#gaa065fbf99c37df9966bb4dc5e3a70bef',1,'vm.h']]]
 ];

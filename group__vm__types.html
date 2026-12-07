@@ -168,6 +168,10 @@ Data Structures</h2></td></tr>
 Typedefs</h2></td></tr>
 <tr class="memitem:ga2ef611df6fe1f8252928e1fd3c628337" id="r_ga2ef611df6fe1f8252928e1fd3c628337"><td class="memItemLeft">typedef struct vm_reflect_struct_t&#160;</td><td class="memItemRight"><a class="el" href="#ga2ef611df6fe1f8252928e1fd3c628337">vm_reflect_struct_t</a></td></tr>
 <tr class="memdesc:ga2ef611df6fe1f8252928e1fd3c628337"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forward declaration of a reflect struct.  <br /></td></tr>
+<tr class="memitem:ga893497542ccdb95c9e47063ce37424d2" id="r_ga893497542ccdb95c9e47063ce37424d2"><td class="memItemLeft">typedef struct vm_reflect_collection_t&#160;</td><td class="memItemRight"><a class="el" href="#ga893497542ccdb95c9e47063ce37424d2">vm_reflect_collection_t</a></td></tr>
+<tr class="memdesc:ga893497542ccdb95c9e47063ce37424d2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forward declaration of a reflected collection.  <br /></td></tr>
+<tr class="memitem:ga373e8f23278378de703549bec3d48d19" id="r_ga373e8f23278378de703549bec3d48d19"><td class="memItemLeft">typedef struct vm_reflect_type_t&#160;</td><td class="memItemRight"><a class="el" href="#ga373e8f23278378de703549bec3d48d19">vm_reflect_type_t</a></td></tr>
+<tr class="memdesc:ga373e8f23278378de703549bec3d48d19"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forward declaration of a reflected type.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-member-group" class="groupheader"><a id="member-group" name="member-group"></a>
 Platform-independent type definitions.</h2></td></tr>
@@ -226,6 +230,23 @@ typedef struct _vm *&#160;</td><td class="memItemRight"><b>vm_t</b></td></tr>
 <tr class="memdesc:gad661febe2d630023be99d6de0cca07ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opaque handle to a virtual machine instance. <br /></td></tr>
 </table>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="ga893497542ccdb95c9e47063ce37424d2" name="ga893497542ccdb95c9e47063ce37424d2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga893497542ccdb95c9e47063ce37424d2">&#9670;&#160;</a></span>vm_reflect_collection_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">typedef struct vm_reflect_collection_t vm_reflect_collection_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Forward declaration of a reflected collection. </p>
+<p>The struct definition follows below; pointers to this type describe reflected arrays and maps. </p>
+
+</div>
+</div>
 <a id="ga2ef611df6fe1f8252928e1fd3c628337" name="ga2ef611df6fe1f8252928e1fd3c628337"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ga2ef611df6fe1f8252928e1fd3c628337">&#9670;&#160;</a></span>vm_reflect_struct_t</h2>
 
@@ -240,6 +261,23 @@ typedef struct _vm *&#160;</td><td class="memItemRight"><b>vm_t</b></td></tr>
 
 <p>Forward declaration of a reflect struct. </p>
 <p>The struct definition follows below; pointers to this type are used to link types into reflection. </p>
+
+</div>
+</div>
+<a id="ga373e8f23278378de703549bec3d48d19" name="ga373e8f23278378de703549bec3d48d19"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga373e8f23278378de703549bec3d48d19">&#9670;&#160;</a></span>vm_reflect_type_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">typedef struct vm_reflect_type_t vm_reflect_type_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Forward declaration of a reflected type. </p>
+<p>The struct definition follows below; pointers to this type are used to describe primitive values, structures, and collections. </p>
 
 </div>
 </div>

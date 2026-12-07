@@ -16,5 +16,6 @@ var group__vm__structs =
     [ "vm_reflect_struct_t", "structvm__reflect__struct__t.html", null ],
     [ "vm_reflect_field_t", "structvm__reflect__field__t.html", null ],
     [ "vm_reflect_type_t", "structvm__reflect__type__t.html", null ],
+    [ "vm_reflect_collection_t", "structvm__reflect__collection__t.html", null ],
     [ "vm_bytecode_t", "structvm__bytecode__t.html", null ]
 ];

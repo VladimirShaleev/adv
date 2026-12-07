@@ -3,7 +3,9 @@ var vm_8h =
     [ "vm_import_callback_t", "group__vm__callbacks.html#gaa89b340462131a6d5c7a32d763a91abe", null ],
     [ "vm_logger_callback_t", "group__vm__callbacks.html#ga8959ea22c06fd97b97e529a1abc7151a", null ],
     [ "vm_native_callback_t", "group__vm__callbacks.html#ga3090d11a30e4580fdef3640380685efc", null ],
+    [ "vm_reflect_collection_t", "group__vm__types.html#ga893497542ccdb95c9e47063ce37424d2", null ],
     [ "vm_reflect_struct_t", "group__vm__types.html#ga2ef611df6fe1f8252928e1fd3c628337", null ],
+    [ "vm_reflect_type_t", "group__vm__types.html#ga373e8f23278378de703549bec3d48d19", null ],
     [ "vm_release_import_callback_t", "group__vm__callbacks.html#ga71de5dccb3e3212d5d94b6c6502dbb8a", null ],
     [ "vm_result_t", "group__vm__enums.html#ga20d7eea9ac47eeb4a123d9f5f402afc3", [
       [ "VM_RESULT_SUCCESS", "group__vm__enums.html#gga20d7eea9ac47eeb4a123d9f5f402afc3a9ff31f4e4b0e0363ede1448608d851c7", null ],
@@ -48,5 +50,16 @@ var vm_8h =
     [ "vm_shutdown_thread", "group__vm__functions.html#gad635166b4fdf6f64f8f54933e519d567", null ],
     [ "vm_tick", "group__vm__functions.html#ga76e1d073a4e448c0737d9b975c3cbea1", null ],
     [ "vm_unregister_native", "group__vm__functions.html#gacb8e4743c257f2055e569b7feec38b58", null ],
+    [ "vm_value_array_slice", "group__vm__functions.html#ga3a5189518b254cb12bf6c59127704264", null ],
+    [ "vm_value_collection_clear", "group__vm__functions.html#ga3cbaa545986bddf4959ba1e7abd977b6", null ],
+    [ "vm_value_collection_contains", "group__vm__functions.html#ga2f913a9cdfe87030a0ec36b8cc93f084", null ],
+    [ "vm_value_collection_copy", "group__vm__functions.html#gae5a707340dc7231588161a7079dfe652", null ],
+    [ "vm_value_collection_get", "group__vm__functions.html#gac69ebcb18cb82061e3042a1bc593f873", null ],
+    [ "vm_value_collection_get_keys", "group__vm__functions.html#ga9b08cc65947893863c95d3afe3cd95ce", null ],
+    [ "vm_value_collection_length", "group__vm__functions.html#gabb2482d9281f3aae6321093b74ed5313", null ],
+    [ "vm_value_collection_remove", "group__vm__functions.html#ga9eceac4fec053651463a01f774ec7912", null ],
+    [ "vm_value_collection_set", "group__vm__functions.html#ga37e568b4070b108697c43a17ff9ec2f9", null ],
+    [ "vm_value_new_array", "group__vm__functions.html#ga67076f472e6b5aec7308bbefb5751620", null ],
+    [ "vm_value_new_map", "group__vm__functions.html#ga6923b842aa82cbe4bd8b58af94a3944a", null ],
     [ "vm_version", "group__vm__functions.html#gaa065fbf99c37df9966bb4dc5e3a70bef", null ]
 ];
