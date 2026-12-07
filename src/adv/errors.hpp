@@ -26,6 +26,8 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_W2006) {
         str = fmt::format(
             "Implicit conversion from '{}' to '{}' in variable '{}' initialization may lose precision", args...);
+    } else if constexpr (Status == ADV_STATUS_W2007) {
+        str = fmt::format("Implicit conversion from '{}' to '{}' in array bound operation may lose precision", args...);
     } else if constexpr (Status == ADV_STATUS_E3001) {
         if constexpr (sizeof...(args) > 0) {
             str = fmt::format("Syntax error '{}'", args...);
@@ -159,6 +161,12 @@ inline std::string err(Args&&... args) {
         str = fmt::format("The 'clear' operator requires an array or map value, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3060) {
         str = fmt::format("The '{}' operator requires a map value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3061) {
+        str = fmt::format("The '{}' operator requires an array value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3062) {
+        str = fmt::format("Cannot convert '{}' value from type '{}' to array element type '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3063) {
+        str = fmt::format("Cannot initialize variable '{}' with an expression that has no value", args...);
     } else {
         assert(!"Unknown status code");
     }

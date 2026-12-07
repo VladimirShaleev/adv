@@ -495,6 +495,29 @@ void Analyzer::resolveTypes() {
             if (leftType == Undefined || rightType == Undefined) {
                 return;
             }
+            if (node->binary_expr.op == Parser::token::LOWERBOUND ||
+                node->binary_expr.op == Parser::token::UPPERBOUND) {
+                const auto op = node->binary_expr.op == Parser::token::LOWERBOUND ? "lowerbound" : "upperbound";
+                const auto arrayType = symbolTable.getSymbol(leftType);
+                if (arrayType->kind != ADV_SYMBOL_KIND_ARRAY) {
+                    ctx.log<ADV_STATUS_E3061>(options, node->binary_expr.left->location, op, leftType);
+                    return;
+                }
+                const auto elementType = arrayType->type;
+                if (rightType != elementType) {
+                    const auto result = analyzer.getCastResult(rightType, elementType, false);
+                    if (result == CastResult::WarningTruncate) {
+                        ctx.log<ADV_STATUS_W2007>(options, node->binary_expr.right->location, rightType, elementType);
+                    } else if (result == CastResult::ErrorForbidden) {
+                        ctx.log<ADV_STATUS_E3062>(
+                            options, node->binary_expr.right->location, op, rightType, elementType);
+                        return;
+                    }
+                    node->binary_expr.right = analyzer.promoteCastNode(node->binary_expr.right, elementType);
+                }
+                node->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_INT);
+                return;
+            }
             if (node->binary_expr.op == Parser::token::CONTAINS || node->binary_expr.op == Parser::token::REMOVE) {
                 const auto isRemove = node->binary_expr.op == Parser::token::REMOVE;
                 const auto collectionType = symbolTable.getSymbol(leftType);
@@ -674,6 +697,14 @@ void Analyzer::resolveTypes() {
                 node->resolved_type = symbolTable.lookupVoid();
                 return;
             }
+            if (node->unary_expr.op == Parser::token::SORT) {
+                if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
+                    ctx.log<ADV_STATUS_E3061>(options, node->location, "sort", typeHandle);
+                    return;
+                }
+                node->resolved_type = symbolTable.lookupVoid();
+                return;
+            }
             if (typeSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
                 // TODO: err
                 return;
@@ -741,6 +772,10 @@ void Analyzer::resolveTypes() {
             if (hasInitExpr) {
                 initType = acceptNode(node->var_decl.init_expr);
                 if (initType == Undefined) {
+                    return;
+                }
+                if (initType == symbolTable.lookupVoid()) {
+                    ctx.log<ADV_STATUS_E3063>(options, node->var_decl.init_expr->location, node->var_decl.name);
                     return;
                 }
             }

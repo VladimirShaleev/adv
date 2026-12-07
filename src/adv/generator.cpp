@@ -433,6 +433,15 @@ struct CodeGenVisitor {
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BINARY_EXPR>) {
+        if (node->binary_expr.op == Parser::token::LOWERBOUND || node->binary_expr.op == Parser::token::UPPERBOUND) {
+            emitCallArgument(node->binary_expr.right);
+            acceptNode(node->binary_expr.left);
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern(
+                node->binary_expr.op == Parser::token::LOWERBOUND ? utils::BuiltinArrayLowerbound
+                                                                  : utils::BuiltinArrayUpperbound));
+            return;
+        }
         if (node->binary_expr.op == Parser::token::AND) {
             acceptNode(node->binary_expr.left);
             const auto leftFalseJump = code.emitJump(VM_OPCODE_JUMP_IF_FALSE);
@@ -549,6 +558,10 @@ struct CodeGenVisitor {
         case Parser::token::CLEAR:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern(utils::BuiltinCollectionClear));
+            break;
+        case Parser::token::SORT:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern(utils::BuiltinArraySort));
             break;
         default:
             break;

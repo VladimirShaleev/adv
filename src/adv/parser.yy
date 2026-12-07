@@ -63,7 +63,7 @@ using namespace std::literals;
 }
 
 /* Keywords */
-%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH COPY KEYS VALUES CLEAR CONTAINS REMOVE AS IF ELSE WHILE YIELD WAIT RETURN
+%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH COPY KEYS VALUES CLEAR SORT LOWERBOUND UPPERBOUND CONTAINS REMOVE AS IF ELSE WHILE YIELD WAIT RETURN
 
 /* Operators */
 %token EQ NE LE GE AND OR NOT ASHL ASHR LSHL LSHR UNARY
@@ -102,7 +102,7 @@ using namespace std::literals;
 
 /* Operator priorities */
 %right '='
-%left GET
+%left GET LOWERBOUND UPPERBOUND
 %left OR
 %left AND
 %nonassoc EQ NE
@@ -116,7 +116,7 @@ using namespace std::literals;
 %left '*' '/' '%'
 %left AS
 %right UNARY NOT
-%left '.' '[' ']' '(' ')' LENGTH COPY KEYS VALUES CLEAR
+%left '.' '[' ']' '(' ')' LENGTH COPY KEYS VALUES CLEAR SORT
 
 %start program
 
@@ -475,6 +475,26 @@ expr
         auto node = alloc_node(@$, UNARY_EXPR);
         node->unary_expr.op = token::CLEAR;
         node->unary_expr.operand = $1;
+        $$ = node;
+    }
+    | expr SORT {
+        auto node = alloc_node(@$, UNARY_EXPR);
+        node->unary_expr.op = token::SORT;
+        node->unary_expr.operand = $1;
+        $$ = node;
+    }
+    | expr LOWERBOUND expr {
+        auto node = alloc_node(@$, BINARY_EXPR);
+        node->binary_expr.op = token::LOWERBOUND;
+        node->binary_expr.left = $1;
+        node->binary_expr.right = $3;
+        $$ = node;
+    }
+    | expr UPPERBOUND expr {
+        auto node = alloc_node(@$, BINARY_EXPR);
+        node->binary_expr.op = token::UPPERBOUND;
+        node->binary_expr.left = $1;
+        node->binary_expr.right = $3;
         $$ = node;
     }
     | expr CONTAINS expr {

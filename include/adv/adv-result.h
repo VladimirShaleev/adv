@@ -50,6 +50,7 @@ typedef enum
     ADV_STATUS_W2004       = 2004, /**< Implicit conversion for argument in call may lose precision. */
     ADV_STATUS_W2005       = 2005, /**< Implicit conversion in assignment may lose precision. */
     ADV_STATUS_W2006       = 2006, /**< Implicit conversion in variable initialization may lose precision. */
+    ADV_STATUS_W2007       = 2007, /**< Implicit conversion in an array bound operation may lose precision. */
     ADV_STATUS_E3001       = 3001, /**< Syntax error. */
     ADV_STATUS_E3002       = 3002, /**< Unknown error. */
     ADV_STATUS_E3003       = 3003, /**< String closing character not found. */
@@ -110,7 +111,10 @@ typedef enum
     ADV_STATUS_E3058       = 3058, /**< Collection copy requires an array or map value. */
     ADV_STATUS_E3059       = 3059, /**< Collection clear requires an array or map value. */
     ADV_STATUS_E3060       = 3060, /**< Map keys/values requires a map value. */
-    ADV_STATUS_COUNT_ENUMS = 68, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3061       = 3061, /**< Array operator requires an array value. */
+    ADV_STATUS_E3062       = 3062, /**< Array bound value cannot be converted to the element type. */
+    ADV_STATUS_E3063       = 3063, /**< Variable initializer does not produce a value. */
+    ADV_STATUS_COUNT_ENUMS = 72, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 

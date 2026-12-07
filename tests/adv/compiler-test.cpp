@@ -755,6 +755,120 @@ TEST(Compiler, RejectsClearOnNonCollection) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesArraySortAndBounds) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; y: int; }\n"
+        "struct Holder { point: Point; }\n"
+        "var numbers: array int;\n"
+        "var floats: array float;\n"
+        "var points: array Point;\n"
+        "var holder: Holder;\n"
+        "function get_points(): array Point { return points; }\n"
+        "function make_point(): Point { var point: Point; return point; }\n"
+        "numbers sort;\n"
+        "var low: int = numbers lowerbound 2 + 3;\n"
+        "var high: int = (numbers upperbound 3) + 1;\n"
+        "var converted: int = floats lowerbound 2;\n"
+        "var narrowed: int = numbers upperbound 1.5;\n"
+        "var point_low: int = points lowerbound holder.point;\n"
+        "var point_high: int = points upperbound (points get 0);\n"
+        "var from_functions = get_points() lowerbound make_point();\n"
+        "(points lowerbound holder.point);\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    std::string binary;
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    adv_options_set_writer(options, captureOutput, &binary);
+    const auto binaryResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+    EXPECT_EQ(binaryResult, ADV_RESULT_SUCCESS) << adv_result_to_string(binaryResult);
+    EXPECT_FALSE(binary.empty());
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_W2007;
+    }), 1);
+    adv_compilation_result_destroy(compilationResult);
+
+    EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort\n    push 2"), std::string::npos);
+    EXPECT_NE(output.find("push 2\n    push 3\n    add\n    push_global numbers\n"
+                          "    call_native __builtin_array_lowerbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("push 3\n    push_global numbers\n    call_native __builtin_array_upperbound\n"
+                          "    push 1\n    add"),
+              std::string::npos);
+    EXPECT_NE(output.find("push 2\n    itof\n    push_global floats\n    call_native __builtin_array_lowerbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("push 1.5\n    ftoi\n    push_global numbers\n    call_native __builtin_array_upperbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("push_global holder.point.x\n    push_global holder.point.y\n    push_global points\n"
+                          "    call_native __builtin_array_lowerbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("push_global points\n    push 0\n    call_native __builtin_collection_get\n"
+                          "    push_global points\n    call_native __builtin_array_upperbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("call make_point\n    call get_points\n    call_native __builtin_array_lowerbound"),
+              std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_array_lowerbound\n    pop\n"), std::string::npos);
+}
+
+TEST(Compiler, RejectsInvalidArraySortAndBounds) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; }\n"
+        "struct Other { x: int; }\n"
+        "var numbers: array int;\n"
+        "var points: array Point;\n"
+        "var other: Other;\n"
+        "var dict: map string of int;\n"
+        "dict sort;\n"
+        "1 sort;\n"
+        "var a = dict lowerbound 1;\n"
+        "var b = 1 upperbound 1;\n"
+        "var c = numbers lowerbound \"invalid\";\n"
+        "var d = points upperbound other;\n"
+        "var e = numbers sort;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3061;
+    }), 4);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3062;
+    }), 2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3063;
+    }), 1);
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     constexpr char sourceText[] = "var b_var: bool;\n"
                                   "var m: map string of int;\n"

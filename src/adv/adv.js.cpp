@@ -249,6 +249,7 @@ EMSCRIPTEN_BINDINGS(adv) {
         .value("W2004", ADV_STATUS_W2004)
         .value("W2005", ADV_STATUS_W2005)
         .value("W2006", ADV_STATUS_W2006)
+        .value("W2007", ADV_STATUS_W2007)
         .value("E3001", ADV_STATUS_E3001)
         .value("E3002", ADV_STATUS_E3002)
         .value("E3003", ADV_STATUS_E3003)
@@ -308,7 +309,10 @@ EMSCRIPTEN_BINDINGS(adv) {
         .value("E3057", ADV_STATUS_E3057)
         .value("E3058", ADV_STATUS_E3058)
         .value("E3059", ADV_STATUS_E3059)
-        .value("E3060", ADV_STATUS_E3060);
+        .value("E3060", ADV_STATUS_E3060)
+        .value("E3061", ADV_STATUS_E3061)
+        .value("E3062", ADV_STATUS_E3062)
+        .value("E3063", ADV_STATUS_E3063);
 
     enum_<adv_format_t>("Format").value("BINARY", ADV_FORMAT_BINARY).value("TEXT", ADV_FORMAT_TEXT);
 
