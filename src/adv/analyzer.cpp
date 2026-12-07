@@ -241,8 +241,9 @@ void Analyzer::resolveSymbols() {
                     adv_node_t fieldNode{ADV_NODE_FIELD_DECL, location, Undefined, &structures[i]};
                     fieldNode.field_decl.name = ctx.intern(utils::readString(field.name, data));
                     fieldNode.field_decl.symbol = Undefined;
-                    auto fieldSymbol = symbolTable.addSymbol(options, ctx, &fieldNode);
-                    fieldSymbol->type = resolveExportType(field.type);
+                    symbolTable.addSymbol(options, ctx, &fieldNode);
+                    const auto fieldType = resolveExportType(field.type);
+                    symbolTable.getSymbol(fieldNode.field_decl.symbol)->type = fieldType;
                 }
                 symbolTable.endScope();
             }
@@ -603,18 +604,17 @@ void Analyzer::resolveTypes() {
             node->resolved_type = sym->type;
 
             adv_node_t** argPtr = &node->call_expr.first_arg;
-            const auto& params = sym->linearChildren;
-            if (params.size() != node->call_expr.arg_count) {
+            const auto paramCount = sym->linearChildren.size();
+            if (paramCount != node->call_expr.arg_count) {
                 ctx.log<ADV_STATUS_E3022>(
-                    options, node->location, node->call_expr.name, params.size(), node->call_expr.arg_count);
+                    options, node->location, node->call_expr.name, paramCount, node->call_expr.arg_count);
                 return;
             }
-            auto paramView = params | std::views::transform([this](const auto& paramHandle) {
-                                 return symbolTable.getSymbol(paramHandle);
-                             });
-            for (const auto param : paramView) {
+            for (size_t i = 0; i < paramCount; ++i) {
                 auto arg = *argPtr;
                 const auto argType = acceptNode(arg);
+                const auto paramHandle = symbolTable.getSymbol(node->call_expr.symbol)->linearChildren[i];
+                const auto param = symbolTable.getSymbol(paramHandle);
                 const auto paramType = param->type;
                 if (argType != paramType) {
                     const auto result = analyzer.getCastResult(argType, paramType, false);
@@ -663,9 +663,7 @@ void Analyzer::resolveTypes() {
                     return;
                 }
                 const auto elementType = keys ? symbolTable.lookup(typeSymbol->primitive_type) : typeSymbol->type;
-                const auto elementName = symbolTable.getSymbol(elementType)->name;
-                const auto arrayName = ctx.intern("array " + std::string(ctx.getString(elementName)));
-                node->resolved_type = symbolTable.lookup(typeSymbol->scope, arrayName);
+                node->resolved_type = symbolTable.addArray(ctx, typeSymbol->scope, elementType);
                 return;
             }
             if (node->unary_expr.op == Parser::token::CLEAR) {
@@ -1246,82 +1244,49 @@ CastResult Analyzer::getCastResult(adv_symbol_h from, adv_symbol_h to, bool isEx
 }
 
 adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const noexcept {
-    if (!unwrapCompositeType(scope, type)) {
-        return Undefined;
-    }
-    if (auto typeSymbol = _ctx.symbolTable().lookup(scope, type); typeSymbol != Undefined) {
-        auto sym = _ctx.symbolTable().getSymbol(typeSymbol);
-        if (sym->kind == ADV_SYMBOL_KIND_PRIMITIVE || sym->kind == ADV_SYMBOL_KIND_STRUCTURE ||
-            sym->kind == ADV_SYMBOL_KIND_ARRAY || sym->kind == ADV_SYMBOL_KIND_MAP) {
-            return typeSymbol;
-        }
-    }
-    return Undefined;
-}
-
-bool Analyzer::unwrapCompositeType(adv_scope_h scope, vm_string_h type) const noexcept {
-    std::vector<std::pair<std::string_view, adv_uint32_t>> types;
-    auto typeView = _ctx.getString(type);
+    struct CompositeType {
+        bool isArray;
+        std::string_view key;
+    };
+    const std::string typeText(_ctx.getString(type));
+    std::vector<CompositeType> types;
+    std::string_view typeView(typeText);
     while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv)) {
-        auto isArray = typeView.starts_with("array "sv);
-        if (isArray) {
-            types.emplace_back(typeView, VM_VALUE_TYPE_ARRAY);
+        if (typeView.starts_with("array "sv)) {
+            types.push_back({true, {}});
             typeView = typeView.substr(6);
         } else {
-            types.emplace_back(typeView, VM_VALUE_TYPE_MAP);
             typeView = typeView.substr(4);
-            auto pos = typeView.find_first_of(' ');
+            const auto pos = typeView.find(" of "sv);
+            if (pos == std::string_view::npos) {
+                return Undefined;
+            }
+            types.push_back({false, typeView.substr(0, pos)});
             typeView = typeView.substr(pos + 4);
         }
     }
-    for (auto it = types.rbegin(); it != types.rend(); ++it) {
-        auto typeHanle = _ctx.intern(typeView);
-        const auto [composite, compositeType] = (*it);
-        auto compositeHandle = _ctx.intern(composite);
-        if (_ctx.symbolTable().lookup(scope, compositeHandle) == Undefined) {
-            auto typeSymbol = _ctx.symbolTable().lookup(scope, typeHanle);
-            if (typeSymbol == Undefined) {
-                return false;
-            }
-            auto typeKind = _ctx.symbolTable().getSymbol(typeSymbol)->kind;
-            if (typeKind != ADV_SYMBOL_KIND_PRIMITIVE && typeKind != ADV_SYMBOL_KIND_STRUCTURE &&
-                typeKind != ADV_SYMBOL_KIND_ARRAY && typeKind != ADV_SYMBOL_KIND_MAP) {
-                return false;
-            }
-            if (compositeType == VM_VALUE_TYPE_ARRAY) {
-                _ctx.symbolTable().addArray(_options, _ctx, scope, compositeHandle, typeSymbol);
-            } else if (compositeType == VM_VALUE_TYPE_MAP) {
-                auto keyType = composite.substr(4);
-                auto pos = keyType.find_first_of(' ');
-                keyType = keyType.substr(0, pos);
-                auto keySym = _ctx.symbolTable().lookup(scope, _ctx.intern(keyType));
-                if (keySym == Undefined) {
-                    return false;
-                }
-                const auto keySymPtr = _ctx.symbolTable().getSymbol(keySym);
-                const auto typeSymPtr = _ctx.symbolTable().getSymbol(typeSymbol);
-                if (keySymPtr->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
-                    // TODO: log error
-                    return false;
-                }
-                const auto arrKeys = _ctx.intern("array " + std::string(_ctx.getString(keySymPtr->name)));
-                const auto valKeys = _ctx.intern("array " + std::string(_ctx.getString(typeSymPtr->name)));
-                const auto primitiveKey = keySymPtr->primitive_type;
-                _ctx.symbolTable().addMap(_options, _ctx, scope, compositeHandle, primitiveKey, typeSymbol);
-
-                if (_ctx.symbolTable().lookup(scope, arrKeys) == Undefined) {
-                    _ctx.symbolTable().addArray(_options, _ctx, scope, arrKeys, keySym);
-                }
-                if (_ctx.symbolTable().lookup(scope, valKeys) == Undefined) {
-                    _ctx.symbolTable().addArray(_options, _ctx, scope, valKeys, typeSymbol);
-                }
-            } else {
-                assert(!"unreachable code");
-            }
-        }
-        typeView = composite;
+    auto& symbols = _ctx.symbolTable();
+    auto result = symbols.lookup(scope, _ctx.intern(typeView));
+    if (result == Undefined) {
+        return Undefined;
     }
-    return true;
+    const auto kind = symbols.getSymbol(result)->kind;
+    if (kind != ADV_SYMBOL_KIND_PRIMITIVE && kind != ADV_SYMBOL_KIND_STRUCTURE) {
+        return Undefined;
+    }
+
+    for (auto it = types.rbegin(); it != types.rend(); ++it) {
+        if (it->isArray) {
+            result = symbols.addArray(_ctx, scope, result);
+        } else {
+            const auto key = symbols.lookup(scope, _ctx.intern(it->key));
+            if (key == Undefined || symbols.getSymbol(key)->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                return Undefined;
+            }
+            result = symbols.addMap(_ctx, scope, key, result);
+        }
+    }
+    return result;
 }
 
 bool Analyzer::isEqualityOp(adv_uint32_t op) noexcept {

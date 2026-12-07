@@ -141,42 +141,61 @@ Symbol* SymbolTable::addSymbol(const Options& options, Context& ctx, adv_node_t*
     return sym;
 }
 
-adv_symbol_h SymbolTable::addArray(
-    const Options& options, Context& ctx, adv_scope_h scope, vm_string_h type, adv_symbol_h baseType) {
-    auto prevScope = scope;
+adv_symbol_h SymbolTable::addArray(Context& ctx, adv_scope_h scope, adv_symbol_h baseType) {
+    if (auto it = _arrayTypes.find(baseType); it != _arrayTypes.end()) {
+        getScope(scope)->symbolMap.emplace(getSymbol(it->second)->name, it->second);
+        return it->second;
+    }
+
+    const auto type = ctx.intern("array " + std::string(ctx.getString(getSymbol(baseType)->name)));
+    const auto prevScope = _scope;
     _scope = scope;
 
     adv_node_t node{ADV_NODE_VAR_DECL};
     node.var_decl.name = type;
-    auto symbol = addSymbol(options, ctx, &node);
+    const auto handle = allocSymbol(&node);
+    auto symbol = getSymbol(handle);
     symbol->kind = ADV_SYMBOL_KIND_ARRAY;
     symbol->type = baseType;
     symbol->slot_count = 1;
+    getScope(scope)->linearSymbols.push_back(handle);
+    getScope(scope)->symbolMap.emplace(type, handle);
+    _arrayTypes.emplace(baseType, handle);
 
     _scope = prevScope;
-    return node.var_decl.symbol;
+    return handle;
 }
 
-adv_symbol_h SymbolTable::addMap(
-    const Options& options,
-    Context& ctx,
-    adv_scope_h scope,
-    vm_string_h type,
-    vm_value_type_t keyType,
-    adv_symbol_h valueType) {
-    auto prevScope = scope;
+adv_symbol_h SymbolTable::addMap(Context& ctx, adv_scope_h scope, adv_symbol_h keyType, adv_symbol_h valueType) {
+    const auto key = std::make_pair(keyType, valueType);
+    if (auto it = _mapTypes.find(key); it != _mapTypes.end()) {
+        getScope(scope)->symbolMap.emplace(getSymbol(it->second)->name, it->second);
+        return it->second;
+    }
+
+    const auto primitiveKey = getSymbol(keyType)->primitive_type;
+    const auto keyName = std::string(ctx.getString(getSymbol(keyType)->name));
+    const auto valueName = std::string(ctx.getString(getSymbol(valueType)->name));
+    const auto type = ctx.intern("map " + keyName + " of " + valueName);
+    const auto prevScope = _scope;
     _scope = scope;
 
     adv_node_t node{ADV_NODE_VAR_DECL};
     node.var_decl.name = type;
-    auto symbol = addSymbol(options, ctx, &node);
+    const auto handle = allocSymbol(&node);
+    auto symbol = getSymbol(handle);
     symbol->kind = ADV_SYMBOL_KIND_MAP;
-    symbol->primitive_type = keyType;
+    symbol->primitive_type = primitiveKey;
     symbol->type = valueType;
     symbol->slot_count = 1;
+    getScope(scope)->linearSymbols.push_back(handle);
+    getScope(scope)->symbolMap.emplace(type, handle);
+    _mapTypes.emplace(key, handle);
 
     _scope = prevScope;
-    return node.var_decl.symbol;
+    addArray(ctx, scope, keyType);
+    addArray(ctx, scope, valueType);
+    return handle;
 }
 
 void SymbolTable::getVisibleSymbolsAt(

@@ -39,14 +39,16 @@ typedef enum
 /**
  * @brief   Symbol table entry.
  * @details Represents a symbol in the symbol table with its name, kind, type, and other attributes.
+ *          Array and map type symbols are shared when their component type symbols are identical.
+ *          Their scope is the scope where the canonical symbol was first created.
  * @ingroup adv_structs
  */
 typedef struct
 {
     vm_string_h         name; /**< Interned symbol name string handle. */
     adv_symbol_kind_t   kind; /**< Symbol kind (variable, parameter, function, field, structure). */
-    vm_value_type_t     primitive_type; /**< Primitive type of the symbol (for primitive symbols). */
-    adv_symbol_h        type; /**< Resolved type of the symbol. */
+    vm_value_type_t     primitive_type; /**< Primitive type, or key type for map symbols. */
+    adv_symbol_h        type; /**< Resolved type, array element type, or map value type. */
     adv_location_t      location; /**< Source location of the symbol declaration. */
     const adv_symbol_h* children; /**< Array of child symbols (function parameters or structure fields). */
     adv_uint16_t        child_count; /**< Number of child symbols. */

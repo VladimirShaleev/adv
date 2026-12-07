@@ -406,6 +406,123 @@ TEST(Compiler, ResolvesMapFieldValuesAcrossScopes) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, CanonicalizesCompositeTypesAcrossScopes) {
+    constexpr char sourceText[] =
+        "struct S { x: int; }\n"
+        "struct Holder { data: map string of array S; }\n"
+        "var holder: Holder;\n"
+        "var global: array map string of array S;\n"
+        "function use(value: array map string of array S) {}\n"
+        "function test() {\n"
+        "    var local: array map string of array S = global;\n"
+        "    var item_values: array array S = holder.data values;\n"
+        "    { var nested: array map string of array S = local; use(nested); }\n"
+        "    global = local;\n"
+        "}\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+    ASSERT_NE(compilationResult, nullptr);
+    const auto scope = adv_compilation_result_get_global_scope(compilationResult);
+    const auto type = adv_compilation_result_lookup_symbol(compilationResult, scope, "array map string of array S");
+    const auto global = adv_compilation_result_lookup_symbol(compilationResult, scope, "global");
+    const auto symbol = adv_compilation_result_get_symbol(compilationResult, global);
+    ASSERT_NE(symbol, nullptr);
+    EXPECT_NE(type.handle, 0u);
+    EXPECT_EQ(type.handle, symbol->type.handle);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, DistinguishesCompositeTypesWithShadowedStructureNames) {
+    constexpr char sourceText[] =
+        "struct S { x: int; }\n"
+        "var outer: array S;\n"
+        "var outer_map: map string of array S;\n"
+        "function test() {\n"
+        "    struct S { x: int; }\n"
+        "    var inner: array S;\n"
+        "    var inner_map: map string of array S;\n"
+        "    var same: array S = inner;\n"
+        "    var element: S;\n"
+        "    inner set 0 of element;\n"
+        "    inner_map set \"key\" of inner;\n"
+        "    inner = outer;\n"
+        "    inner_map = outer_map;\n"
+        "}\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3024;
+    }), 2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.is_error;
+    }), 2);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, CanonicalizesCompositeTypesImportedFromBinary) {
+    constexpr char dependencyText[] =
+        "struct S { x: int; }\n"
+        "struct Holder { data: map string of array S; }\n"
+        "var exported: array map string of array S;\n"
+        "function echo(value: array map string of array S): array map string of array S { return value; }\n";
+    adv_source_t dependency{"dependency.adv", dependencyText, static_cast<adv_uint32_t>(sizeof(dependencyText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    std::string text;
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+    adv_options_set_writer(options, captureOutput, &text);
+    ASSERT_EQ(adv_compiler_compile(compiler, nullptr, 1, &dependency, options, nullptr), ADV_RESULT_SUCCESS);
+    EXPECT_NE(text.find("var exported: array map string of array S"), std::string::npos);
+    EXPECT_NE(text.find("data: map string of array S"), std::string::npos);
+
+    std::string binary;
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    adv_options_set_writer(options, captureOutput, &binary);
+    ASSERT_EQ(adv_compiler_compile(compiler, nullptr, 1, &dependency, options, nullptr), ADV_RESULT_SUCCESS);
+    constexpr char sourceText[] =
+        "import \"dependency.adb\";\n"
+        "var holder: Holder;\n"
+        "var items: array map string of array S = exported;\n"
+        "var item_values: array array S = holder.data values;\n"
+        "items = echo(items);\n";
+    adv_source_t sources[] = {
+        {"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)},
+        {"dependency.adb", binary.data(), static_cast<adv_uint32_t>(binary.size())}};
+    std::string output;
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+    adv_options_set_writer(options, captureOutput, &output);
+    const auto result = adv_compiler_compile(compiler, nullptr, 2, sources, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    EXPECT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+}
+
 TEST(Compiler, RejectsKeysAndValuesOnNonMaps) {
     constexpr char sourceText[] =
         "var arr: array int;\n"
