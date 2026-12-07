@@ -634,6 +634,33 @@ vm_value_collection_set(vm_t vm,
                         vm_uint16_t item_slots);
 
 /**
+ * @brief      Creates an array containing the keys of a map.
+ * @details    Keys occupy one slot each. Their order is unspecified.
+ * @param[in]  vm VM instance that owns the map and new array.
+ * @param[in]  map Map value to read from.
+ * @return     The new array, or ::VM_VALUE_TYPE_UNKNOWN on invalid input or allocation failure.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_map_keys(vm_t vm,
+                  const vm_value_t* map);
+
+/**
+ * @brief      Creates an array containing the values of a map.
+ * @details    Values retain their original slot count. Nested collection handles
+ *             are shared with the source. The iteration order is unspecified.
+ *             Nonempty maps with zero-slot values are not supported.
+ * @param[in]  vm VM instance that owns the map and new array.
+ * @param[in]  map Map value to read from.
+ * @return     The new array, or ::VM_VALUE_TYPE_UNKNOWN on invalid input,
+ *             unsupported zero-slot values, or allocation failure.
+ * @ingroup    vm_functions
+ */
+VM_API vm_value_t
+vm_value_map_values(vm_t vm,
+                    const vm_value_t* map);
+
+/**
  * @brief      Creates an array value.
  * @details    Each array item occupies @p item_slots consecutive VM slots.
  * @param[in]  vm VM instance that owns the collection.

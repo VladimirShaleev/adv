@@ -7,16 +7,17 @@ CollectionManager::CollectionManager(Cache& cache) noexcept : _cache(cache) {}
 
 void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept {
     auto _ = nativeManager.registerFunc(utils::BuiltinCollectionContains, builtinCollectionContains, this);
-    auto __ = nativeManager.registerFunc(utils::BuiltinCollectionRemove, builtinCollectionRemove, this);
-    auto ___ = nativeManager.registerFunc(utils::BuiltinCollectionLength, builtinCollectionLength, this);
-    auto ____ = nativeManager.registerFunc(utils::BuiltinCollectionCopy, builtinCollectionCopy, this);
-    auto _____ = nativeManager.registerFunc(utils::BuiltinCollectionClear, builtinCollectionClear, this);
-    auto ______ =
-        nativeManager.registerFunc(utils::BuiltinCollectionGet, builtinCollectionGet, this, builtinCollectionGetSlots);
-    auto _______ =
-        nativeManager.registerFunc(utils::BuiltinCollectionSet, builtinCollectionSet, this, builtinCollectionSetSlots);
-    auto ________ = nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
-    auto _________ = nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionRemove, builtinCollectionRemove, this);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionLength, builtinCollectionLength, this);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionCopy, builtinCollectionCopy, this);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionClear, builtinCollectionClear, this);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionGet, builtinCollectionGet, this, builtinCollectionGetSlots);
+    _ = nativeManager.registerFunc(utils::BuiltinCollectionSet, builtinCollectionSet, this, builtinCollectionSetSlots);
+    _ = nativeManager.registerFunc(utils::BuiltinMapKeys, builtinMapKeys, this);
+    _ = nativeManager.registerFunc(utils::BuiltinMapValues, builtinMapValues, this);
+    _ = nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
+    _ = nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
+    _ = _;
 }
 
 bool CollectionManager::isValidHandle(Collection::Handle handle) const noexcept {
@@ -218,6 +219,40 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
     return true;
 }
 
+vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
+    const Collection::Handle handle{map.handle};
+    if (!isValidHandle(handle)) {
+        return Undefined;
+    }
+    const auto source = _collections.access(handle);
+    if (std::holds_alternative<Vector>(source->data)) {
+        return Undefined;
+    }
+    if (!keys && source->itemSize == 0 && length(handle) != 0) {
+        return Undefined;
+    }
+    const auto itemSize = keys ? vm_uint16_t{1} : source->itemSize;
+    Vector items;
+    std::visit(
+        [&](const auto& data) {
+            using CollectionType = std::decay_t<decltype(data)>;
+            if constexpr (!std::is_same_v<CollectionType, Vector>) {
+                for (const auto& [key, value] : data) {
+                    if (keys) {
+                        items.push_back(key);
+                    } else {
+                        items.insert(items.end(), value.begin(), value.begin() + itemSize);
+                    }
+                }
+            }
+        },
+        source->data);
+    auto [arrayHandle, destination] = _collections.obtainAndAccess();
+    destination->itemSize = itemSize;
+    destination->data = std::move(items);
+    return {arrayHandle.handle};
+}
+
 vm_array_h CollectionManager::newArray(vm_uint16_t itemSize) noexcept {
     auto [handle, collection] = _collections.obtainAndAccess();
     collection->itemSize = itemSize;
@@ -401,6 +436,24 @@ void CollectionManager::builtinCollectionSet(
             auto source = vm_get_thread_stack_n(vm, thread, 2 + itemSize, itemSize);
             manager->set(handle, key, source);
         }
+    }
+}
+
+void CollectionManager::builtinMapKeys(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    if (const auto arg = vm_get_thread_arg(vm, thread, 0); arg.type == VM_VALUE_TYPE_MAP) {
+        const vm_value_t result{
+            .type = VM_VALUE_TYPE_ARRAY, .arr = utils::aliasCast<CollectionManager*>(data)->mapItems(arg.map, true)};
+        vm_set_thread_result(vm, thread, 0, &result);
+    }
+}
+
+void CollectionManager::builtinMapValues(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    if (const auto arg = vm_get_thread_arg(vm, thread, 0); arg.type == VM_VALUE_TYPE_MAP) {
+        const vm_value_t result{
+            .type = VM_VALUE_TYPE_ARRAY, .arr = utils::aliasCast<CollectionManager*>(data)->mapItems(arg.map, false)};
+        vm_set_thread_result(vm, thread, 0, &result);
     }
 }
 

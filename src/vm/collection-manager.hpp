@@ -41,6 +41,7 @@ public:
     [[nodiscard]] vm_uint32_t
     getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
     bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
+    [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
@@ -64,6 +65,8 @@ private:
     builtinCollectionSetSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void
     builtinCollectionSet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinMapKeys(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinMapValues(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinNewArray(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinNewMap(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
 

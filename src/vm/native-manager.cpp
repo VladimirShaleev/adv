@@ -10,6 +10,8 @@ NativeManager::NativeManager(Cache& cache) noexcept : _cache(cache) {
     addNative(Undefined, utils::BuiltinCollectionClear, 1, 0);
     addNative(Undefined, utils::BuiltinCollectionGet, 2, 0); // dynamic return slot count
     addNative(Undefined, utils::BuiltinCollectionSet, 2, 0); // dynamic arg slot count
+    addNative(Undefined, utils::BuiltinMapKeys, 1, 1);
+    addNative(Undefined, utils::BuiltinMapValues, 1, 1);
     addNative(Undefined, utils::BuiltinNewArray, 1, 1);
     addNative(Undefined, utils::BuiltinNewMap, 1, 1);
 }

@@ -422,6 +422,141 @@ TEST(VM, PreservesNestedCollectionItems) {
     EXPECT_EQ(results[2].i32, 7);
 }
 
+TEST(VM, RunsMapKeysAndValuesBuiltins) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; y: int; }\n"
+        "native verifyInt(value: int);\n"
+        "var entries: map int of Point;\n"
+        "var point: Point;\n"
+        "point.x = 11; point.y = 22;\n"
+        "entries set 7 of point;\n"
+        "var item_keys = entries keys;\n"
+        "var item_values = entries values;\n"
+        "entries clear;\n"
+        "verifyInt(item_keys length);\n"
+        "verifyInt(item_values length);\n"
+        "verifyInt(item_keys get 0);\n"
+        "var copied: Point = item_values get 0;\n"
+        "verifyInt(copied.x);\n"
+        "verifyInt(copied.y);\n"
+        "var nested: array int;\n"
+        "nested set 0 of 99;\n"
+        "var nested_map: map string of array int;\n"
+        "nested_map set \"key\" of nested;\n"
+        "var nested_values = nested_map values;\n"
+        "var result_array = nested_values get 0;\n"
+        "verifyInt(result_array get 0);\n";
+    adv_source_t source{"map-items.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+    ASSERT_EQ(results.size(), 6u);
+    const vm_sint32_t expected[] = {1, 1, 7, 11, 22, 99};
+    for (size_t i = 0; i < results.size(); ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_INT);
+        EXPECT_EQ(results[i].i32, expected[i]);
+    }
+}
+
+TEST(VM, PublicMapKeysAndValuesCreateArraySnapshots) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto vm = guard.vm;
+    const vm_value_t index0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const auto emptyMap = vm_value_new_map(vm, 2);
+    const auto emptyKeys = vm_value_map_keys(vm, &emptyMap);
+    const auto emptyValues = vm_value_map_values(vm, &emptyMap);
+    ASSERT_EQ(emptyKeys.type, VM_VALUE_TYPE_ARRAY);
+    ASSERT_EQ(emptyValues.type, VM_VALUE_TYPE_ARRAY);
+    EXPECT_EQ(vm_value_collection_length(vm, &emptyKeys), 0);
+    EXPECT_EQ(vm_value_collection_length(vm, &emptyValues), 0);
+
+    EXPECT_EQ(vm_value_map_keys(nullptr, &emptyMap).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_map_values(vm, nullptr).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_map_keys(vm, &emptyKeys).type, VM_VALUE_TYPE_UNKNOWN);
+    auto invalidMap = emptyMap;
+    invalidMap.map.handle = 0xFFFFFFFF;
+    EXPECT_EQ(vm_value_map_values(vm, &invalidMap).type, VM_VALUE_TYPE_UNKNOWN);
+    invalidMap.map.handle = emptyKeys.arr.handle;
+    EXPECT_EQ(vm_value_map_keys(vm, &invalidMap).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_map_values(vm, &invalidMap).type, VM_VALUE_TYPE_UNKNOWN);
+
+    const auto zeroSlotMap = vm_value_new_map(vm, 0);
+    const vm_value_t placeholder{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    EXPECT_EQ(vm_value_collection_set(vm, &zeroSlotMap, &index0, &placeholder, 0), 0);
+    ASSERT_EQ(vm_value_collection_length(vm, &zeroSlotMap), 1);
+    EXPECT_EQ(vm_value_map_keys(vm, &zeroSlotMap).type, VM_VALUE_TYPE_ARRAY);
+    EXPECT_EQ(vm_value_map_values(vm, &zeroSlotMap).type, VM_VALUE_TYPE_UNKNOWN);
+
+    for (const vm_uint16_t slots : {vm_uint16_t{1}, vm_uint16_t{17}, vm_uint16_t{33}, vm_uint16_t{65}}) {
+        auto map = vm_value_new_map(vm, slots);
+        ASSERT_EQ(map.type, VM_VALUE_TYPE_MAP);
+        for (vm_sint32_t i = 0; i < 2; ++i) {
+            const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = i + 10};
+            std::vector<vm_value_t> value(slots, vm_value_t{.type = VM_VALUE_TYPE_INT, .i32 = i + 100});
+            ASSERT_EQ(vm_value_collection_set(vm, &map, &key, value.data(), slots), slots);
+        }
+        const auto keys = vm_value_map_keys(vm, &map);
+        const auto values = vm_value_map_values(vm, &map);
+        ASSERT_EQ(keys.type, VM_VALUE_TYPE_ARRAY);
+        ASSERT_EQ(values.type, VM_VALUE_TYPE_ARRAY);
+        EXPECT_EQ(vm_value_collection_length(vm, &keys), 2);
+        EXPECT_EQ(vm_value_collection_length(vm, &values), 2);
+        vm_value_collection_clear(vm, &map);
+        bool seenKeys[2]{};
+        bool seenValues[2]{};
+        for (vm_sint32_t i = 0; i < 2; ++i) {
+            const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+            vm_value_t key{};
+            ASSERT_EQ(vm_value_collection_get(vm, &keys, &index, &key, 1), 1);
+            ASSERT_EQ(key.type, VM_VALUE_TYPE_INT);
+            ASSERT_GE(key.i32, 10);
+            ASSERT_LE(key.i32, 11);
+            seenKeys[key.i32 - 10] = true;
+            std::vector<vm_value_t> value(slots);
+            ASSERT_EQ(vm_value_collection_get(vm, &values, &index, value.data(), slots), slots);
+            ASSERT_EQ(value[0].type, VM_VALUE_TYPE_INT);
+            ASSERT_GE(value[0].i32, 100);
+            ASSERT_LE(value[0].i32, 101);
+            seenValues[value[0].i32 - 100] = true;
+            for (const auto& slot : value) {
+                EXPECT_EQ(slot.type, VM_VALUE_TYPE_INT);
+                EXPECT_EQ(slot.i32, value[0].i32);
+            }
+        }
+        EXPECT_TRUE(seenKeys[0] && seenKeys[1]);
+        EXPECT_TRUE(seenValues[0] && seenValues[1]);
+    }
+
+    const auto nested = vm_value_new_array(vm, 1);
+    const auto map = vm_value_new_map(vm, 1);
+    ASSERT_EQ(vm_value_collection_set(vm, &map, &index0, &nested, 1), 1);
+    const auto values = vm_value_map_values(vm, &map);
+    vm_value_t copied{};
+    ASSERT_EQ(vm_value_collection_get(vm, &values, &index0, &copied, 1), 1);
+    ASSERT_EQ(copied.type, VM_VALUE_TYPE_ARRAY);
+    EXPECT_EQ(copied.arr.handle, nested.arr.handle);
+}
+
 TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     VmGuard guard;
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
