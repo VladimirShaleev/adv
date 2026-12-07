@@ -232,7 +232,7 @@ TEST(Compiler, GeneratesMapGetAndSetForPrimitiveKeyTypes) {
 
 TEST(Compiler, DoesNotReserveSlotsForDirectStructureCollectionGet) {
     constexpr char sourceText[] = "struct Point { x: float; y: float; }\n"
-                                  "struct Sample { point: Point; values: map string of int; }\n"
+                                  "struct Sample { point: Point; items: map string of int; }\n"
                                   "var items: array Sample;\n"
                                   "var item: Sample;\n"
                                   "var result = items get 0;\n";
@@ -262,12 +262,12 @@ TEST(Compiler, DoesNotReserveSlotsForDirectStructureCollectionGet) {
 }
 
 TEST(Compiler, GeneratesCollectionLengthWithHighPrecedence) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var index: int;\n"
                                   "var map_values: map string of int;\n"
-                                  "var array_size: int = values length;\n"
+                                  "var array_size: int = items length;\n"
                                   "var map_size: int = map_values length;\n"
-                                  "if (index < values length) {\n"
+                                  "if (index < items length) {\n"
                                   "    array_size = map_values length;\n"
                                   "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
@@ -301,7 +301,7 @@ TEST(Compiler, GeneratesCollectionLengthWithHighPrecedence) {
     ASSERT_NE(thirdLengthCall, std::string::npos);
     ASSERT_NE(fourthLengthCall, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_length", fourthLengthCall + 1), std::string::npos);
-    EXPECT_NE(output.find("push_global index\n    push_global values\n    call_native __builtin_collection_length\n"
+    EXPECT_NE(output.find("push_global index\n    push_global items\n    call_native __builtin_collection_length\n"
                           "    less"),
               std::string::npos);
 }
@@ -338,14 +338,136 @@ TEST(Compiler, RejectsLengthOnNonCollection) {
     adv_compilation_result_destroy(compilationResult);
 }
 
+TEST(Compiler, GeneratesMapKeysAndValuesWithResolvedArrayTypes) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; }\n"
+        "var dict: map string of Point;\n"
+        "var nested: map int of array Point;\n"
+        "var flags: map bool of float;\n"
+        "var key_list: array string = dict keys;\n"
+        "var point_list: array Point = dict values;\n"
+        "var nested_list: array array Point = nested values;\n"
+        "var bool_keys: array bool = flags keys;\n"
+        "var float_items: array float = flags values;\n"
+        "var inferred = dict keys;\n"
+        "var first_key: string = inferred get 0;\n"
+        "var first_point: Point = dict values get 0;\n"
+        "var count: int = dict keys length + 1;\n"
+        "{ var local_keys: array int = nested keys; }\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+    EXPECT_NE(output.find("call_native __builtin_map_keys"), std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_map_values"), std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_map_keys\n    call_native __builtin_collection_length"),
+              std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_map_values\n    push 0\n"
+                          "    call_native __builtin_collection_get"),
+              std::string::npos);
+}
+
+TEST(Compiler, ResolvesMapFieldValuesAcrossScopes) {
+    constexpr char sourceText[] =
+        "struct Holder { data: map string of int; }\n"
+        "var holder: Holder;\n"
+        "var result: array int = holder.data values;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    for (const auto& message : messages) {
+        if (message.is_error) {
+            ADD_FAILURE() << "E" << message.status << ": " << message.message;
+        }
+    }
+    EXPECT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsKeysAndValuesOnNonMaps) {
+    constexpr char sourceText[] =
+        "var arr: array int;\n"
+        "var invalid_keys = arr keys;\n"
+        "var invalid_values = 1 values;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3060;
+    }), 2);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsMapKeysAndValuesWithMismatchedArrayTypes) {
+    constexpr char sourceText[] =
+        "var dict: map string of int;\n"
+        "var bad_keys: array int = dict keys;\n"
+        "var bad_values: array string = dict values;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3027;
+    }), 2);
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, GeneratesCollectionCopyWithHighPrecedenceAndResolvedType) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var map_values: map string of int;\n"
-                                  "var array_copy = values copy;\n"
-                                  "var typed_array_copy: array int = values copy;\n"
+                                  "var array_copy = items copy;\n"
+                                  "var typed_array_copy: array int = items copy;\n"
                                   "var map_copy = map_values copy;\n"
                                   "var typed_map_copy: map string of int = map_values copy;\n"
-                                  "var copy_length: int = values copy length;\n";
+                                  "var copy_length: int = items copy length;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -416,8 +538,8 @@ TEST(Compiler, RejectsCopyOnNonCollection) {
 }
 
 TEST(Compiler, RejectsCollectionCopyWithMismatchedDeclaredType) {
-    constexpr char sourceText[] = "var values: array int;\n"
-                                  "var bad_copy: array float = values copy;\n";
+    constexpr char sourceText[] = "var items: array int;\n"
+                                  "var bad_copy: array float = items copy;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -449,9 +571,9 @@ TEST(Compiler, RejectsCollectionCopyWithMismatchedDeclaredType) {
 }
 
 TEST(Compiler, GeneratesCollectionClearForArraysAndMaps) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var dict: map string of int;\n"
-                                  "values clear;\n"
+                                  "items clear;\n"
                                   "dict clear;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
@@ -519,12 +641,12 @@ TEST(Compiler, RejectsClearOnNonCollection) {
 TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     constexpr char sourceText[] = "var b_var: bool;\n"
                                   "var m: map string of int;\n"
-                                  "var values: array int;\n"
+                                  "var items: array int;\n"
                                   "var indices: map int of int;\n"
                                   "var i: int = 2;\n"
                                   "var found: bool = indices contains i + 1;\n"
                                   "if (b_var and m contains \"key0\") {\n"
-                                  "    b_var = values contains 0;\n"
+                                  "    b_var = items contains 0;\n"
                                   "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
@@ -558,7 +680,7 @@ TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
     EXPECT_NE(output.find("push_global b_var\n    jfalse"), std::string::npos);
     EXPECT_NE(output.find("push_global m"), std::string::npos);
     EXPECT_NE(output.find("push \"key0\""), std::string::npos);
-    EXPECT_NE(output.find("push_global values"), std::string::npos);
+    EXPECT_NE(output.find("push_global items"), std::string::npos);
     const auto keyCollection = output.find("push_global indices");
     const auto keyStart = output.find("push_global i", keyCollection);
     const auto keyValue = output.find("push 1", keyStart);
@@ -572,9 +694,9 @@ TEST(Compiler, GeneratesCollectionContainsWithHighPrecedence) {
 }
 
 TEST(Compiler, RejectsInvalidCollectionContainsOperands) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var map_values: map string of int;\n"
-                                  "var bad_array: bool = values contains \"key\";\n"
+                                  "var bad_array: bool = items contains \"key\";\n"
                                   "var bad_map: bool = map_values contains 0;\n"
                                   "var bad_receiver: bool = 1 contains 0;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
@@ -614,11 +736,11 @@ TEST(Compiler, RejectsInvalidCollectionContainsOperands) {
 }
 
 TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var map_values: map string of int;\n"
-                                  "var removed_array: bool = values remove 0;\n"
+                                  "var removed_array: bool = items remove 0;\n"
                                   "var removed_map: bool = map_values remove \"key0\";\n"
-                                  "values remove 1;\n"
+                                  "items remove 1;\n"
                                   "map_values remove \"key1\";\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
@@ -651,7 +773,7 @@ TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
     ASSERT_NE(thirdRemove, std::string::npos);
     ASSERT_NE(fourthRemove, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_remove", fourthRemove + 1), std::string::npos);
-    EXPECT_NE(output.find("push_global values\n    push 0\n    call_native __builtin_collection_remove"),
+    EXPECT_NE(output.find("push_global items\n    push 0\n    call_native __builtin_collection_remove"),
               std::string::npos);
     EXPECT_NE(output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"),
               std::string::npos);
@@ -664,9 +786,9 @@ TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
 }
 
 TEST(Compiler, RejectsInvalidCollectionRemoveOperands) {
-    constexpr char sourceText[] = "var values: array int;\n"
+    constexpr char sourceText[] = "var items: array int;\n"
                                   "var map_values: map string of int;\n"
-                                  "values remove \"key\";\n"
+                                  "items remove \"key\";\n"
                                   "map_values remove 0;\n"
                                   "1 remove 0;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
@@ -706,9 +828,9 @@ TEST(Compiler, RejectsInvalidCollectionRemoveOperands) {
 }
 
 TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
-    constexpr char sourceText[] = "var values: map string of int;\n"
-                                  "var value: int = values get 0;\n"
-                                  "values set 0 of value;\n";
+    constexpr char sourceText[] = "var items: map string of int;\n"
+                                  "var value: int = items get 0;\n"
+                                  "items set 0 of value;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -742,8 +864,8 @@ TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
 TEST(Compiler, RejectsNonPrimitiveMapKeyExpressions) {
     constexpr char sourceText[] = "struct Point { x: int; }\n"
                                   "var points: array Point;\n"
-                                  "var values: map int of int;\n"
-                                  "var value: int = values get (points get 0);\n";
+                                  "var items: map int of int;\n"
+                                  "var value: int = items get (points get 0);\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -893,7 +1015,7 @@ TEST(Compiler, GeneratesStructureFieldAccess) {
 TEST(Compiler, InitializesStructureFieldsByDefault) {
     constexpr char sourceText[] =
         "struct Inner { enabled: bool; count: int; }\n"
-        "struct Sample { id: int; inner: Inner; text: string; values: array Inner; lookup: map string of Inner; }\n"
+        "struct Sample { id: int; inner: Inner; text: string; items: array Inner; lookup: map string of Inner; }\n"
         "var global: Sample;\n"
         "function initializeLocal() {\n"
         "    var local: Sample;\n"
@@ -936,7 +1058,7 @@ TEST(Compiler, InitializesStructureFieldsByDefault) {
     ASSERT_NE(position, std::string::npos);
     position = output.find("pop_global global.lookup", position);
     ASSERT_NE(position, std::string::npos);
-    position = output.find("pop_global global.values", position);
+    position = output.find("pop_global global.items", position);
     ASSERT_NE(position, std::string::npos);
     position = output.find("pop_global global.text", position);
     ASSERT_NE(position, std::string::npos);

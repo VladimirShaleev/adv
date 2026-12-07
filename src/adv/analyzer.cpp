@@ -656,6 +656,18 @@ void Analyzer::resolveTypes() {
                 node->resolved_type = typeHandle;
                 return;
             }
+            if (node->unary_expr.op == Parser::token::KEYS || node->unary_expr.op == Parser::token::VALUES) {
+                const bool keys = node->unary_expr.op == Parser::token::KEYS;
+                if (typeSymbol->kind != ADV_SYMBOL_KIND_MAP) {
+                    ctx.log<ADV_STATUS_E3060>(options, node->location, keys ? "keys" : "values", typeSymbol->name);
+                    return;
+                }
+                const auto elementType = keys ? symbolTable.lookup(typeSymbol->primitive_type) : typeSymbol->type;
+                const auto elementName = symbolTable.getSymbol(elementType)->name;
+                const auto arrayName = ctx.intern("array " + std::string(ctx.getString(elementName)));
+                node->resolved_type = symbolTable.lookup(typeSymbol->scope, arrayName);
+                return;
+            }
             if (node->unary_expr.op == Parser::token::CLEAR) {
                 if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY && typeSymbol->kind != ADV_SYMBOL_KIND_MAP) {
                     ctx.log<ADV_STATUS_E3059>(options, node->location, typeSymbol->name);
@@ -1286,12 +1298,23 @@ bool Analyzer::unwrapCompositeType(adv_scope_h scope, vm_string_h type) const no
                 if (keySym == Undefined) {
                     return false;
                 }
-                if (_ctx.symbolTable().getSymbol(keySym)->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+                const auto keySymPtr = _ctx.symbolTable().getSymbol(keySym);
+                const auto typeSymPtr = _ctx.symbolTable().getSymbol(typeSymbol);
+                if (keySymPtr->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
                     // TODO: log error
                     return false;
                 }
-                const auto primitiveKey = _ctx.symbolTable().getSymbol(keySym)->primitive_type;
+                const auto arrKeys = _ctx.intern("array " + std::string(_ctx.getString(keySymPtr->name)));
+                const auto valKeys = _ctx.intern("array " + std::string(_ctx.getString(typeSymPtr->name)));
+                const auto primitiveKey = keySymPtr->primitive_type;
                 _ctx.symbolTable().addMap(_options, _ctx, scope, compositeHandle, primitiveKey, typeSymbol);
+
+                if (_ctx.symbolTable().lookup(scope, arrKeys) == Undefined) {
+                    _ctx.symbolTable().addArray(_options, _ctx, scope, arrKeys, keySym);
+                }
+                if (_ctx.symbolTable().lookup(scope, valKeys) == Undefined) {
+                    _ctx.symbolTable().addArray(_options, _ctx, scope, valKeys, typeSymbol);
+                }
             } else {
                 assert(!"unreachable code");
             }

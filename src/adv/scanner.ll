@@ -48,6 +48,8 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "set"            { return token::SET; }
 "length"         { return token::LENGTH; }
 "copy"           { return token::COPY; }
+"keys"           { return token::KEYS; }
+"values"         { return token::VALUES; }
 "clear"          { return token::CLEAR; }
 "contains"       { return token::CONTAINS; }
 "remove"         { return token::REMOVE; }

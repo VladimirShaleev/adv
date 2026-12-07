@@ -208,7 +208,7 @@ TEST(VM, ReflectsNestedArrayAndMapTypes) {
     constexpr char sourceText[] =
         "struct Point { x: int; }\n"
         "struct Packet { points: array Point; lookup: map string of array int; }\n"
-        "native inspect(values: array map string of Point, keyed: map int of array Packet, packet: Packet): map float of array Point;\n"
+        "native inspect(items: array map string of Point, keyed: map int of array Packet, packet: Packet): map float of array Point;\n"
         "native trigger();\n"
         "trigger();\n";
     adv_source_t source{"collection-reflection.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
@@ -250,7 +250,7 @@ TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
     for (int i = 0; i < 255; ++i) {
         sourceText += "field" + std::to_string(i) + ": int;\n";
     }
-    sourceText += "}\nvar values: array Huge;\nvar item = values get 0;\n";
+    sourceText += "}\nvar items: array Huge;\nvar item = items get 0;\n";
     adv_source_t source{"overflow.adv", sourceText.data(), static_cast<adv_uint32_t>(sourceText.size())};
 
     adv_options_t options{};
@@ -288,23 +288,23 @@ TEST(VM, RunsCollectionBuiltins) {
     constexpr char sourceText[] =
         "native verifyBool(value: bool);\n"
         "native verifyInt(value: int);\n"
-        "var values: array int;\n"
-        "values set 0 of 11;\n"
-        "values set 1 of 22;\n"
-        "var valuesCopy = values copy;\n"
-        "verifyBool(values contains 0);\n"
-        "verifyBool(values contains 2);\n"
-        "verifyInt(values length);\n"
-        "verifyBool(values remove 0);\n"
-        "verifyBool(values contains 0);\n"
-        "verifyBool(values contains 1);\n"
-        "verifyInt(values length);\n"
-        "verifyInt(values get 1);\n"
-        "verifyBool(values remove 0);\n"
+        "var items: array int;\n"
+        "items set 0 of 11;\n"
+        "items set 1 of 22;\n"
+        "var valuesCopy = items copy;\n"
+        "verifyBool(items contains 0);\n"
+        "verifyBool(items contains 2);\n"
+        "verifyInt(items length);\n"
+        "verifyBool(items remove 0);\n"
+        "verifyBool(items contains 0);\n"
+        "verifyBool(items contains 1);\n"
+        "verifyInt(items length);\n"
+        "verifyInt(items get 1);\n"
+        "verifyBool(items remove 0);\n"
         "verifyBool(valuesCopy contains 0);\n"
         "verifyInt(valuesCopy length);\n"
-        "values clear;\n"
-        "verifyInt(values length);\n"
+        "items clear;\n"
+        "verifyInt(items length);\n"
         "verifyInt(valuesCopy get 1);\n"
         "var valuesCopy2 = valuesCopy copy;\n"
         "verifyInt(valuesCopy2 length);\n"
@@ -381,10 +381,10 @@ TEST(VM, PreservesNestedCollectionItems) {
         "point.x = 7;\n"
         "var points: map string of Point;\n"
         "points set \"first\" of point;\n"
-        "var values: array map string of Point;\n"
-        "values set 0 of points;\n"
-        "verifyInt(values length);\n"
-        "var copiedPoints = values get 0;\n"
+        "var items: array map string of Point;\n"
+        "items set 0 of points;\n"
+        "verifyInt(items length);\n"
+        "var copiedPoints = items get 0;\n"
         "verifyInt(copiedPoints length);\n"
         "var copiedPoint = copiedPoints get \"first\";\n"
         "verifyInt(copiedPoint.x);\n";

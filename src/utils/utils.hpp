@@ -154,6 +154,8 @@ inline constexpr std::string_view BuiltinCollectionCopy = "__builtin_collection_
 inline constexpr std::string_view BuiltinCollectionClear = "__builtin_collection_clear";
 inline constexpr std::string_view BuiltinCollectionGet = "__builtin_collection_get";
 inline constexpr std::string_view BuiltinCollectionSet = "__builtin_collection_set";
+inline constexpr std::string_view BuiltinMapKeys = "__builtin_map_keys";
+inline constexpr std::string_view BuiltinMapValues = "__builtin_map_values";
 inline constexpr std::string_view BuiltinNewArray = "__builtin_new_array";
 inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
