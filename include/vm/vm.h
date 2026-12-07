@@ -163,7 +163,6 @@ struct vm_reflect_struct_t
     const vm_reflect_field_t* fields;  /**< Structure field information. */
     vm_uint16_t               field_count; /**< Number of fields. */
     vm_uint16_t               slot_count; /**< Total number of VM slots occupied by the structure. */
-    
 };
 
 /**
@@ -594,6 +593,24 @@ vm_value_collection_get(vm_t vm,
                         const vm_value_t* key,
                         vm_value_t* item,
                         vm_uint16_t item_slots);
+
+/**
+ * @brief      Copies all keys from a map.
+ * @details    The key order is unspecified. If @p key_capacity is smaller
+ *             than the number of map entries, no keys are written.
+ * @param[in]  vm VM instance that owns the map.
+ * @param[in]  map Map value to read from.
+ * @param[out] keys Buffer that receives the map keys.
+ * @param[in]  key_capacity Number of entries available in @p keys.
+ * @return     Number of keys written, or zero if the map is invalid, the
+ *             buffer is insufficient, or the map is empty.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint32_t
+vm_value_collection_get_keys(vm_t vm,
+                             const vm_value_t* map,
+                             vm_value_t* keys,
+                             vm_uint32_t key_capacity);
 
 /**
  * @brief      Writes an item to a collection.

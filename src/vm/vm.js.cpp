@@ -1,5 +1,8 @@
 #include <fmt/format.h>
 
+#include <cmath>
+#include <limits>
+
 #include <utils/utils.hpp>
 #include <vm/vm.h>
 
@@ -132,7 +135,12 @@ private:
         args.call<void>("push", native);
         if (func) {
             for (vm_uint16_t i = 0; i < func->param_count; ++i) {
-                args.call<void>("push", valueToJs(vm, thread, func->params[i].type, func->params[i].slot_index));
+                const auto& param = func->params[i];
+                std::vector<vm_value_t> slots(param.slot_count);
+                for (vm_uint16_t slot = 0; slot < param.slot_count; ++slot) {
+                    slots[slot] = vm_get_thread_arg(vm, thread, param.slot_index + slot);
+                }
+                args.call<void>("push", valueToJs(vm, slots.data(), param.type));
             }
         } else {
             for (vm_uint16_t i = 0; i < argCount; ++i) {
@@ -142,7 +150,14 @@ private:
         const auto result = val::global("Reflect").call<val>("apply", callback, val::undefined(), args);
         if (!result.isUndefined()) {
             if (func && func->return_type) {
-                valueFromJs(vm, thread, result, *func->return_type, 0);
+                validateValueFromJs(result, *func->return_type);
+                const auto slots = valueFromJs(vm, result, *func->return_type);
+                if (slots.size() != func->return_slot_count) {
+                    throwError("TypeError", "Native callback return value does not match its reflected slot layout");
+                }
+                for (vm_uint16_t i = 0; i < func->return_slot_count; ++i) {
+                    vm_set_thread_result(vm, thread, i, &slots[i]);
+                }
             }
         }
     }
@@ -192,17 +207,89 @@ private:
         }
     }
 
-    [[nodiscard]] static val
-    valueToJs(vm_t vm, vm_thread_h thread, const vm_reflect_type_t& type, vm_uint32_t baseSlot) {
+    [[nodiscard]] static vm_uint16_t slotCount(const vm_reflect_type_t& type) {
+        if (type.structure) {
+            return type.structure->slot_count;
+        }
+        if (type.collection || type.primitive_type != VM_VALUE_TYPE_UNKNOWN) {
+            return 1;
+        }
+        return 0;
+    }
+
+    [[nodiscard]] static bool isJsObject(const val& value) {
+        if (value.isNull()) {
+            return false;
+        }
+        const auto tag = val::global("Object")["prototype"]["toString"].call<val>("call", value).as<std::string>();
+        return tag == "[object Object]";
+    }
+
+    [[nodiscard]] static val valueToJs(vm_t vm, const vm_value_t* slots, const vm_reflect_type_t& type) {
         if (type.structure) {
             auto object = val::object();
             for (vm_uint16_t i = 0; i < type.structure->field_count; ++i) {
                 const auto& field = type.structure->fields[i];
-                object.set(field.name, valueToJs(vm, thread, field.type, baseSlot + field.slot_index));
+                object.set(field.name, valueToJs(vm, slots + field.slot_index, field.type));
             }
             return object;
         }
-        return valueToJs(vm, vm_get_thread_arg(vm, thread, baseSlot));
+
+        if (slotCount(type) == 0) {
+            return val::undefined();
+        }
+
+        if (type.collection) {
+            if (!type.collection->value_type) {
+                throwError("TypeError", "Reflected collection is missing its value type");
+            }
+            if (slots[0].type == VM_VALUE_TYPE_UNKNOWN) {
+                return val::undefined();
+            }
+            const auto& collection = slots[0];
+            const vm_uint16_t itemSlots = slotCount(*type.collection->value_type);
+            if (itemSlots == 0) {
+                throwError("TypeError", "Collection item type has no VM slots");
+            }
+
+            if (!type.collection->is_map) {
+                if (collection.type != VM_VALUE_TYPE_ARRAY) {
+                    throwError("TypeError", "Reflected array value is not a VM array");
+                }
+                const auto itemCount = vm_value_collection_length(vm, &collection);
+                auto result = val::array();
+                std::vector<vm_value_t> item(itemSlots);
+                for (vm_uint32_t i = 0; i < itemCount; ++i) {
+                    const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = static_cast<vm_sint32_t>(i)};
+                    if (vm_value_collection_get(vm, &collection, &key, item.data(), itemSlots) == 0) {
+                        result.call<void>("push", val::undefined());
+                    } else {
+                        result.call<void>("push", valueToJs(vm, item.data(), *type.collection->value_type));
+                    }
+                }
+                return result;
+            }
+
+            if (collection.type != VM_VALUE_TYPE_MAP) {
+                throwError("TypeError", "Reflected map value is not a VM map");
+            }
+            const auto keyCount = vm_value_collection_length(vm, &collection);
+            std::vector<vm_value_t> keys(keyCount);
+            if (keyCount != 0 && vm_value_collection_get_keys(vm, &collection, keys.data(), keyCount) != keyCount) {
+                throwError("TypeError", "Failed to read VM map keys");
+            }
+            auto result = val::global("Map").new_();
+            std::vector<vm_value_t> item(itemSlots);
+            for (const auto& key : keys) {
+                if (vm_value_collection_get(vm, &collection, &key, item.data(), itemSlots) == 0) {
+                    throwError("TypeError", "Failed to read VM map value");
+                }
+                result.call<void>("set", valueToJs(vm, key), valueToJs(vm, item.data(), *type.collection->value_type));
+            }
+            return result;
+        }
+
+        return valueToJs(vm, slots[0]);
     }
 
     [[nodiscard]] static vm_value_t valueFromJs(vm_t vm, const val& value, vm_value_type_t targetType) {
@@ -230,17 +317,147 @@ private:
         throwError("TypeError", "Native callbacks must return a boolean, number, string, or undefined");
     }
 
-    static void
-    valueFromJs(vm_t vm, vm_thread_h thread, const val& value, const vm_reflect_type_t& type, vm_uint32_t baseSlot) {
+    static void validateValueFromJs(const val& value, const vm_reflect_type_t& type) {
+        if (value.isUndefined()) {
+            return;
+        }
+        if (type.structure) {
+            if (!isJsObject(value)) {
+                throwError("TypeError", "Native callback structure values must be objects");
+            }
+            for (vm_uint16_t i = 0; i < type.structure->field_count; ++i) {
+                const auto& field = type.structure->fields[i];
+                validateValueFromJs(value[field.name], field.type);
+            }
+            return;
+        }
+
+        if (type.collection) {
+            if (!type.collection->value_type) {
+                throwError("TypeError", "Reflected collection is missing its value type");
+            }
+            const auto itemSlots = slotCount(*type.collection->value_type);
+            if (itemSlots == 0) {
+                throwError("TypeError", "Collection item type has no VM slots");
+            }
+            if (type.collection->is_map && itemSlots > 128) {
+                throwError("RangeError", "VM map values cannot exceed 128 slots");
+            }
+            if (type.collection->is_map) {
+                if (!value.instanceof(val::global("Map"))) {
+                    throwError("TypeError", "Native callback map values must be JavaScript Map instances");
+                }
+                const auto keys = val::global("Array").call<val>("from", value.call<val>("keys"));
+                const auto keyCount = keys["length"].as<vm_uint32_t>();
+                for (vm_uint32_t i = 0; i < keyCount; ++i) {
+                    validateValueFromJs(keys[i], vm_reflect_type_t{.primitive_type = type.primitive_type});
+                    validateValueFromJs(value.call<val>("get", keys[i]), *type.collection->value_type);
+                }
+            } else {
+                if (!value.isArray()) {
+                    throwError("TypeError", "Native callback array values must be JavaScript arrays");
+                }
+                const auto itemCount = value["length"].as<vm_uint32_t>();
+                if (itemCount > static_cast<vm_uint32_t>(std::numeric_limits<vm_sint32_t>::max())) {
+                    throwError("RangeError", "Native callback array exceeds the VM index range");
+                }
+                for (vm_uint32_t i = 0; i < itemCount; ++i) {
+                    validateValueFromJs(value[i], *type.collection->value_type);
+                }
+            }
+            return;
+        }
+
+        switch (type.primitive_type) {
+        case VM_VALUE_TYPE_BOOL:
+            if (!value.isTrue() && !value.isFalse()) {
+                throwError("TypeError", "Native callback boolean values must be booleans");
+            }
+            break;
+        case VM_VALUE_TYPE_INT:
+        case VM_VALUE_TYPE_FLOAT:
+            if (!value.isNumber()) {
+                throwError("TypeError", "Native callback numeric values must be numbers");
+            }
+            if (type.primitive_type == VM_VALUE_TYPE_INT) {
+                const auto number = value.as<double>();
+                if (!std::isfinite(number) || number < std::numeric_limits<vm_sint32_t>::min() ||
+                    number > std::numeric_limits<vm_sint32_t>::max()) {
+                    throwError("RangeError", "Native callback integer value is outside the VM integer range");
+                }
+            }
+            break;
+        case VM_VALUE_TYPE_STRING:
+            if (!value.isString()) {
+                throwError("TypeError", "Native callback string values must be strings");
+            }
+            break;
+        default:
+            throwError("TypeError", "Native callback value has an unsupported reflected type");
+        }
+    }
+
+    [[nodiscard]] static std::vector<vm_value_t> valueFromJs(vm_t vm, const val& value, const vm_reflect_type_t& type) {
+        std::vector<vm_value_t> slots(slotCount(type));
+        if (value.isUndefined()) {
+            return slots;
+        }
+
         if (type.structure) {
             for (vm_uint16_t i = 0; i < type.structure->field_count; ++i) {
                 const auto& field = type.structure->fields[i];
-                valueFromJs(vm, thread, value[field.name], field.type, baseSlot + field.slot_index);
+                const auto fieldSlots = valueFromJs(vm, value[field.name], field.type);
+                std::copy(fieldSlots.begin(), fieldSlots.end(), slots.begin() + field.slot_index);
             }
-        } else {
-            const auto result = valueFromJs(vm, value, type.primitive_type);
-            vm_set_thread_result(vm, thread, baseSlot, &result);
+            return slots;
         }
+
+        if (type.collection) {
+            const auto itemSlots = slotCount(*type.collection->value_type);
+            if (itemSlots == 0) {
+                throwError("TypeError", "Collection item type has no VM slots");
+            }
+            if (!type.collection->is_map) {
+                auto array = vm_value_new_array(vm, itemSlots);
+                if (array.type != VM_VALUE_TYPE_ARRAY) {
+                    throwError("RangeError", "Failed to create VM array");
+                }
+                const auto itemCount = value["length"].as<vm_uint32_t>();
+                for (vm_uint32_t i = 0; i < itemCount; ++i) {
+                    auto item = valueFromJs(vm, value[i], *type.collection->value_type);
+                    const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = static_cast<vm_sint32_t>(i)};
+                    if (vm_value_collection_set(vm, &array, &key, item.data(), itemSlots) != itemSlots) {
+                        throwError("RangeError", "Failed to write VM array item");
+                    }
+                }
+                slots[0] = array;
+                return slots;
+            }
+
+            if (itemSlots > 128) {
+                throwError("RangeError", "VM map values cannot exceed 128 slots");
+            }
+            auto map = vm_value_new_map(vm, itemSlots);
+            if (map.type != VM_VALUE_TYPE_MAP) {
+                throwError("RangeError", "Failed to create VM map");
+            }
+            const auto keys = val::global("Array").call<val>("from", value.call<val>("keys"));
+            const auto keyCount = keys["length"].as<vm_uint32_t>();
+            for (vm_uint32_t i = 0; i < keyCount; ++i) {
+                const auto jsKey = keys[i];
+                const auto key = valueFromJs(vm, jsKey, type.primitive_type);
+                const auto item = valueFromJs(vm, value.call<val>("get", jsKey), *type.collection->value_type);
+                if (key.type == VM_VALUE_TYPE_UNKNOWN ||
+                    vm_value_collection_set(vm, &map, &key, item.data(), itemSlots) != itemSlots) {
+                    throwError("RangeError", "Failed to write VM map entry");
+                }
+            }
+            slots[0] = map;
+            return slots;
+        }
+
+        slots[0] = valueFromJs(vm, value, type.primitive_type);
+        return slots;
     }
 
     vm_t _vm{};

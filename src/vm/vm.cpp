@@ -233,19 +233,30 @@ public:
     }
 
     [[nodiscard]] vm_uint16_t collectionSet(
-        const vm_value_t& collection, const vm_value_t& key, const vm_value_t& item, vm_uint16_t itemSlots) noexcept {
+        const vm_value_t& collection,
+        const vm_value_t& key,
+        const vm_value_t* item,
+        vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
             const CollectionManager::Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            if (!_collectionManager.isValidHandle(handle)) {
+            if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
             }
             const auto itemSize = _collectionManager.getItemSize(handle);
             if (itemSlots >= itemSize) {
-                return _collectionManager.set(handle, key, &item) ? itemSize : 0;
+                return _collectionManager.set(handle, key, item) ? itemSize : 0;
             }
         }
         return 0;
+    }
+
+    [[nodiscard]] vm_uint32_t collectionGetKeys(
+        const vm_value_t& collection, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+        if (collection.type != VM_VALUE_TYPE_MAP || !keys) {
+            return 0;
+        }
+        return _collectionManager.getKeys({collection.map.handle}, keys, keyCapacity);
     }
 
     [[nodiscard]] vm_value_t newValueArray(vm_uint16_t itemSlots) noexcept {
@@ -1349,7 +1360,11 @@ vm_uint16_t vm_value_collection_get(
 
 vm_uint16_t vm_value_collection_set(
     vm_t vm, const vm_value_t* collection, const vm_value_t* key, const vm_value_t* item, vm_uint16_t item_slots) {
-    return vm && collection && key && item ? vm->as<vm::VM>()->collectionSet(*collection, *key, *item, item_slots) : 0;
+    return vm && collection && key && item ? vm->as<vm::VM>()->collectionSet(*collection, *key, item, item_slots) : 0;
+}
+
+vm_uint32_t vm_value_collection_get_keys(vm_t vm, const vm_value_t* map, vm_value_t* keys, vm_uint32_t key_capacity) {
+    return vm && map ? vm->as<vm::VM>()->collectionGetKeys(*map, keys, key_capacity) : 0;
 }
 
 vm_value_t vm_value_new_array(vm_t vm, vm_uint16_t item_slots) {

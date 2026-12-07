@@ -151,6 +151,35 @@ const vm_value_t* CollectionManager::get(Collection::Handle handle, const vm_val
     return source;
 }
 
+vm_uint32_t
+CollectionManager::getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+    if (!isValidHandle(handle)) {
+        return 0;
+    }
+    if (!keys) {
+        return static_cast<vm_uint32_t>(length(handle));
+    }
+
+    const auto collection = _collections.access(handle);
+    return std::visit(
+        [&](const auto& data) -> vm_uint32_t {
+            using CollectionType = std::decay_t<decltype(data)>;
+            if constexpr (std::is_same_v<CollectionType, Vector>) {
+                return 0;
+            } else {
+                if (keyCapacity < data.size()) {
+                    return 0;
+                }
+                vm_uint32_t index = 0;
+                for (const auto& [key, _] : data) {
+                    keys[index++] = key;
+                }
+                return index;
+            }
+        },
+        collection->data);
+}
+
 bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept {
     if (!value) {
         return false;

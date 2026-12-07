@@ -373,6 +373,55 @@ TEST(VM, RunsCollectionBuiltins) {
     }
 }
 
+TEST(VM, PreservesNestedCollectionItems) {
+    constexpr char sourceText[] =
+        "struct Point { x: int; }\n"
+        "native verifyInt(value: int);\n"
+        "var point: Point;\n"
+        "point.x = 7;\n"
+        "var points: map string of Point;\n"
+        "points set \"first\" of point;\n"
+        "var values: array map string of Point;\n"
+        "values set 0 of points;\n"
+        "verifyInt(values length);\n"
+        "var copiedPoints = values get 0;\n"
+        "verifyInt(copiedPoints length);\n"
+        "var copiedPoint = copiedPoints get \"first\";\n"
+        "verifyInt(copiedPoint.x);\n";
+    adv_source_t source{"nested-collections.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    ASSERT_EQ(results.size(), 3u);
+    EXPECT_EQ(results[0].i32, 1);
+    EXPECT_EQ(results[1].i32, 1);
+    EXPECT_EQ(results[2].i32, 7);
+}
+
 TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     VmGuard guard;
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
@@ -431,6 +480,28 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     ASSERT_EQ(map.type, VM_VALUE_TYPE_MAP);
     EXPECT_EQ(vm_value_array_slice(vm, &map, 0, 0).type, VM_VALUE_TYPE_UNKNOWN);
     EXPECT_EQ(vm_value_new_map(vm, 129).type, VM_VALUE_TYPE_UNKNOWN);
+
+    const vm_value_t mapKeyA{.type = VM_VALUE_TYPE_INT, .i32 = 7};
+    const vm_value_t mapKeyB{.type = VM_VALUE_TYPE_INT, .i32 = 9};
+    const vm_value_t mapValueA[2] = {
+        {.type = VM_VALUE_TYPE_INT, .i32 = 70}, {.type = VM_VALUE_TYPE_INT, .i32 = 700}};
+    const vm_value_t mapValueB[2] = {
+        {.type = VM_VALUE_TYPE_INT, .i32 = 90}, {.type = VM_VALUE_TYPE_INT, .i32 = 900}};
+    auto wideMap = vm_value_new_map(vm, 2);
+    ASSERT_EQ(wideMap.type, VM_VALUE_TYPE_MAP);
+    ASSERT_EQ(vm_value_collection_set(vm, &wideMap, &mapKeyA, mapValueA, 2), 2);
+    ASSERT_EQ(vm_value_collection_set(vm, &wideMap, &mapKeyB, mapValueB, 2), 2);
+
+    vm_value_t mapKeys[2] = {
+        {.type = VM_VALUE_TYPE_INT, .i32 = -1}, {.type = VM_VALUE_TYPE_INT, .i32 = -1}};
+    EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 1), 0);
+    EXPECT_EQ(mapKeys[0].i32, -1);
+    EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 2), 2);
+    for (const auto& mapKey : mapKeys) {
+        vm_value_t mapValue[2]{};
+        ASSERT_EQ(vm_value_collection_get(vm, &wideMap, &mapKey, mapValue, 2), 2);
+        EXPECT_EQ(mapValue[1].i32, mapValue[0].i32 * 10);
+    }
 }
 
 } // namespace
