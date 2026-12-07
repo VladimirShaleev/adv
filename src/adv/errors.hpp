@@ -167,6 +167,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Cannot convert '{}' value from type '{}' to array element type '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3063) {
         str = fmt::format("Cannot initialize variable '{}' with an expression that has no value", args...);
+    } else if constexpr (Status == ADV_STATUS_E3064) {
+        str = fmt::format("Cannot compare structures: {}", args...);
     } else {
         assert(!"Unknown status code");
     }

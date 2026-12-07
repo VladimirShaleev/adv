@@ -1220,10 +1220,10 @@ private:
             return {VM_OPCODE_PUSH_STRING_FROM_DATA, 1};
         }
         if (equals(operand, "true"sv)) {
-            return {VM_OPCODE_PUSH_TRUE, 0};
+            return {VM_OPCODE_PUSH_TRUE, 1};
         }
         if (equals(operand, "false"sv)) {
-            return {VM_OPCODE_PUSH_FALSE, 0};
+            return {VM_OPCODE_PUSH_FALSE, 1};
         }
         if (const auto pos = operand.find('.'); pos != std::string_view::npos) {
             vm_float32_t floatValue{};

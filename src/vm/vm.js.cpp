@@ -48,7 +48,6 @@ public:
         const auto buffer = readByteBuffer(code);
         auto result = vm_load_script_from_memory(_vm, (const vm_char_t*)buffer.data(), buffer.size());
         return result.handle != 0 ? std::make_optional(result) : std::nullopt;
-        return std::nullopt;
     }
 
     [[nodiscard]] std::optional<vm_thread_h> runThread(vm_script_h script) {

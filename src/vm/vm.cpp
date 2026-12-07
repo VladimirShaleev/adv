@@ -961,7 +961,7 @@ private:
         if (a.type == b.type && Op::allowed(a.type)) {
             switch (a.type) {
             case VM_VALUE_TYPE_BOOL:
-                return valueFromBool(Op::op(a.b, a.b, _cache.pool));
+                return valueFromBool(Op::op(a.b, b.b, _cache.pool));
             case VM_VALUE_TYPE_INT:
                 return valueFromBool(Op::op(a.i32, b.i32, _cache.pool));
             case VM_VALUE_TYPE_FLOAT:

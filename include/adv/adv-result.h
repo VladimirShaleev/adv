@@ -114,7 +114,8 @@ typedef enum
     ADV_STATUS_E3061       = 3061, /**< Array operator requires an array value. */
     ADV_STATUS_E3062       = 3062, /**< Array bound value cannot be converted to the element type. */
     ADV_STATUS_E3063       = 3063, /**< Variable initializer does not produce a value. */
-    ADV_STATUS_COUNT_ENUMS = 72, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3064       = 3064, /**< Unsupported structure comparison. */
+    ADV_STATUS_COUNT_ENUMS = 73, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 

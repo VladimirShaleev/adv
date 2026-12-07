@@ -1454,6 +1454,188 @@ TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
     EXPECT_NE(localAssignmentDest0, std::string::npos);
 }
 
+TEST(Compiler, ComparesStructuresLexicographically) {
+    constexpr char sourceText[] =
+        "struct Inner { first: int; second: int; }\n"
+        "struct Sample { id: int; inner: Inner; }\n"
+        "struct Mixed { number: float; text: string; }\n"
+        "var a: Sample; var b: Sample;\n"
+        "native verify(value: int);\n"
+        "function select(flag: bool, value: int): int { if (flag) { return value; } return 0; }\n"
+        "function check(): int {\n"
+        "    var x: Sample; var y: Sample;\n"
+        "    var p: Mixed; var q: Mixed;\n"
+        "    var result: int = 0;\n"
+        "    x.id = 1; y.id = 1;\n"
+        "    x.inner.first = 2; y.inner.first = 2;\n"
+        "    x.inner.second = 3; y.inner.second = 4;\n"
+        "    if (x != y) { result = result + 1; }\n"
+        "    if (x < y) { result = result + 2; }\n"
+        "    if (x <= y) { result = result + 4; }\n"
+        "    if (y > x) { result = result + 8; }\n"
+        "    if (y >= x) { result = result + 16; }\n"
+        "    if (x >= y) { result = result + 100; }\n"
+        "    if (y <= x) { result = result + 100; }\n"
+        "    y.inner.second = 3;\n"
+        "    if (x == y) { result = result + 32; }\n"
+        "    if (x <= y) { result = result + 64; }\n"
+        "    if (x >= y) { result = result + 128; }\n"
+        "    if (x != y or x < y or x > y) { result = result + 1000; }\n"
+        "    y.id = 2; y.inner.second = 0;\n"
+        "    if (x < y and x <= y and y > x and y >= x) { result = result + 256; }\n"
+        "    if (x >= y or y <= x) { result = result + 1000; }\n"
+        "    function captured(): bool { return x < y; }\n"
+        "    if (captured()) { result = result + 512; }\n"
+        "    result = result + select(x < y, 1024);\n"
+        "    p.number = 1.5; q.number = 1.5; p.text = \"a\"; q.text = \"b\";\n"
+        "    if (p < q and q > p and p != q) { result = result + 2048; }\n"
+        "    return result;\n"
+        "}\n"
+        "a.id = 1; b.id = 1; a.inner.second = 5; b.inner.second = 6;\n"
+        "if (a < b and b > a) { verify(check()); }\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+
+    vm_t vm{};
+    ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
+    ReturnCheck result{};
+    ASSERT_NE(vm_register_native(vm, "verify", verifyReturnedStructureField, &result).handle, 0);
+    const auto script = vm_load_script_from_memory(vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(vm, script).handle, 0);
+    vm_tick(vm, 16);
+    vm_tick(vm, 16);
+    vm_destroy(vm);
+    ASSERT_TRUE(result.called);
+    EXPECT_EQ(result.value.type, VM_VALUE_TYPE_INT);
+    EXPECT_EQ(result.value.i32, 4095);
+}
+
+TEST(Compiler, ComparesEmptyAndBooleanStructures) {
+    constexpr char sourceText[] =
+        "struct Empty { }\n"
+        "struct Flag { value: bool; }\n"
+        "struct Holder { flag: Flag; }\n"
+        "var a: Empty; var b: Empty;\n"
+        "var x: Holder; var y: Holder;\n"
+        "native verify(value: int);\n"
+        "var result: int = 0;\n"
+        "if (a == b and a <= b and a >= b) { result = result + 1; }\n"
+        "if (a != b or a < b or a > b) { result = result + 100; }\n"
+        "if (x.flag == y.flag) { result = result + 2; }\n"
+        "y.flag.value = true;\n"
+        "if (x.flag != y.flag) { result = result + 4; }\n"
+        "if (x.flag == y.flag or y.flag == x.flag) { result = result + 100; }\n"
+        "if (y.flag != x.flag) { result = result + 8; }\n"
+        "verify(result);\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
+
+    vm_t vm{};
+    ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
+    ReturnCheck result{};
+    ASSERT_NE(vm_register_native(vm, "verify", verifyReturnedStructureField, &result).handle, 0);
+    const auto script = vm_load_script_from_memory(vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(vm, script).handle, 0);
+    vm_tick(vm, 16);
+    vm_tick(vm, 16);
+    vm_destroy(vm);
+    ASSERT_TRUE(result.called);
+    EXPECT_EQ(result.value.type, VM_VALUE_TYPE_INT);
+    EXPECT_EQ(result.value.i32, 15);
+}
+
+TEST(Compiler, RejectsUnsupportedStructureComparisons) {
+    constexpr char sourceText[] =
+        "struct S { x: int; }\n"
+        "struct Other { x: int; }\n"
+        "struct WithArray { items: array int; }\n"
+        "struct WithBool { flag: bool; }\n"
+        "var a: S; var b: Other;\n"
+        "var c: WithArray; var d: WithArray;\n"
+        "var e: WithBool; var f: WithBool;\n"
+        "function make(): S { return a; }\n"
+        "var badTypes = a == b;\n"
+        "var badOperator = a + a;\n"
+        "var badArray = c == d;\n"
+        "var badBoolOrder = e < f;\n"
+        "var badOperand = make() == a;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3064;
+    }), 3);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3033;
+    }), 1);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3019;
+    }), 1);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsRecursiveStructureComparison) {
+    constexpr char sourceText[] =
+        "struct Recursive { child: Recursive; }\n"
+        "var a: Recursive; var b: Recursive;\n"
+        "var result = a == b;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3064;
+    }));
+    adv_compilation_result_destroy(compilationResult);
+}
+
 TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
     constexpr char sourceText[] = "struct Inner { first: int; second: int; }\n"
                                   "struct Sample { id: int; inner: Inner; }\n"

@@ -559,6 +559,29 @@ void Analyzer::resolveTypes() {
             }
             const auto leftSymbol = symbolTable.getSymbol(leftType);
             const auto rightSymbol = symbolTable.getSymbol(rightType);
+
+            if (leftSymbol && rightSymbol && leftSymbol->kind == ADV_SYMBOL_KIND_STRUCTURE &&
+                rightSymbol->kind == ADV_SYMBOL_KIND_STRUCTURE) {
+                if (leftType == rightType && isComparisonOp(node->binary_expr.op)) {
+                    analyzer.expandStructureComparison(node, leftType, symbolTable);
+                    if (node->resolved_type != Undefined && node->type == ADV_NODE_BINARY_EXPR) {
+                        acceptNode(node);
+                    }
+                    return;
+                } else if (leftType != rightType) {
+                    ctx.log<ADV_STATUS_E3019>(options, node->location, leftType, rightType);
+                } else {
+                    ctx.log<ADV_STATUS_E3064>(options, node->location, "operator is not supported");
+                }
+                return;
+            }
+
+            if ((leftSymbol && leftSymbol->kind == ADV_SYMBOL_KIND_STRUCTURE) ||
+                (rightSymbol && rightSymbol->kind == ADV_SYMBOL_KIND_STRUCTURE)) {
+                ctx.log<ADV_STATUS_E3019>(options, node->location, leftType, rightType);
+                return;
+            }
+
             if (leftSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE || rightSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
                 // TODO: err
                 return;
@@ -1322,6 +1345,236 @@ adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const n
         }
     }
     return result;
+}
+
+bool Analyzer::collectStructureLeafFields(
+    adv_symbol_h structureType,
+    adv_uint32_t op,
+    const adv_location_t& loc,
+    FieldPath& path,
+    std::vector<adv_symbol_h>& ancestors,
+    std::vector<FieldPath>& leafFields) {
+    if (std::find(ancestors.begin(), ancestors.end(), structureType) != ancestors.end()) {
+        _ctx.log<ADV_STATUS_E3064>(_options, loc, "recursive structure");
+        return false;
+    }
+    ancestors.push_back(structureType);
+    const auto structure = _ctx.symbolTable().getSymbol(structureType);
+    for (const auto fieldHandle : structure->linearChildren) {
+        const auto field = _ctx.symbolTable().getSymbol(fieldHandle);
+        const auto fieldType = _ctx.symbolTable().getSymbol(field->type);
+        if (!fieldType) {
+            _ctx.log<ADV_STATUS_E3018>(_options, loc, field->name);
+            return false;
+        }
+        path.push_back(fieldHandle);
+        if (fieldType->kind == ADV_SYMBOL_KIND_STRUCTURE) {
+            if (!collectStructureLeafFields(field->type, op, loc, path, ancestors, leafFields)) {
+                return false;
+            }
+        } else if (fieldType->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
+            _ctx.log<ADV_STATUS_E3064>(_options, loc, "collection fields are not supported");
+            return false;
+        } else if (isOrderingOp(op) && fieldType->primitive_type == VM_VALUE_TYPE_BOOL) {
+            _ctx.log<ADV_STATUS_E3033>(_options, loc);
+            return false;
+        } else {
+            leafFields.push_back(path);
+        }
+        path.pop_back();
+    }
+    ancestors.pop_back();
+    return true;
+}
+
+adv_node_t* Analyzer::buildMemberAccessNode(adv_node_t* baseNode, const FieldPath& path, const adv_location_t& loc) {
+    auto copy = _ctx.allocNode(baseNode->location, baseNode->type);
+    *copy = *baseNode;
+    copy->next_sibling = nullptr;
+    if (baseNode->type == ADV_NODE_MEMBER_ACCESS) {
+        copy->member_access.target = buildMemberAccessNode(baseNode->member_access.target, {}, loc);
+        copy->member_access.target->parent = copy;
+    }
+    for (const auto fieldHandle : path) {
+        const auto field = _ctx.symbolTable().getSymbol(fieldHandle);
+        auto member = _ctx.allocNode(loc, ADV_NODE_MEMBER_ACCESS);
+        member->member_access.target = copy;
+        member->member_access.symbol = fieldHandle;
+        member->member_access.member = field->name;
+        member->resolved_type = field->type;
+        copy->parent = member;
+        copy = member;
+    }
+    return copy;
+}
+
+adv_node_t* Analyzer::buildEqualityComparison(
+    adv_node_t* leftNode,
+    adv_node_t* rightNode,
+    const std::vector<FieldPath>& leafFields,
+    bool isEqual,
+    const adv_location_t& loc,
+    SymbolTable& symbolTable) {
+
+    if (leafFields.empty()) {
+        auto literalNode = _ctx.allocNode(loc, ADV_NODE_BOOL_LITERAL);
+        literalNode->bool_val = isEqual;
+        literalNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+        return literalNode;
+    }
+
+    adv_node_t* resultNode = nullptr;
+
+    for (const auto& fieldPath : leafFields) {
+        auto fieldCmpNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+        fieldCmpNode->binary_expr.op = isEqual ? Parser::token::EQ : Parser::token::NE;
+
+        auto leftFieldNode = buildMemberAccessNode(leftNode, fieldPath, loc);
+        fieldCmpNode->binary_expr.left = leftFieldNode;
+        leftFieldNode->parent = fieldCmpNode;
+
+        auto rightFieldNode = buildMemberAccessNode(rightNode, fieldPath, loc);
+        fieldCmpNode->binary_expr.right = rightFieldNode;
+        rightFieldNode->parent = fieldCmpNode;
+
+        fieldCmpNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+
+        if (!resultNode) {
+            resultNode = fieldCmpNode;
+        } else {
+            auto chainNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+            chainNode->binary_expr.op = isEqual ? Parser::token::AND : Parser::token::OR;
+            chainNode->binary_expr.left = resultNode;
+            chainNode->binary_expr.right = fieldCmpNode;
+            chainNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+            resultNode->parent = chainNode;
+            fieldCmpNode->parent = chainNode;
+            resultNode = chainNode;
+        }
+    }
+
+    return resultNode;
+}
+
+adv_node_t* Analyzer::buildLexicographicComparison(
+    adv_node_t* leftNode,
+    adv_node_t* rightNode,
+    const std::vector<FieldPath>& leafFields,
+    adv_uint32_t op,
+    const adv_location_t& loc,
+    SymbolTable& symbolTable) {
+
+    if (leafFields.empty()) {
+        auto literalNode = _ctx.allocNode(loc, ADV_NODE_BOOL_LITERAL);
+        literalNode->bool_val = op == Parser::token::LE || op == Parser::token::GE;
+        literalNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+        return literalNode;
+    }
+
+    adv_node_t* resultNode = nullptr;
+
+    for (auto it = leafFields.rbegin(); it != leafFields.rend(); ++it) {
+        const auto& fieldPath = *it;
+
+        auto fieldOpsNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+        auto fieldOp = op;
+        if (resultNode && op == Parser::token::LE) {
+            fieldOp = '<';
+        } else if (resultNode && op == Parser::token::GE) {
+            fieldOp = '>';
+        }
+        fieldOpsNode->binary_expr.op = fieldOp;
+
+        auto leftFieldNode = buildMemberAccessNode(leftNode, fieldPath, loc);
+        auto rightFieldNode = buildMemberAccessNode(rightNode, fieldPath, loc);
+
+        fieldOpsNode->binary_expr.left = leftFieldNode;
+        fieldOpsNode->binary_expr.right = rightFieldNode;
+        leftFieldNode->parent = fieldOpsNode;
+        rightFieldNode->parent = fieldOpsNode;
+        fieldOpsNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+
+        if (!resultNode) {
+            resultNode = fieldOpsNode;
+        } else {
+            auto eqNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+            eqNode->binary_expr.op = Parser::token::EQ;
+
+            auto leftEqFieldNode = buildMemberAccessNode(leftNode, fieldPath, loc);
+            auto rightEqFieldNode = buildMemberAccessNode(rightNode, fieldPath, loc);
+
+            eqNode->binary_expr.left = leftEqFieldNode;
+            eqNode->binary_expr.right = rightEqFieldNode;
+            leftEqFieldNode->parent = eqNode;
+            rightEqFieldNode->parent = eqNode;
+            eqNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+
+            auto andNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+            andNode->binary_expr.op = Parser::token::AND;
+            andNode->binary_expr.left = eqNode;
+            andNode->binary_expr.right = resultNode;
+            eqNode->parent = andNode;
+            resultNode->parent = andNode;
+            andNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+
+            auto orNode = _ctx.allocNode(loc, ADV_NODE_BINARY_EXPR);
+            orNode->binary_expr.op = Parser::token::OR;
+            orNode->binary_expr.left = fieldOpsNode;
+            orNode->binary_expr.right = andNode;
+            fieldOpsNode->parent = orNode;
+            andNode->parent = orNode;
+            orNode->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_BOOL);
+
+            resultNode = orNode;
+        }
+    }
+
+    return resultNode;
+}
+
+void Analyzer::expandStructureComparison(adv_node_t* node, adv_symbol_h structureType, SymbolTable& symbolTable) {
+    auto isStableReference = [](adv_node_t* operand) {
+        while (operand->type == ADV_NODE_MEMBER_ACCESS) {
+            operand = operand->member_access.target;
+        }
+        return operand->type == ADV_NODE_IDENTIFIER_EXPR;
+    };
+    if (!isStableReference(node->binary_expr.left) || !isStableReference(node->binary_expr.right)) {
+        _ctx.log<ADV_STATUS_E3064>(_options, node->location, "operands must be structure variables or fields");
+        return;
+    }
+    FieldPath path;
+    std::vector<adv_symbol_h> ancestors;
+    std::vector<FieldPath> leafFields;
+    if (!collectStructureLeafFields(structureType, node->binary_expr.op, node->location, path, ancestors, leafFields)) {
+        return;
+    }
+    adv_node_t* expandedNode = nullptr;
+
+    const auto op = node->binary_expr.op;
+
+    if (op == Parser::token::EQ) {
+        expandedNode = buildEqualityComparison(
+            node->binary_expr.left, node->binary_expr.right, leafFields, true, node->location, symbolTable);
+    } else if (op == Parser::token::NE) {
+        expandedNode = buildEqualityComparison(
+            node->binary_expr.left, node->binary_expr.right, leafFields, false, node->location, symbolTable);
+    } else if (op == '<' || op == '>' || op == Parser::token::LE || op == Parser::token::GE) {
+        expandedNode = buildLexicographicComparison(
+            node->binary_expr.left, node->binary_expr.right, leafFields, op, node->location, symbolTable);
+    }
+
+    if (expandedNode) {
+        const auto parent = node->parent;
+        const auto sibling = node->next_sibling;
+        *node = *expandedNode;
+        node->parent = parent;
+        node->next_sibling = sibling;
+        if (node->type == ADV_NODE_BINARY_EXPR) {
+            node->binary_expr.left->parent = node;
+            node->binary_expr.right->parent = node;
+        }
+    }
 }
 
 bool Analyzer::isEqualityOp(adv_uint32_t op) noexcept {
