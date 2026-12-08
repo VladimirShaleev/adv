@@ -20,9 +20,9 @@ println("answer: " + answer as string);
 import "closures.adv";
 
 var search = find_ceil_sqrt(73);
-println("Smallest n where n*n >= " + search.result.target as string + ": " + search.result.candidate as string);
-println("Candidate squared: " + search.result.square as string);
-println("Recursive calls: " + search.calls as string);
+println("smallest n where n*n >= " + search.result.target as string + ": " + search.result.candidate as string);
+println("candidate squared: " + search.result.square as string);
+println("recursive calls: " + search.calls as string);
 
 
 import "asm.adt";

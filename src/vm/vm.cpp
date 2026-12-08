@@ -223,6 +223,10 @@ public:
         return {};
     }
 
+    [[nodiscard]] bool arraySort(const vm_value_t& array) noexcept {
+        return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.sortArray(array.arr);
+    }
+
     [[nodiscard]] vm_uint16_t collectionGet(
         const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
@@ -971,7 +975,7 @@ private:
         if (a.type == b.type && Op::allowed(a.type)) {
             switch (a.type) {
             case VM_VALUE_TYPE_BOOL:
-                return valueFromBool(Op::op(a.b, b.b, _cache.pool));
+                return valueFromBool(Op::op(a.b != 0, b.b != 0, _cache.pool));
             case VM_VALUE_TYPE_INT:
                 return valueFromBool(Op::op(a.i32, b.i32, _cache.pool));
             case VM_VALUE_TYPE_FLOAT:
@@ -992,7 +996,7 @@ private:
         if (a.type == b.type && Op::allowed(a.type)) {
             switch (a.type) {
             case VM_VALUE_TYPE_BOOL:
-                return valueFromBool(Op::op(a.b, a.b, _cache.pool));
+                return valueFromBool(Op::op(a.b != 0, b.b != 0, _cache.pool));
             case VM_VALUE_TYPE_INT:
                 return valueFromInt32(Op::op(a.i32, b.i32, _cache.pool));
             case VM_VALUE_TYPE_FLOAT:
@@ -1361,6 +1365,10 @@ vm_value_t vm_value_collection_copy(vm_t vm, const vm_value_t* collection) {
 
 vm_value_t vm_value_array_slice(vm_t vm, const vm_value_t* array, vm_uint32_t start_item, vm_uint32_t item_count) {
     return vm && array ? vm->as<vm::VM>()->arraySlice(*array, start_item, item_count) : vm_value_t{};
+}
+
+vm_bool_t vm_value_array_sort(vm_t vm, const vm_value_t* array) {
+    return vm && array ? vm->as<vm::VM>()->arraySort(*array) : false;
 }
 
 vm_uint16_t vm_value_collection_get(

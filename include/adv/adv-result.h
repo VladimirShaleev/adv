@@ -83,7 +83,7 @@ typedef enum
     ADV_STATUS_E3030       = 3030, /**< Unary minus requires numeric operand ('int' or 'float'). */
     ADV_STATUS_E3031       = 3031, /**< Logical operations require 'bool'. */
     ADV_STATUS_E3032       = 3032, /**< Bitwise ops require 'int'. */
-    ADV_STATUS_E3033       = 3033, /**< Ordering not supported for 'bool'. */
+    ADV_STATUS_E3033       = 3033, /**< TODO: free error code. */
     ADV_STATUS_E3034       = 3034, /**< Condition must be a boolean expression. */
     ADV_STATUS_E3035       = 3035, /**< Return statement is not allowed outside of a function body. */
     ADV_STATUS_E3036       = 3036, /**< Condition in 'while' statement must evaluate to 'bool'. */
@@ -115,7 +115,8 @@ typedef enum
     ADV_STATUS_E3062       = 3062, /**< Array bound value cannot be converted to the element type. */
     ADV_STATUS_E3063       = 3063, /**< Variable initializer does not produce a value. */
     ADV_STATUS_E3064       = 3064, /**< Unsupported structure comparison. */
-    ADV_STATUS_COUNT_ENUMS = 73, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3065       = 3065, /**< Array ordering requires orderable element types. */
+    ADV_STATUS_COUNT_ENUMS = 74, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 

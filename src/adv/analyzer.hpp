@@ -47,12 +47,12 @@ private:
 
     [[nodiscard]] adv_node_t* promoteCastNode(adv_node_t* node, adv_symbol_h targetType);
     [[nodiscard]] CastResult getCastResult(adv_symbol_h from, adv_symbol_h to, bool isExplicitAs) noexcept;
+    [[nodiscard]] bool isOrderableType(adv_symbol_h type) const;
     [[nodiscard]] adv_symbol_h findBaseType(adv_scope_h scope, vm_string_h type) const noexcept;
 
     void expandStructureComparison(adv_node_t* node, adv_symbol_h structureType, SymbolTable& symbolTable);
     bool collectStructureLeafFields(
         adv_symbol_h structureType,
-        adv_uint32_t op,
         const adv_location_t& loc,
         FieldPath& path,
         std::vector<adv_symbol_h>& ancestors,

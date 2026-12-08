@@ -22,9 +22,7 @@ struct LogicalNot {
     static constexpr bool isUnary = true;
     static constexpr bool isLogic = true;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_BOOL; }
-    [[nodiscard]] static bool op(vm_bool_t a, vm_bool_t /* b */, utils::StringPool& /* pool */) noexcept {
-        return !static_cast<bool>(a);
-    }
+    [[nodiscard]] static bool op(bool a, bool /* b */, utils::StringPool& /* pool */) noexcept { return !a; }
     template <typename T>
     [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
         return {};
@@ -246,7 +244,7 @@ struct Mod {
 struct Equal {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return true; }
+    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept { return true; }
     template <typename T>
     [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
         return a == b;
@@ -256,7 +254,7 @@ struct Equal {
 struct NotEqual {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return true; }
+    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept { return true; }
     template <typename T>
     [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
         return a != b;
@@ -267,8 +265,9 @@ struct Less {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT || type == VM_VALUE_TYPE_STRING;
+        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a < b; }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept { return a < b; }
     [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
         return a < b;
@@ -289,8 +288,9 @@ struct LessEqual {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT || type == VM_VALUE_TYPE_STRING;
+        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a <= b; }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a <= b;
     }
@@ -313,8 +313,9 @@ struct Great {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT || type == VM_VALUE_TYPE_STRING;
+        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a > b; }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept { return a > b; }
     [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
         return a > b;
@@ -335,8 +336,9 @@ struct GreatEqual {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT || type == VM_VALUE_TYPE_STRING;
+        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a >= b; }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a >= b;
     }

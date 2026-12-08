@@ -101,7 +101,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3032) {
         str = fmt::format("Bitwise ops require 'int', but the types '{}' and '{}' are actually used", args...);
     } else if constexpr (Status == ADV_STATUS_E3033) {
-        str = fmt::format("Ordering not supported for 'bool'");
+        str = fmt::format("TODO: free error code");
     } else if constexpr (Status == ADV_STATUS_E3034) {
         str = fmt::format("Condition must be a boolean expression, but the actual type is '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3035) {
@@ -169,6 +169,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Cannot initialize variable '{}' with an expression that has no value", args...);
     } else if constexpr (Status == ADV_STATUS_E3064) {
         str = fmt::format("Cannot compare structures: {}", args...);
+    } else if constexpr (Status == ADV_STATUS_E3065) {
+        str = fmt::format("The '{}' operator requires orderable array elements, got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

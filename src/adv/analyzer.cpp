@@ -504,6 +504,10 @@ void Analyzer::resolveTypes() {
                     return;
                 }
                 const auto elementType = arrayType->type;
+                if (!analyzer.isOrderableType(elementType)) {
+                    ctx.log<ADV_STATUS_E3065>(options, node->binary_expr.left->location, op, elementType);
+                    return;
+                }
                 if (rightType != elementType) {
                     const auto result = analyzer.getCastResult(rightType, elementType, false);
                     if (result == CastResult::WarningTruncate) {
@@ -606,13 +610,6 @@ void Analyzer::resolveTypes() {
                 }
                 node->resolved_type = symbolTable.lookup(VM_VALUE_TYPE_INT);
                 return;
-            }
-
-            if (isOrderingOp(op)) {
-                if (leftPrimitive == VM_VALUE_TYPE_BOOL || rightPrimitive == VM_VALUE_TYPE_BOOL) {
-                    ctx.log<ADV_STATUS_E3033>(options, node->location);
-                    return;
-                }
             }
 
             auto targetType = leftType;
@@ -723,6 +720,10 @@ void Analyzer::resolveTypes() {
             if (node->unary_expr.op == Parser::token::SORT) {
                 if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
                     ctx.log<ADV_STATUS_E3061>(options, node->location, "sort", typeHandle);
+                    return;
+                }
+                if (!analyzer.isOrderableType(typeSymbol->type)) {
+                    ctx.log<ADV_STATUS_E3065>(options, node->location, "sort", typeSymbol->type);
                     return;
                 }
                 node->resolved_type = symbolTable.lookupVoid();
@@ -1301,6 +1302,34 @@ CastResult Analyzer::getCastResult(adv_symbol_h from, adv_symbol_h to, bool isEx
     return isExplicitAs ? CastResult::OK : CastResult::ErrorForbidden;
 }
 
+bool Analyzer::isOrderableType(adv_symbol_h type) const {
+    std::vector<adv_symbol_h> ancestors;
+    auto isOrderable = [this, &ancestors](auto&& self, adv_symbol_h type) {
+        const auto symbol = _ctx.symbolTable().getSymbol(type);
+        if (!symbol) {
+            return false;
+        }
+        if (symbol->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
+            return symbol->primitive_type > VM_VALUE_TYPE_UNKNOWN && symbol->primitive_type < utils::PrimitiveCount;
+        }
+        if (symbol->kind != ADV_SYMBOL_KIND_STRUCTURE ||
+            std::find(ancestors.begin(), ancestors.end(), type) != ancestors.end()) {
+            return false;
+        }
+        ancestors.push_back(type);
+        for (const auto fieldHandle : symbol->linearChildren) {
+            const auto field = _ctx.symbolTable().getSymbol(fieldHandle);
+            if (!field || !self(self, field->type)) {
+                ancestors.pop_back();
+                return false;
+            }
+        }
+        ancestors.pop_back();
+        return true;
+    };
+    return isOrderable(isOrderable, type);
+}
+
 adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const noexcept {
     struct CompositeType {
         bool isArray;
@@ -1349,7 +1378,6 @@ adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const n
 
 bool Analyzer::collectStructureLeafFields(
     adv_symbol_h structureType,
-    adv_uint32_t op,
     const adv_location_t& loc,
     FieldPath& path,
     std::vector<adv_symbol_h>& ancestors,
@@ -1369,14 +1397,11 @@ bool Analyzer::collectStructureLeafFields(
         }
         path.push_back(fieldHandle);
         if (fieldType->kind == ADV_SYMBOL_KIND_STRUCTURE) {
-            if (!collectStructureLeafFields(field->type, op, loc, path, ancestors, leafFields)) {
+            if (!collectStructureLeafFields(field->type, loc, path, ancestors, leafFields)) {
                 return false;
             }
         } else if (fieldType->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
             _ctx.log<ADV_STATUS_E3064>(_options, loc, "collection fields are not supported");
-            return false;
-        } else if (isOrderingOp(op) && fieldType->primitive_type == VM_VALUE_TYPE_BOOL) {
-            _ctx.log<ADV_STATUS_E3033>(_options, loc);
             return false;
         } else {
             leafFields.push_back(path);
@@ -1546,7 +1571,7 @@ void Analyzer::expandStructureComparison(adv_node_t* node, adv_symbol_h structur
     FieldPath path;
     std::vector<adv_symbol_h> ancestors;
     std::vector<FieldPath> leafFields;
-    if (!collectStructureLeafFields(structureType, node->binary_expr.op, node->location, path, ancestors, leafFields)) {
+    if (!collectStructureLeafFields(structureType, node->location, path, ancestors, leafFields)) {
         return;
     }
     adv_node_t* expandedNode = nullptr;

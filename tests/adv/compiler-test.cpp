@@ -762,10 +762,17 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
         "var numbers: array int;\n"
         "var floats: array float;\n"
         "var points: array Point;\n"
+        "var bools: array bool;\n"
+        "struct WithBool { flag: bool; }\n"
+        "var bool_structs: array WithBool;\n"
+        "var bool_item: WithBool;\n"
         "var holder: Holder;\n"
         "function get_points(): array Point { return points; }\n"
         "function make_point(): Point { var point: Point; return point; }\n"
         "numbers sort;\n"
+        "bools sort; bool_structs sort;\n"
+        "var bool_low = bools lowerbound true;\n"
+        "var bool_high = bool_structs upperbound bool_item;\n"
         "var low: int = numbers lowerbound 2 + 3;\n"
         "var high: int = (numbers upperbound 3) + 1;\n"
         "var converted: int = floats lowerbound 2;\n"
@@ -804,7 +811,11 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
     }), 1);
     adv_compilation_result_destroy(compilationResult);
 
-    EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort\n    push 2"), std::string::npos);
+    EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort"), std::string::npos);
+    EXPECT_NE(output.find("push_global bools\n    call_native __builtin_array_sort"), std::string::npos);
+    EXPECT_NE(output.find("push_global bool_structs\n    call_native __builtin_array_sort"), std::string::npos);
+    EXPECT_NE(output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"),
+              std::string::npos);
     EXPECT_NE(output.find("push 2\n    push 3\n    add\n    push_global numbers\n"
                           "    call_native __builtin_array_lowerbound"),
               std::string::npos);
@@ -866,6 +877,40 @@ TEST(Compiler, RejectsInvalidArraySortAndBounds) {
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3063;
     }), 1);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, RejectsNonOrderableArrayElementTypes) {
+    constexpr char sourceText[] =
+        "struct Inner { entries: map string of int; }\n"
+        "struct Nested { inner: Inner; }\n"
+        "var nested: array Nested;\n"
+        "var arrays: array array int;\n"
+        "var maps: array map string of int;\n"
+        "var item: Nested;\n"
+        "nested sort;\n"
+        "arrays sort;\n"
+        "maps sort;\n"
+        "var high: int = nested upperbound item;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    ASSERT_NE(compilationResult, nullptr);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
+        return message.status == ADV_STATUS_E3065;
+    }), 4);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1533,8 +1578,11 @@ TEST(Compiler, ComparesEmptyAndBooleanStructures) {
         "if (a == b and a <= b and a >= b) { result = result + 1; }\n"
         "if (a != b or a < b or a > b) { result = result + 100; }\n"
         "if (x.flag == y.flag) { result = result + 2; }\n"
+        "if (x.flag <= y.flag and x.flag >= y.flag and not (x.flag < y.flag) and not (x.flag > y.flag)) { result = result + 16; }\n"
         "y.flag.value = true;\n"
         "if (x.flag != y.flag) { result = result + 4; }\n"
+        "if (x.flag < y.flag and x.flag <= y.flag and y.flag > x.flag and y.flag >= x.flag) { result = result + 32; }\n"
+        "if (x.flag > y.flag or x.flag >= y.flag or y.flag < x.flag or y.flag <= x.flag) { result = result + 100; }\n"
         "if (x.flag == y.flag or y.flag == x.flag) { result = result + 100; }\n"
         "if (y.flag != x.flag) { result = result + 8; }\n"
         "verify(result);\n";
@@ -1563,7 +1611,7 @@ TEST(Compiler, ComparesEmptyAndBooleanStructures) {
     vm_destroy(vm);
     ASSERT_TRUE(result.called);
     EXPECT_EQ(result.value.type, VM_VALUE_TYPE_INT);
-    EXPECT_EQ(result.value.i32, 15);
+    EXPECT_EQ(result.value.i32, 63);
 }
 
 TEST(Compiler, RejectsUnsupportedStructureComparisons) {
@@ -1571,15 +1619,12 @@ TEST(Compiler, RejectsUnsupportedStructureComparisons) {
         "struct S { x: int; }\n"
         "struct Other { x: int; }\n"
         "struct WithArray { items: array int; }\n"
-        "struct WithBool { flag: bool; }\n"
         "var a: S; var b: Other;\n"
         "var c: WithArray; var d: WithArray;\n"
-        "var e: WithBool; var f: WithBool;\n"
         "function make(): S { return a; }\n"
         "var badTypes = a == b;\n"
         "var badOperator = a + a;\n"
         "var badArray = c == d;\n"
-        "var badBoolOrder = e < f;\n"
         "var badOperand = make() == a;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
@@ -1600,9 +1645,6 @@ TEST(Compiler, RejectsUnsupportedStructureComparisons) {
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3064;
     }), 3);
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3033;
-    }), 1);
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3019;
     }), 1);

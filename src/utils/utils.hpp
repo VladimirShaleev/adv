@@ -94,7 +94,7 @@ UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs)
     }
     switch (lhs.type) {
     case VM_VALUE_TYPE_BOOL:
-        return lhs.b == rhs.b;
+        return (lhs.b != 0) == (rhs.b != 0);
     case VM_VALUE_TYPE_INT:
         return lhs.i32 == rhs.i32;
     case VM_VALUE_TYPE_FLOAT:
@@ -123,6 +123,8 @@ template <>
 struct hash<vm_value_t> {
     [[nodiscard]] UTILS_FORCE_INLINE constexpr size_t operator()(const vm_value_t& value) const noexcept {
         switch (value.type) {
+        case VM_VALUE_TYPE_BOOL:
+            return std::hash<bool>{}(value.b != 0);
         case VM_VALUE_TYPE_INT:
             return std::hash<decltype(value.i32)>{}(value.i32);
         case VM_VALUE_TYPE_FLOAT:

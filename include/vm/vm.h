@@ -572,6 +572,25 @@ vm_value_array_slice(vm_t vm,
                      vm_uint32_t item_count);
 
 /**
+ * @brief      Sorts an array in place by its flattened item slots.
+ * @details    Items are compared lexicographically. Booleans sort false before
+ *             true, integers and floats use numeric order, strings use
+ *             lexicographic text order, and unknown slots (such as removed
+ *             array items) sort before supported values.
+ *             NaNs sort after all non-NaN floats and compare equal to each
+ *             other. Array and map slots and unsupported value types are
+ *             rejected without modifying the array.
+ * @param[in]  vm VM instance that owns the array.
+ * @param[in]  array Array value to sort.
+ * @return     Nonzero on success, including for an empty array; zero for an
+ *             invalid array, unsupported slot type, or allocation failure.
+ * @ingroup    vm_functions
+ */
+VM_API vm_bool_t
+vm_value_array_sort(vm_t vm,
+                    const vm_value_t* array);
+
+/**
  * @brief      Reads an item from a collection.
  * @details    Copies the item's flattened VM slots into @p item. @p item_slots
  *             is the capacity of that buffer. The operation does not write a

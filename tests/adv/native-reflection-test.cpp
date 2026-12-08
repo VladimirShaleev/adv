@@ -3,6 +3,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -151,6 +153,11 @@ void captureRuntimeLog(vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t message, vm_dat
 
 void captureCollectionResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
     static_cast<std::vector<vm_value_t>*>(data)->push_back(vm_get_thread_arg(vm, thread, 0));
+}
+
+void returnNonCanonicalTrue(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) {
+    const vm_value_t value{.type = VM_VALUE_TYPE_BOOL, .b = -1};
+    vm_set_thread_result(vm, thread, 0, &value);
 }
 
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
@@ -477,6 +484,82 @@ TEST(VM, RunsMapKeysAndValuesBuiltins) {
     }
 }
 
+TEST(VM, RunsArraySortBuiltin) {
+    constexpr char sourceText[] =
+        "native verifyInt(value: int);\n"
+        "native verifyBool(value: bool);\n"
+        "native nonCanonicalTrue(): bool;\n"
+        "struct Record { flag: bool; number: int; }\n"
+        "var numbers: array int;\n"
+        "numbers set 0 of 10;\n"
+        "numbers set 1 of -1;\n"
+        "numbers set 2 of 2;\n"
+        "numbers sort;\n"
+        "verifyInt(numbers get 0);\n"
+        "verifyInt(numbers get 1);\n"
+        "verifyInt(numbers get 2);\n"
+        "var flags: array bool;\n"
+        "flags set 0 of true; flags set 1 of false; flags set 2 of nonCanonicalTrue();\n"
+        "flags sort;\n"
+        "verifyBool(flags get 0); verifyBool(flags get 1); verifyBool(flags get 2);\n"
+        "var a: Record; var b: Record; var c: Record;\n"
+        "a.flag = true; a.number = 1; b.number = 2; c.number = 1;\n"
+        "var records: array Record;\n"
+        "records set 0 of a; records set 1 of b; records set 2 of c;\n"
+        "records sort;\n"
+        "var first = records get 0; var second = records get 1; var third = records get 2;\n"
+        "verifyInt(first.number); verifyInt(second.number); verifyInt(third.number);\n"
+        "verifyBool(third.flag);\n"
+        "var noncanonical = nonCanonicalTrue();\n"
+        "verifyBool(false < noncanonical and noncanonical > false and noncanonical == true);\n"
+        "verifyBool(noncanonical <= true and noncanonical >= true and not (noncanonical < true));\n";
+    adv_source_t source{"array-sort.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    ASSERT_NE(vm_register_native(guard.vm, "verifyBool", captureCollectionResult, &results).handle, 0);
+    ASSERT_NE(vm_register_native(guard.vm, "nonCanonicalTrue", returnNonCanonicalTrue, nullptr).handle, 0);
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    ASSERT_EQ(results.size(), 12u);
+    const vm_sint32_t expected[] = {-1, 2, 10};
+    for (size_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_INT);
+        EXPECT_EQ(results[i].i32, expected[i]);
+    }
+    for (size_t i = 3; i < 6; ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_BOOL);
+        EXPECT_EQ(results[i].b != 0, i != 3);
+    }
+    const vm_sint32_t expectedRecords[] = {1, 2, 1};
+    for (size_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(results[i + 6].type, VM_VALUE_TYPE_INT);
+        EXPECT_EQ(results[i + 6].i32, expectedRecords[i]);
+    }
+    for (size_t i = 9; i < results.size(); ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_BOOL);
+        EXPECT_TRUE(results[i].b);
+    }
+}
+
 TEST(VM, PublicMapKeysAndValuesCreateArraySnapshots) {
     VmGuard guard;
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
@@ -637,6 +720,137 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
         ASSERT_EQ(vm_value_collection_get(vm, &wideMap, &mapKey, mapValue, 2), 2);
         EXPECT_EQ(mapValue[1].i32, mapValue[0].i32 * 10);
     }
+}
+
+TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto vm = guard.vm;
+
+    auto integers = vm_value_new_array(vm, 1);
+    const vm_sint32_t numbers[] = {10, -1, 2};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = numbers[i]};
+        ASSERT_EQ(vm_value_collection_set(vm, &integers, &index, &value, 1), 1);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &integers));
+    const vm_sint32_t sortedNumbers[] = {-1, 2, 10};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        vm_value_t value{};
+        ASSERT_EQ(vm_value_collection_get(vm, &integers, &index, &value, 1), 1);
+        EXPECT_EQ(value.i32, sortedNumbers[i]);
+    }
+
+    auto floats = vm_value_new_array(vm, 1);
+    const vm_float32_t floatValues[] = {std::numeric_limits<vm_float32_t>::quiet_NaN(), 2.0f, -1.0f};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t value{.type = VM_VALUE_TYPE_FLOAT, .f32 = floatValues[i]};
+        ASSERT_EQ(vm_value_collection_set(vm, &floats, &index, &value, 1), 1);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &floats));
+    vm_value_t floatValue{};
+    const vm_value_t floatIndex0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    ASSERT_EQ(vm_value_collection_get(vm, &floats, &floatIndex0, &floatValue, 1), 1);
+    EXPECT_EQ(floatValue.f32, -1.0f);
+    const vm_value_t floatIndex1{.type = VM_VALUE_TYPE_INT, .i32 = 1};
+    ASSERT_EQ(vm_value_collection_get(vm, &floats, &floatIndex1, &floatValue, 1), 1);
+    EXPECT_EQ(floatValue.f32, 2.0f);
+    const vm_value_t floatIndex2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    ASSERT_EQ(vm_value_collection_get(vm, &floats, &floatIndex2, &floatValue, 1), 1);
+    EXPECT_TRUE(std::isnan(floatValue.f32));
+
+    auto strings = vm_value_new_array(vm, 1);
+    const char* textValues[] = {"pear", "apple", "orange"};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t value{.type = VM_VALUE_TYPE_STRING, .str = vm_intern_string(vm, textValues[i])};
+        ASSERT_NE(value.str.handle, 0);
+        ASSERT_EQ(vm_value_collection_set(vm, &strings, &index, &value, 1), 1);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &strings));
+    const char* sortedTextValues[] = {"apple", "orange", "pear"};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        vm_value_t value{};
+        ASSERT_EQ(vm_value_collection_get(vm, &strings, &index, &value, 1), 1);
+        EXPECT_STREQ(vm_get_string(vm, value.str, nullptr), sortedTextValues[i]);
+    }
+
+    auto structures = vm_value_new_array(vm, 2);
+    const vm_sint32_t structureValues[][2] = {{2, 0}, {1, 9}, {1, 3}};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t value[] = {
+            {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][0]},
+            {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][1]}};
+        ASSERT_EQ(vm_value_collection_set(vm, &structures, &index, value, 2), 2);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &structures));
+    const vm_sint32_t sortedStructureValues[][2] = {{1, 3}, {1, 9}, {2, 0}};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        vm_value_t value[2]{};
+        ASSERT_EQ(vm_value_collection_get(vm, &structures, &index, value, 2), 2);
+        EXPECT_EQ(value[0].i32, sortedStructureValues[i][0]);
+        EXPECT_EQ(value[1].i32, sortedStructureValues[i][1]);
+    }
+
+    auto sparse = vm_value_new_array(vm, 1);
+    const vm_value_t sparseIndex0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const vm_value_t sparseIndex2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    const vm_value_t sparseValue0{.type = VM_VALUE_TYPE_INT, .i32 = 9};
+    const vm_value_t sparseValue2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    ASSERT_EQ(vm_value_collection_set(vm, &sparse, &sparseIndex0, &sparseValue0, 1), 1);
+    ASSERT_EQ(vm_value_collection_set(vm, &sparse, &sparseIndex2, &sparseValue2, 1), 1);
+    ASSERT_TRUE(vm_value_array_sort(vm, &sparse));
+    const vm_value_t index0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const vm_value_t index1{.type = VM_VALUE_TYPE_INT, .i32 = 1};
+    const vm_value_t index2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    EXPECT_FALSE(vm_value_collection_contains(vm, &sparse, &index0));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index1));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index2));
+    vm_value_t sparseValue{};
+    ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index1, &sparseValue, 1), 1);
+    EXPECT_EQ(sparseValue.i32, 2);
+    ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index2, &sparseValue, 1), 1);
+    EXPECT_EQ(sparseValue.i32, 9);
+
+    auto booleans = vm_value_new_array(vm, 1);
+    const vm_value_t boolValue0{.type = VM_VALUE_TYPE_BOOL, .b = -1};
+    const vm_value_t boolValue1{.type = VM_VALUE_TYPE_BOOL, .b = false};
+    ASSERT_EQ(vm_value_collection_set(vm, &booleans, &index0, &boolValue0, 1), 1);
+    ASSERT_EQ(vm_value_collection_set(vm, &booleans, &index1, &boolValue1, 1), 1);
+    ASSERT_TRUE(vm_value_array_sort(vm, &booleans));
+    vm_value_t sortedBool{};
+    ASSERT_EQ(vm_value_collection_get(vm, &booleans, &index0, &sortedBool, 1), 1);
+    EXPECT_EQ(sortedBool.type, VM_VALUE_TYPE_BOOL);
+    EXPECT_FALSE(sortedBool.b);
+    ASSERT_EQ(vm_value_collection_get(vm, &booleans, &index1, &sortedBool, 1), 1);
+    EXPECT_EQ(sortedBool.b, -1);
+
+    auto booleanKeys = vm_value_new_map(vm, 1);
+    const vm_value_t canonicalTrue{.type = VM_VALUE_TYPE_BOOL, .b = true};
+    ASSERT_EQ(vm_value_collection_set(vm, &booleanKeys, &boolValue0, &sparseValue0, 1), 1);
+    EXPECT_TRUE(vm_value_collection_contains(vm, &booleanKeys, &canonicalTrue));
+    ASSERT_EQ(vm_value_collection_get(vm, &booleanKeys, &canonicalTrue, &sortedBool, 1), 1);
+    EXPECT_EQ(sortedBool.i32, sparseValue0.i32);
+
+    auto nested = vm_value_new_array(vm, 1);
+    auto arrays = vm_value_new_array(vm, 1);
+    const vm_value_t nestedValue{.type = VM_VALUE_TYPE_ARRAY, .arr = nested.arr};
+    ASSERT_EQ(vm_value_collection_set(vm, &arrays, &index0, &nestedValue, 1), 1);
+    EXPECT_FALSE(vm_value_array_sort(vm, &arrays));
+    const auto emptyArray = vm_value_new_array(vm, 1);
+    EXPECT_TRUE(vm_value_array_sort(vm, &emptyArray));
+
+    auto invalidArray = integers;
+    invalidArray.arr.handle = 0xFFFFFFFF;
+    EXPECT_FALSE(vm_value_array_sort(vm, &invalidArray));
+    const auto map = vm_value_new_map(vm, 1);
+    EXPECT_FALSE(vm_value_array_sort(vm, &map));
 }
 
 } // namespace

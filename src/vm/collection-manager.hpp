@@ -37,6 +37,7 @@ public:
     void clear(Collection::Handle handle) noexcept;
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
     [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
+    [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
     [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
     [[nodiscard]] vm_uint32_t
     getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
@@ -57,6 +58,7 @@ private:
     builtinCollectionCopy(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void
     builtinCollectionClear(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinArraySort(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinCollectionGetSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void
