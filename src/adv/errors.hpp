@@ -171,6 +171,8 @@ inline std::string err(Args&&... args) {
         str = fmt::format("Cannot compare structures: {}", args...);
     } else if constexpr (Status == ADV_STATUS_E3065) {
         str = fmt::format("The '{}' operator requires orderable array elements, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3066) {
+        str = fmt::format("The unary operation is supported only for primitive types, got '{}'", args...);
     } else {
         assert(!"Unknown status code");
     }

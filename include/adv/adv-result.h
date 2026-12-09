@@ -116,7 +116,8 @@ typedef enum
     ADV_STATUS_E3063       = 3063, /**< Variable initializer does not produce a value. */
     ADV_STATUS_E3064       = 3064, /**< Unsupported structure comparison. */
     ADV_STATUS_E3065       = 3065, /**< Array ordering requires orderable element types. */
-    ADV_STATUS_COUNT_ENUMS = 74, /**< Count of constants in the enumeration. */
+    ADV_STATUS_E3066       = 3066, /**< The unary operation is supported only for primitive types. */
+    ADV_STATUS_COUNT_ENUMS = 75, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 
