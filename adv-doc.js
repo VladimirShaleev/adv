@@ -51,7 +51,7 @@ while (i < 10) {
     i = i + 1;
     wait 2000;
 }
-println("\nend");
+println("\\nend");
 `,
     "asm.adt": `.header
     format: ADVT
