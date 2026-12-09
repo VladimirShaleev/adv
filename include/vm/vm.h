@@ -591,6 +591,21 @@ vm_value_array_sort(vm_t vm,
                     const vm_value_t* array);
 
 /**
+ * @brief      Reverses an array in place.
+ * @details    Items are moved as flattened slot groups, preserving the order
+ *             of slots within each item. Sparse items and nested collection
+ *             handles are reversed along with other items.
+ * @param[in]  vm VM instance that owns the array.
+ * @param[in]  array Array value to reverse.
+ * @return     Nonzero on success, including for an empty array; zero for an
+ *             invalid array or malformed item layout.
+ * @ingroup    vm_functions
+ */
+VM_API vm_bool_t
+vm_value_array_reverse(vm_t vm,
+                       const vm_value_t* array);
+
+/**
  * @brief      Finds the first array item that is not less than @p value.
  * @details    The array must already be sorted using the VM's lexicographic
  *             slot ordering. If no item matches, returns the insertion

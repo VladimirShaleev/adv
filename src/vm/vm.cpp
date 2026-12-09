@@ -227,6 +227,10 @@ public:
         return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.sortArray(array.arr);
     }
 
+    [[nodiscard]] bool arrayReverse(const vm_value_t& array) noexcept {
+        return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.reverseArray(array.arr);
+    }
+
     [[nodiscard]] vm_sint32_t
     arrayBound(const vm_value_t& array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
         return array.type == VM_VALUE_TYPE_ARRAY ? _collectionManager.arrayBound(array.arr, value, valueSlots, upper)
@@ -1375,6 +1379,10 @@ vm_value_t vm_value_array_slice(vm_t vm, const vm_value_t* array, vm_uint32_t st
 
 vm_bool_t vm_value_array_sort(vm_t vm, const vm_value_t* array) {
     return vm && array ? vm->as<vm::VM>()->arraySort(*array) : false;
+}
+
+vm_bool_t vm_value_array_reverse(vm_t vm, const vm_value_t* array) {
+    return vm && array ? vm->as<vm::VM>()->arrayReverse(*array) : false;
 }
 
 vm_sint32_t

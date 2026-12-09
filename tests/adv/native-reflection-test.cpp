@@ -560,6 +560,58 @@ TEST(VM, RunsArraySortBuiltin) {
     }
 }
 
+TEST(VM, RunsArrayReverseBuiltin) {
+    constexpr char sourceText[] =
+        "native verifyInt(value: int);\n"
+        "struct Pair { first: int; second: int; }\n"
+        "var numbers: array int;\n"
+        "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 3;\n"
+        "numbers reverse;\n"
+        "verifyInt(numbers get 0); verifyInt(numbers get 1); verifyInt(numbers get 2);\n"
+        "var pairs: array Pair;\n"
+        "var a: Pair; var b: Pair; var c: Pair;\n"
+        "a.first = 1; a.second = 10;\n"
+        "b.first = 2; b.second = 20;\n"
+        "c.first = 3; c.second = 30;\n"
+        "pairs set 0 of a; pairs set 1 of b; pairs set 2 of c;\n"
+        "pairs reverse;\n"
+        "var first = pairs get 0; var middle = pairs get 1; var last = pairs get 2;\n"
+        "verifyInt(first.first); verifyInt(first.second);\n"
+        "verifyInt(middle.first); verifyInt(middle.second);\n"
+        "verifyInt(last.first); verifyInt(last.second);\n";
+    adv_source_t source{"array-reverse.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    const vm_sint32_t expected[] = {3, 2, 1, 3, 30, 2, 20, 1, 10};
+    ASSERT_EQ(results.size(), std::size(expected));
+    for (size_t i = 0; i < results.size(); ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_INT);
+        EXPECT_EQ(results[i].i32, expected[i]) << "result index " << i;
+    }
+}
+
 TEST(VM, RunsArrayLowerboundAndUpperboundBuiltins) {
     constexpr char sourceText[] =
         "native verifyInt(value: int);\n"
@@ -916,6 +968,68 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     EXPECT_FALSE(vm_value_array_sort(vm, &invalidArray));
     const auto map = vm_value_new_map(vm, 1);
     EXPECT_FALSE(vm_value_array_sort(vm, &map));
+}
+
+TEST(VM, PublicArrayReversePreservesItemsAndSparseSlots) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto vm = guard.vm;
+
+    auto array = vm_value_new_array(vm, 2);
+    const vm_sint32_t values[][2] = {{1, 10}, {2, 20}, {3, 30}};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t item[] = {
+            {.type = VM_VALUE_TYPE_INT, .i32 = values[i][0]},
+            {.type = VM_VALUE_TYPE_INT, .i32 = values[i][1]}};
+        ASSERT_EQ(vm_value_collection_set(vm, &array, &index, item, 2), 2);
+    }
+    ASSERT_TRUE(vm_value_array_reverse(vm, &array));
+    const vm_sint32_t reversed[][2] = {{3, 30}, {2, 20}, {1, 10}};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        vm_value_t item[2]{};
+        ASSERT_EQ(vm_value_collection_get(vm, &array, &index, item, 2), 2);
+        EXPECT_EQ(item[0].i32, reversed[i][0]);
+        EXPECT_EQ(item[1].i32, reversed[i][1]);
+    }
+
+    auto sparse = vm_value_new_array(vm, 1);
+    const vm_value_t index0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const vm_value_t index1{.type = VM_VALUE_TYPE_INT, .i32 = 1};
+    const vm_value_t index2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    const vm_value_t first{.type = VM_VALUE_TYPE_INT, .i32 = 7};
+    const vm_value_t last{.type = VM_VALUE_TYPE_INT, .i32 = 9};
+    ASSERT_EQ(vm_value_collection_set(vm, &sparse, &index0, &first, 1), 1);
+    ASSERT_EQ(vm_value_collection_set(vm, &sparse, &index2, &last, 1), 1);
+    ASSERT_TRUE(vm_value_array_reverse(vm, &sparse));
+    vm_value_t item{};
+    ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index0, &item, 1), 1);
+    EXPECT_EQ(item.i32, 9);
+    EXPECT_FALSE(vm_value_collection_contains(vm, &sparse, &index1));
+    ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index2, &item, 1), 1);
+    EXPECT_EQ(item.i32, 7);
+
+    auto nestedFirst = vm_value_new_array(vm, 1);
+    auto nestedLast = vm_value_new_array(vm, 1);
+    auto nested = vm_value_new_array(vm, 1);
+    const vm_value_t nestedFirstValue{.type = VM_VALUE_TYPE_ARRAY, .arr = nestedFirst.arr};
+    const vm_value_t nestedLastValue{.type = VM_VALUE_TYPE_ARRAY, .arr = nestedLast.arr};
+    ASSERT_EQ(vm_value_collection_set(vm, &nested, &index0, &nestedFirstValue, 1), 1);
+    ASSERT_EQ(vm_value_collection_set(vm, &nested, &index1, &nestedLastValue, 1), 1);
+    ASSERT_TRUE(vm_value_array_reverse(vm, &nested));
+    ASSERT_EQ(vm_value_collection_get(vm, &nested, &index0, &item, 1), 1);
+    EXPECT_EQ(item.arr.handle, nestedLast.arr.handle);
+    ASSERT_EQ(vm_value_collection_get(vm, &nested, &index1, &item, 1), 1);
+    EXPECT_EQ(item.arr.handle, nestedFirst.arr.handle);
+
+    const auto empty = vm_value_new_array(vm, 0);
+    EXPECT_TRUE(vm_value_array_reverse(vm, &empty));
+    auto invalidArray = array;
+    invalidArray.arr.handle = 0xFFFFFFFF;
+    EXPECT_FALSE(vm_value_array_reverse(vm, &invalidArray));
+    const auto map = vm_value_new_map(vm, 1);
+    EXPECT_FALSE(vm_value_array_reverse(vm, &map));
 }
 
 TEST(VM, PublicArrayBoundsReturnInsertionPositions) {

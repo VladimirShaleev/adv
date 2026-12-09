@@ -38,6 +38,7 @@ public:
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
     [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
     [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
+    [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
     [[nodiscard]] vm_sint32_t
     arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
     [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
@@ -63,6 +64,8 @@ private:
     static void
     builtinCollectionClear(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinArraySort(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void
+    builtinArrayReverse(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinArrayBoundSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void

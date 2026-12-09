@@ -16,6 +16,7 @@ void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept 
     _ = nativeManager.registerFunc(utils::BuiltinMapKeys, builtinMapKeys, this);
     _ = nativeManager.registerFunc(utils::BuiltinMapValues, builtinMapValues, this);
     _ = nativeManager.registerFunc(utils::BuiltinArraySort, builtinArraySort, this);
+    _ = nativeManager.registerFunc(utils::BuiltinArrayReverse, builtinArrayReverse, this);
     _ = nativeManager.registerFunc(utils::BuiltinArrayLowerbound, builtinArrayLowerbound, this, builtinArrayBoundSlots);
     _ = nativeManager.registerFunc(utils::BuiltinArrayUpperbound, builtinArrayUpperbound, this, builtinArrayBoundSlots);
     _ = nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
@@ -187,6 +188,35 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
         items->swap(sorted);
     } catch (const std::bad_alloc&) {
         return false;
+    }
+    return true;
+}
+
+bool CollectionManager::reverseArray(vm_array_h array) noexcept {
+    const Collection::Handle handle{array.handle};
+    if (!isValidHandle(handle)) {
+        return false;
+    }
+
+    auto collection = _collections.access(handle);
+    auto items = std::get_if<Vector>(&collection->data);
+    if (!items) {
+        return false;
+    }
+    const auto itemSize = collection->itemSize;
+    if (itemSize == 0) {
+        return items->empty();
+    }
+    if (items->size() % itemSize != 0) {
+        return false;
+    }
+
+    const auto itemCount = items->size() / itemSize;
+    for (size_t left = 0; left < itemCount / 2; ++left) {
+        const auto right = itemCount - 1 - left;
+        const auto leftBegin = items->begin() + static_cast<ptrdiff_t>(left * itemSize);
+        const auto rightBegin = items->begin() + static_cast<ptrdiff_t>(right * itemSize);
+        std::swap_ranges(leftBegin, leftBegin + itemSize, rightBegin);
     }
     return true;
 }
@@ -528,6 +558,14 @@ void CollectionManager::builtinArraySort(
     if (const auto array = vm_get_thread_arg(vm, thread, 0); array.type == VM_VALUE_TYPE_ARRAY) {
         auto manager = utils::aliasCast<CollectionManager*>(data);
         (void)manager->sortArray(array.arr);
+    }
+}
+
+void CollectionManager::builtinArrayReverse(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    if (const auto array = vm_get_thread_arg(vm, thread, 0); array.type == VM_VALUE_TYPE_ARRAY) {
+        auto manager = utils::aliasCast<CollectionManager*>(data);
+        (void)manager->reverseArray(array.arr);
     }
 }
 
