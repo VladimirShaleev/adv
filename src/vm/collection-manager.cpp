@@ -16,6 +16,8 @@ void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept 
     _ = nativeManager.registerFunc(utils::BuiltinMapKeys, builtinMapKeys, this);
     _ = nativeManager.registerFunc(utils::BuiltinMapValues, builtinMapValues, this);
     _ = nativeManager.registerFunc(utils::BuiltinArraySort, builtinArraySort, this);
+    _ = nativeManager.registerFunc(utils::BuiltinArrayLowerbound, builtinArrayLowerbound, this, builtinArrayBoundSlots);
+    _ = nativeManager.registerFunc(utils::BuiltinArrayUpperbound, builtinArrayUpperbound, this, builtinArrayBoundSlots);
     _ = nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
     _ = nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
     _ = _;
@@ -148,7 +150,8 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
     }
 
     for (const auto& slot : *items) {
-        if (slot.type >= utils::PrimitiveCount) {
+        if (static_cast<int>(slot.type) < static_cast<int>(VM_VALUE_TYPE_UNKNOWN) ||
+            slot.type >= utils::PrimitiveCount) {
             return false;
         }
     }
@@ -157,34 +160,6 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
     if (itemCount <= 1) {
         return true;
     }
-
-    const auto compareValues = [this](const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
-        if (lhs.type != rhs.type) {
-            return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
-        }
-        switch (lhs.type) {
-        case VM_VALUE_TYPE_UNKNOWN:
-            return 0;
-        case VM_VALUE_TYPE_BOOL:
-            return (lhs.b != 0) == (rhs.b != 0) ? 0 : lhs.b != 0 ? 1 : -1;
-        case VM_VALUE_TYPE_INT:
-            return lhs.i32 < rhs.i32 ? -1 : lhs.i32 > rhs.i32 ? 1 : 0;
-        case VM_VALUE_TYPE_FLOAT: {
-            const auto lhsNan = std::isnan(lhs.f32);
-            const auto rhsNan = std::isnan(rhs.f32);
-            if (lhsNan || rhsNan) {
-                return lhsNan == rhsNan ? 0 : lhsNan ? 1 : -1;
-            }
-            return lhs.f32 < rhs.f32 ? -1 : lhs.f32 > rhs.f32 ? 1 : 0;
-        }
-        case VM_VALUE_TYPE_STRING: {
-            const auto result = _cache.pool[lhs.str].compare(_cache.pool[rhs.str]);
-            return result < 0 ? -1 : result > 0 ? 1 : 0;
-        }
-        default:
-            return 0;
-        }
-    };
 
     try {
         std::vector<size_t> order(itemCount);
@@ -214,6 +189,62 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
         return false;
     }
     return true;
+}
+
+vm_sint32_t CollectionManager::arrayBound(
+    vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
+    const Collection::Handle handle{array.handle};
+    if (!isValidHandle(handle) || !value) {
+        return -1;
+    }
+
+    const auto collection = _collections.access(handle);
+    const auto items = std::get_if<Vector>(&collection->data);
+    if (!items) {
+        return -1;
+    }
+    const auto itemSize = collection->itemSize;
+    if (valueSlots < itemSize) {
+        return -1;
+    }
+    if (itemSize == 0) {
+        return items->empty() ? 0 : -1;
+    }
+    if (items->size() % itemSize != 0) {
+        return -1;
+    }
+    for (vm_uint16_t slot = 0; slot < itemSize; ++slot) {
+        if (value[slot].type >= utils::PrimitiveCount) {
+            return -1;
+        }
+    }
+    const auto itemCount = items->size() / itemSize;
+    if (itemCount > static_cast<size_t>(std::numeric_limits<vm_sint32_t>::max())) {
+        return -1;
+    }
+    size_t first = 0;
+    size_t last = itemCount;
+    while (first < last) {
+        const auto middle = (first + last) / 2;
+        const auto offset = middle * itemSize;
+        int comparison = 0;
+        for (vm_uint16_t slot = 0; slot < itemSize; ++slot) {
+            const auto& lhs = (*items)[offset + slot];
+            if (lhs.type >= utils::PrimitiveCount) {
+                return -1;
+            }
+            comparison = compareValues(lhs, value[slot]);
+            if (comparison != 0) {
+                break;
+            }
+        }
+        if (comparison < 0 || (upper && comparison == 0)) {
+            first = middle + 1;
+        } else {
+            last = middle;
+        }
+    }
+    return static_cast<vm_sint32_t>(first);
 }
 
 const vm_value_t* CollectionManager::get(Collection::Handle handle, const vm_value_t& key) noexcept {
@@ -383,6 +414,34 @@ vm_uint16_t CollectionManager::getItemSize(Collection::Handle handle) const noex
     return _collections.access(handle)->itemSize;
 }
 
+int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
+    if (lhs.type != rhs.type) {
+        return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
+    }
+    switch (lhs.type) {
+    case VM_VALUE_TYPE_UNKNOWN:
+        return 0;
+    case VM_VALUE_TYPE_BOOL:
+        return (lhs.b != 0) == (rhs.b != 0) ? 0 : lhs.b != 0 ? 1 : -1;
+    case VM_VALUE_TYPE_INT:
+        return lhs.i32 < rhs.i32 ? -1 : lhs.i32 > rhs.i32 ? 1 : 0;
+    case VM_VALUE_TYPE_FLOAT: {
+        const auto lhsNan = std::isnan(lhs.f32);
+        const auto rhsNan = std::isnan(rhs.f32);
+        if (lhsNan || rhsNan) {
+            return lhsNan == rhsNan ? 0 : lhsNan ? 1 : -1;
+        }
+        return lhs.f32 < rhs.f32 ? -1 : lhs.f32 > rhs.f32 ? 1 : 0;
+    }
+    case VM_VALUE_TYPE_STRING: {
+        const auto result = _cache.pool[lhs.str].compare(_cache.pool[rhs.str]);
+        return result < 0 ? -1 : result > 0 ? 1 : 0;
+    }
+    default:
+        return 0;
+    }
+}
+
 void CollectionManager::builtinCollectionContains(
     vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
     const auto collection = vm_get_thread_arg(vm, thread, 0);
@@ -470,6 +529,48 @@ void CollectionManager::builtinArraySort(
         auto manager = utils::aliasCast<CollectionManager*>(data);
         (void)manager->sortArray(array.arr);
     }
+}
+
+std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinArrayBoundSlots(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    const auto array = vm_get_thread_stack_n(vm, thread, 1, 1);
+    if (array && array->type == VM_VALUE_TYPE_ARRAY) {
+        auto manager = utils::aliasCast<CollectionManager*>(data);
+        const auto handle = Collection::Handle{array->arr.handle};
+        if (manager->isValidHandle(handle)) {
+            const auto itemSize = manager->getItemSize(handle);
+            return {static_cast<vm_uint16_t>(1 + itemSize), 1};
+        }
+    }
+    return {1, 1};
+}
+
+void CollectionManager::builtinArrayBound(vm_t vm, vm_thread_h thread, vm_data_t data, bool upper) {
+    const auto array = vm_get_thread_stack_n(vm, thread, 1, 1);
+    auto manager = utils::aliasCast<CollectionManager*>(data);
+    vm_sint32_t bound = -1;
+    if (array && array->type == VM_VALUE_TYPE_ARRAY && manager->isValidHandle(Collection::Handle{array->arr.handle})) {
+        const auto itemSize = manager->getItemSize(Collection::Handle{array->arr.handle});
+        if (itemSize == std::numeric_limits<vm_uint16_t>::max()) {
+            const vm_value_t result{.type = VM_VALUE_TYPE_INT, .i32 = bound};
+            vm_set_thread_result(vm, thread, 0, &result);
+            return;
+        }
+        const auto value = vm_get_thread_stack_n(vm, thread, static_cast<vm_uint16_t>(1 + itemSize), itemSize);
+        bound = manager->arrayBound(array->arr, value, itemSize, upper);
+    }
+    const vm_value_t result{.type = VM_VALUE_TYPE_INT, .i32 = bound};
+    vm_set_thread_result(vm, thread, 0, &result);
+}
+
+void CollectionManager::builtinArrayLowerbound(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    builtinArrayBound(vm, thread, data, false);
+}
+
+void CollectionManager::builtinArrayUpperbound(
+    vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t data) {
+    builtinArrayBound(vm, thread, data, true);
 }
 
 std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinCollectionGetSlots(

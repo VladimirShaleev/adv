@@ -227,6 +227,12 @@ public:
         return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.sortArray(array.arr);
     }
 
+    [[nodiscard]] vm_sint32_t
+    arrayBound(const vm_value_t& array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
+        return array.type == VM_VALUE_TYPE_ARRAY ? _collectionManager.arrayBound(array.arr, value, valueSlots, upper)
+                                                 : -1;
+    }
+
     [[nodiscard]] vm_uint16_t collectionGet(
         const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
@@ -1369,6 +1375,16 @@ vm_value_t vm_value_array_slice(vm_t vm, const vm_value_t* array, vm_uint32_t st
 
 vm_bool_t vm_value_array_sort(vm_t vm, const vm_value_t* array) {
     return vm && array ? vm->as<vm::VM>()->arraySort(*array) : false;
+}
+
+vm_sint32_t
+vm_value_array_lowerbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
+    return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, false) : -1;
+}
+
+vm_sint32_t
+vm_value_array_upperbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
+    return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, true) : -1;
 }
 
 vm_uint16_t vm_value_collection_get(

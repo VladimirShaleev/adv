@@ -591,6 +591,46 @@ vm_value_array_sort(vm_t vm,
                     const vm_value_t* array);
 
 /**
+ * @brief      Finds the first array item that is not less than @p value.
+ * @details    The array must already be sorted using the VM's lexicographic
+ *             slot ordering. If no item matches, returns the insertion
+ *             position, which is the array length when the value belongs last.
+ * @param[in]  vm VM instance that owns the array.
+ * @param[in]  array Sorted array value.
+ * @param[in]  value Flattened value to find.
+ * @param[in]  value_slots Number of slots in @p value; must match the array's
+ *             item size.
+ * @return     First matching-or-greater index, or the insertion position;
+ *             returns -1 for invalid input or unsupported slot types.
+ * @ingroup    vm_functions
+ */
+VM_API vm_sint32_t
+vm_value_array_lowerbound(vm_t vm,
+                          const vm_value_t* array,
+                          const vm_value_t* value,
+                          vm_uint16_t value_slots);
+
+/**
+ * @brief      Finds the first array item greater than @p value.
+ * @details    The array must already be sorted using the VM's lexicographic
+ *             slot ordering. If no greater item exists, returns the insertion
+ *             position, which is the array length.
+ * @param[in]  vm VM instance that owns the array.
+ * @param[in]  array Sorted array value.
+ * @param[in]  value Flattened value to find.
+ * @param[in]  value_slots Number of slots in @p value; must match the array's
+ *             item size.
+ * @return     First greater index, or the insertion position; returns -1 for
+ *             invalid input or unsupported slot types.
+ * @ingroup    vm_functions
+ */
+VM_API vm_sint32_t
+vm_value_array_upperbound(vm_t vm,
+                          const vm_value_t* array,
+                          const vm_value_t* value,
+                          vm_uint16_t value_slots);
+
+/**
  * @brief      Reads an item from a collection.
  * @details    Copies the item's flattened VM slots into @p item. @p item_slots
  *             is the capacity of that buffer. The operation does not write a

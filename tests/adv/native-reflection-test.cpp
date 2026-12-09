@@ -560,6 +560,71 @@ TEST(VM, RunsArraySortBuiltin) {
     }
 }
 
+TEST(VM, RunsArrayLowerboundAndUpperboundBuiltins) {
+    constexpr char sourceText[] =
+        "native verifyInt(value: int);\n"
+        "struct Point { x: int; y: int; }\n"
+        "var numbers: array int;\n"
+        "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 2; numbers set 3 of 4;\n"
+        "numbers sort;\n"
+        "verifyInt(numbers lowerbound 2);\n"
+        "verifyInt(numbers upperbound 2);\n"
+        "verifyInt(numbers lowerbound 3);\n"
+        "verifyInt(numbers upperbound 3);\n"
+        "verifyInt(numbers lowerbound 0);\n"
+        "verifyInt(numbers upperbound 9);\n"
+        "var flags: array bool;\n"
+        "flags set 0 of true; flags set 1 of false; flags sort;\n"
+        "verifyInt(flags lowerbound false);\n"
+        "verifyInt(flags upperbound false);\n"
+        "verifyInt(flags lowerbound true);\n"
+        "verifyInt(flags upperbound true);\n"
+        "var points: array Point;\n"
+        "var first: Point; var second: Point; var third: Point; var target: Point;\n"
+        "first.x = 2; first.y = 0;\n"
+        "second.x = 1; second.y = 9;\n"
+        "third.x = 1; third.y = 3;\n"
+        "target.x = 1; target.y = 9;\n"
+        "points set 0 of first; points set 1 of second; points set 2 of third;\n"
+        "points sort;\n"
+        "verifyInt(points lowerbound target);\n"
+        "verifyInt(points upperbound target);\n"
+        "target.y = 4;\n"
+        "verifyInt(points lowerbound target);\n"
+        "verifyInt(points upperbound target);\n";
+    adv_source_t source{"array-bounds.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    const vm_sint32_t expected[] = {1, 3, 3, 3, 0, 4, 0, 1, 1, 2, 1, 2, 1, 1};
+    ASSERT_EQ(results.size(), std::size(expected));
+    for (size_t i = 0; i < results.size(); ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_INT);
+        EXPECT_EQ(results[i].i32, expected[i]) << "result index " << i;
+    }
+}
+
 TEST(VM, PublicMapKeysAndValuesCreateArraySnapshots) {
     VmGuard guard;
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
@@ -851,6 +916,50 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     EXPECT_FALSE(vm_value_array_sort(vm, &invalidArray));
     const auto map = vm_value_new_map(vm, 1);
     EXPECT_FALSE(vm_value_array_sort(vm, &map));
+}
+
+TEST(VM, PublicArrayBoundsReturnInsertionPositions) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto vm = guard.vm;
+
+    auto array = vm_value_new_array(vm, 1);
+    const vm_sint32_t values[] = {4, 2, 2, 1};
+    for (vm_sint32_t i = 0; i < 4; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = values[i]};
+        ASSERT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &array));
+
+    const vm_value_t two{.type = VM_VALUE_TYPE_INT, .i32 = 2};
+    const vm_value_t three{.type = VM_VALUE_TYPE_INT, .i32 = 3};
+    const vm_value_t zero{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const vm_value_t nine{.type = VM_VALUE_TYPE_INT, .i32 = 9};
+    EXPECT_EQ(vm_value_array_lowerbound(vm, &array, &two, 1), 1);
+    EXPECT_EQ(vm_value_array_upperbound(vm, &array, &two, 1), 3);
+    EXPECT_EQ(vm_value_array_lowerbound(vm, &array, &three, 1), 3);
+    EXPECT_EQ(vm_value_array_upperbound(vm, &array, &three, 1), 3);
+    EXPECT_EQ(vm_value_array_lowerbound(vm, &array, &zero, 1), 0);
+    EXPECT_EQ(vm_value_array_upperbound(vm, &array, &nine, 1), 4);
+    EXPECT_EQ(vm_value_array_lowerbound(vm, &array, &two, 0), -1);
+    EXPECT_EQ(vm_value_array_upperbound(vm, &array, nullptr, 1), -1);
+
+    auto records = vm_value_new_array(vm, 2);
+    const vm_sint32_t recordValues[][2] = {{2, 0}, {1, 9}, {1, 3}};
+    for (vm_sint32_t i = 0; i < 3; ++i) {
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        const vm_value_t record[] = {
+            {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][0]},
+            {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][1]}};
+        ASSERT_EQ(vm_value_collection_set(vm, &records, &index, record, 2), 2);
+    }
+    ASSERT_TRUE(vm_value_array_sort(vm, &records));
+    const vm_value_t target[] = {
+        {.type = VM_VALUE_TYPE_INT, .i32 = 1},
+        {.type = VM_VALUE_TYPE_INT, .i32 = 9}};
+    EXPECT_EQ(vm_value_array_lowerbound(vm, &records, target, 2), 1);
+    EXPECT_EQ(vm_value_array_upperbound(vm, &records, target, 2), 2);
 }
 
 } // namespace
