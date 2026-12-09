@@ -124,6 +124,8 @@ var group__adv__enums =
       [ "ADV_STATUS_E3061", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa5b6541b145d9f655cfef760e7066b9f5", null ],
       [ "ADV_STATUS_E3062", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fae6584ac3bff618eb98c1907fe0104de5", null ],
       [ "ADV_STATUS_E3063", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fab07cd609c9348f4edc4a4815c7edf056", null ],
+      [ "ADV_STATUS_E3064", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa63f484a412331ac319d1c0a86d76e764", null ],
+      [ "ADV_STATUS_E3065", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fad86a346394fc6d609cfa86b177a27161", null ],
       [ "ADV_STATUS_COUNT_ENUMS", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f", null ],
       [ "ADV_STATUS_MAX_ENUM", "group__adv__enums.html#gga5bdfcdfed5a782eb7f56aa41afa20b9fa02ff751cceceb0d0ac2df23d01e622a5", null ]
     ] ],

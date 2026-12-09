@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.4</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.2.5</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -242,12 +242,24 @@ Functions for Virtual Machine.</h2></td></tr>
 <tr class="memdesc:gae5a707340dc7231588161a7079dfe652"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates a copy of a collection.  <br /></td></tr>
 <tr class="memitem:ga3a5189518b254cb12bf6c59127704264" id="r_ga3a5189518b254cb12bf6c59127704264"><td class="memItemLeft"><a class="el" href="structvm__value__t.html">vm_value_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga3a5189518b254cb12bf6c59127704264">vm_value_array_slice</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *array, <a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> start_item, <a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> item_count)</td></tr>
 <tr class="memdesc:ga3a5189518b254cb12bf6c59127704264"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates an array containing a copy of a selected item range.  <br /></td></tr>
+<tr class="memitem:ga7212c36eb96ac73115adeadbc5c83f6b" id="r_ga7212c36eb96ac73115adeadbc5c83f6b"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga7212c36eb96ac73115adeadbc5c83f6b">vm_value_array_sort</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *array)</td></tr>
+<tr class="memdesc:ga7212c36eb96ac73115adeadbc5c83f6b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts an array in place by its flattened item slots.  <br /></td></tr>
+<tr class="memitem:ga2da88978a3435837bbb1cfaeb58fd5d9" id="r_ga2da88978a3435837bbb1cfaeb58fd5d9"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga2da88978a3435837bbb1cfaeb58fd5d9">vm_value_array_reverse</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *array)</td></tr>
+<tr class="memdesc:ga2da88978a3435837bbb1cfaeb58fd5d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reverses an array in place.  <br /></td></tr>
+<tr class="memitem:gadfa68e437e548509888a0705d44d6b61" id="r_gadfa68e437e548509888a0705d44d6b61"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gafb0ccf68441907001c51fb529ad61ba3">vm_sint32_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#gadfa68e437e548509888a0705d44d6b61">vm_value_array_lowerbound</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *array, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *value, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> value_slots)</td></tr>
+<tr class="memdesc:gadfa68e437e548509888a0705d44d6b61"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finds the first array item that is not less than <code class="param">value</code>.  <br /></td></tr>
+<tr class="memitem:ga464ed521bf1ce5ae2ce478c591be1917" id="r_ga464ed521bf1ce5ae2ce478c591be1917"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gafb0ccf68441907001c51fb529ad61ba3">vm_sint32_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga464ed521bf1ce5ae2ce478c591be1917">vm_value_array_upperbound</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *array, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *value, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> value_slots)</td></tr>
+<tr class="memdesc:ga464ed521bf1ce5ae2ce478c591be1917"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finds the first array item greater than <code class="param">value</code>.  <br /></td></tr>
 <tr class="memitem:gac69ebcb18cb82061e3042a1bc593f873" id="r_gac69ebcb18cb82061e3042a1bc593f873"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#gac69ebcb18cb82061e3042a1bc593f873">vm_value_collection_get</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *collection, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *key, <a class="el" href="structvm__value__t.html">vm_value_t</a> *item, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> item_slots)</td></tr>
 <tr class="memdesc:gac69ebcb18cb82061e3042a1bc593f873"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads an item from a collection.  <br /></td></tr>
 <tr class="memitem:ga9b08cc65947893863c95d3afe3cd95ce" id="r_ga9b08cc65947893863c95d3afe3cd95ce"><td class="memItemLeft"><a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga9b08cc65947893863c95d3afe3cd95ce">vm_value_collection_get_keys</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *map, <a class="el" href="structvm__value__t.html">vm_value_t</a> *keys, <a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> key_capacity)</td></tr>
 <tr class="memdesc:ga9b08cc65947893863c95d3afe3cd95ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Copies all keys from a map.  <br /></td></tr>
 <tr class="memitem:ga37e568b4070b108697c43a17ff9ec2f9" id="r_ga37e568b4070b108697c43a17ff9ec2f9"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga37e568b4070b108697c43a17ff9ec2f9">vm_value_collection_set</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *collection, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *key, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *item, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> item_slots)</td></tr>
 <tr class="memdesc:ga37e568b4070b108697c43a17ff9ec2f9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes an item to a collection.  <br /></td></tr>
+<tr class="memitem:gad687670325378c6a12924a20289eb730" id="r_gad687670325378c6a12924a20289eb730"><td class="memItemLeft"><a class="el" href="structvm__value__t.html">vm_value_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#gad687670325378c6a12924a20289eb730">vm_value_map_keys</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *map)</td></tr>
+<tr class="memdesc:gad687670325378c6a12924a20289eb730"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates an array containing the keys of a map.  <br /></td></tr>
+<tr class="memitem:ga5c32bb7fc00b13bae01cbcf024fd33f1" id="r_ga5c32bb7fc00b13bae01cbcf024fd33f1"><td class="memItemLeft"><a class="el" href="structvm__value__t.html">vm_value_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga5c32bb7fc00b13bae01cbcf024fd33f1">vm_value_map_values</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, const <a class="el" href="structvm__value__t.html">vm_value_t</a> *map)</td></tr>
+<tr class="memdesc:ga5c32bb7fc00b13bae01cbcf024fd33f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates an array containing the values of a map.  <br /></td></tr>
 <tr class="memitem:ga67076f472e6b5aec7308bbefb5751620" id="r_ga67076f472e6b5aec7308bbefb5751620"><td class="memItemLeft"><a class="el" href="structvm__value__t.html">vm_value_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga67076f472e6b5aec7308bbefb5751620">vm_value_new_array</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> item_slots)</td></tr>
 <tr class="memdesc:ga67076f472e6b5aec7308bbefb5751620"><td class="mdescLeft">&#160;</td><td class="mdescRight">Creates an array value.  <br /></td></tr>
 <tr class="memitem:ga6923b842aa82cbe4bd8b58af94a3944a" id="r_ga6923b842aa82cbe4bd8b58af94a3944a"><td class="memItemLeft"><a class="el" href="structvm__value__t.html">vm_value_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga6923b842aa82cbe4bd8b58af94a3944a">vm_value_new_map</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a> item_slots)</td></tr>
@@ -1876,6 +1888,80 @@ Functions for Virtual Machine.</h2></td></tr>
 
 </div>
 </div>
+<a id="gadfa68e437e548509888a0705d44d6b61" name="gadfa68e437e548509888a0705d44d6b61"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gadfa68e437e548509888a0705d44d6b61">&#9670;&#160;</a></span>vm_value_array_lowerbound()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#gafb0ccf68441907001c51fb529ad61ba3">vm_sint32_t</a> vm_value_array_lowerbound </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>array</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>value</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a></td>          <td class="paramname"><span class="paramname"><em>value_slots</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Finds the first array item that is not less than <code class="param">value</code>. </p>
+<p>The array must already be sorted using the VM's lexicographic slot ordering. If no item matches, returns the insertion position, which is the array length when the value belongs last. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">array</td><td>Sorted array value. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">value</td><td>Flattened value to find. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">value_slots</td><td>Number of slots in <code class="param">value</code>; must match the array's item size. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>First matching-or-greater index, or the insertion position; returns -1 for invalid input or unsupported slot types. </dd></dl>
+
+</div>
+</div>
+<a id="ga2da88978a3435837bbb1cfaeb58fd5d9" name="ga2da88978a3435837bbb1cfaeb58fd5d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga2da88978a3435837bbb1cfaeb58fd5d9">&#9670;&#160;</a></span>vm_value_array_reverse()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a> vm_value_array_reverse </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>array</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Reverses an array in place. </p>
+<p>Items are moved as flattened slot groups, preserving the order of slots within each item. Sparse items and nested collection handles are reversed along with other items. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">array</td><td>Array value to reverse. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nonzero on success, including for an empty array; zero for an invalid array or malformed item layout. </dd></dl>
+
+</div>
+</div>
 <a id="ga3a5189518b254cb12bf6c59127704264" name="ga3a5189518b254cb12bf6c59127704264"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ga3a5189518b254cb12bf6c59127704264">&#9670;&#160;</a></span>vm_value_array_slice()</h2>
 
@@ -1916,6 +2002,80 @@ Functions for Virtual Machine.</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A value containing the array slice, or a value of type <a class="el" href="group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b" title="Unknown or unresolved value type.">VM_VALUE_TYPE_UNKNOWN</a> if <code class="param">array</code> is invalid or the requested range is outside the array. </dd></dl>
+
+</div>
+</div>
+<a id="ga7212c36eb96ac73115adeadbc5c83f6b" name="ga7212c36eb96ac73115adeadbc5c83f6b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga7212c36eb96ac73115adeadbc5c83f6b">&#9670;&#160;</a></span>vm_value_array_sort()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a> vm_value_array_sort </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>array</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sorts an array in place by its flattened item slots. </p>
+<p>Items are compared lexicographically. Booleans sort false before true, integers and floats use numeric order, strings use lexicographic text order, and unknown slots (such as removed array items) sort before supported values. NaNs sort after all non-NaN floats and compare equal to each other. Array and map slots and unsupported value types are rejected without modifying the array. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">array</td><td>Array value to sort. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nonzero on success, including for an empty array; zero for an invalid array, unsupported slot type, or allocation failure. </dd></dl>
+
+</div>
+</div>
+<a id="ga464ed521bf1ce5ae2ce478c591be1917" name="ga464ed521bf1ce5ae2ce478c591be1917"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga464ed521bf1ce5ae2ce478c591be1917">&#9670;&#160;</a></span>vm_value_array_upperbound()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#gafb0ccf68441907001c51fb529ad61ba3">vm_sint32_t</a> vm_value_array_upperbound </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>array</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>value</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gac078ebb5edb956d3b72a10ccd46b6efc">vm_uint16_t</a></td>          <td class="paramname"><span class="paramname"><em>value_slots</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Finds the first array item greater than <code class="param">value</code>. </p>
+<p>The array must already be sorted using the VM's lexicographic slot ordering. If no greater item exists, returns the insertion position, which is the array length. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">array</td><td>Sorted array value. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">value</td><td>Flattened value to find. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">value_slots</td><td>Number of slots in <code class="param">value</code>; must match the array's item size. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>First greater index, or the insertion position; returns -1 for invalid input or unsupported slot types. </dd></dl>
 
 </div>
 </div>
@@ -2223,6 +2383,68 @@ Functions for Virtual Machine.</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Number of item slots written, or zero if the item was rejected. </dd></dl>
+
+</div>
+</div>
+<a id="gad687670325378c6a12924a20289eb730" name="gad687670325378c6a12924a20289eb730"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gad687670325378c6a12924a20289eb730">&#9670;&#160;</a></span>vm_value_map_keys()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structvm__value__t.html">vm_value_t</a> vm_value_map_keys </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>map</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Creates an array containing the keys of a map. </p>
+<p>Keys occupy one slot each. Their order is unspecified. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the map and new array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">map</td><td>Map value to read from. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new array, or <a class="el" href="group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b" title="Unknown or unresolved value type.">VM_VALUE_TYPE_UNKNOWN</a> on invalid input or allocation failure. </dd></dl>
+
+</div>
+</div>
+<a id="ga5c32bb7fc00b13bae01cbcf024fd33f1" name="ga5c32bb7fc00b13bae01cbcf024fd33f1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga5c32bb7fc00b13bae01cbcf024fd33f1">&#9670;&#160;</a></span>vm_value_map_values()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structvm__value__t.html">vm_value_t</a> vm_value_map_values </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structvm__value__t.html">vm_value_t</a> *</td>          <td class="paramname"><span class="paramname"><em>map</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Creates an array containing the values of a map. </p>
+<p>Values retain their original slot count. Nested collection handles are shared with the source. The iteration order is unspecified. Nonempty maps with zero-slot values are not supported. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the map and new array. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">map</td><td>Map value to read from. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new array, or <a class="el" href="group__vm__enums.html#gga207d08b1012e0b7db1081f714dae32a9ad28fb4fb471e1c29b31317800210043b" title="Unknown or unresolved value type.">VM_VALUE_TYPE_UNKNOWN</a> on invalid input, unsupported zero-slot values, or allocation failure. </dd></dl>
 
 </div>
 </div>

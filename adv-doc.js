@@ -20,9 +20,9 @@ println("answer: " + answer as string);
 import "closures.adv";
 
 var search = find_ceil_sqrt(73);
-println("Smallest n where n*n >= " + search.result.target as string + ": " + search.result.candidate as string);
-println("Candidate squared: " + search.result.square as string);
-println("Recursive calls: " + search.calls as string);
+println("smallest n where n*n >= " + search.result.target as string + ": " + search.result.candidate as string);
+println("candidate squared: " + search.result.square as string);
+println("recursive calls: " + search.calls as string);
 
 
 import "asm.adt";
@@ -43,6 +43,15 @@ function sum_points() {
 }
 
 sum_points();
+
+print("progress: ");
+var i = 0;
+while (i < 10) {
+    print(i as string);
+    i = i + 1;
+    wait 2000;
+}
+println("\nend");
 `,
     "asm.adt": `.header
     format: ADVT
@@ -214,7 +223,7 @@ function find_ceil_sqrt(target: int): SearchReport {
           "import", "native", "function", "struct", "var", "as", "or", "and", "not",
           "if", "else", "while", "yield", "wait", "return", "array", "map", "of",
           "get", "set", "length", "copy", "remove", "contains", "clear",
-          "sort", "lowerbound", "upperbound", "keys", "values"
+          "sort", "reverse", "lowerbound", "upperbound", "keys", "values"
         ],
         typeKeywords: ["bool", "int", "float", "string"],
         tokenizer: {
