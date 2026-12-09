@@ -587,9 +587,10 @@ void Analyzer::resolveTypes() {
             }
 
             if (leftSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE || rightSymbol->kind != ADV_SYMBOL_KIND_PRIMITIVE) {
-                // TODO: err
+                ctx.log<ADV_STATUS_E3033>(options, node->location, leftType, rightType);
                 return;
             }
+            
             const auto leftPrimitive = leftSymbol->primitive_type;
             const auto rightPrimitive = rightSymbol->primitive_type;
             const auto op = node->binary_expr.op;

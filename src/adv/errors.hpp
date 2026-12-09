@@ -101,7 +101,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3032) {
         str = fmt::format("Bitwise ops require 'int', but the types '{}' and '{}' are actually used", args...);
     } else if constexpr (Status == ADV_STATUS_E3033) {
-        str = fmt::format("TODO: free error code");
+        str = fmt::format("Unsupported '{}' and '{}' comparison", args...);
     } else if constexpr (Status == ADV_STATUS_E3034) {
         str = fmt::format("Condition must be a boolean expression, but the actual type is '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3035) {

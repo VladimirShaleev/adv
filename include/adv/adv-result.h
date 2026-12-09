@@ -83,7 +83,7 @@ typedef enum
     ADV_STATUS_E3030       = 3030, /**< Unary minus requires numeric operand ('int' or 'float'). */
     ADV_STATUS_E3031       = 3031, /**< Logical operations require 'bool'. */
     ADV_STATUS_E3032       = 3032, /**< Bitwise ops require 'int'. */
-    ADV_STATUS_E3033       = 3033, /**< TODO: free error code. */
+    ADV_STATUS_E3033       = 3033, /**< Unsupported array/map comparison. */
     ADV_STATUS_E3034       = 3034, /**< Condition must be a boolean expression. */
     ADV_STATUS_E3035       = 3035, /**< Return statement is not allowed outside of a function body. */
     ADV_STATUS_E3036       = 3036, /**< Condition in 'while' statement must evaluate to 'bool'. */
