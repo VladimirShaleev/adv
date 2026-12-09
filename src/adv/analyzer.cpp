@@ -717,12 +717,14 @@ void Analyzer::resolveTypes() {
                 node->resolved_type = symbolTable.lookupVoid();
                 return;
             }
-            if (node->unary_expr.op == Parser::token::SORT) {
+            if (node->unary_expr.op == Parser::token::SORT || node->unary_expr.op == Parser::token::REVERSE) {
+                const bool isSort = node->unary_expr.op == Parser::token::SORT;
+                const auto op = isSort ? "sort" : "reverse";
                 if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY) {
-                    ctx.log<ADV_STATUS_E3061>(options, node->location, "sort", typeHandle);
+                    ctx.log<ADV_STATUS_E3061>(options, node->location, op, typeHandle);
                     return;
                 }
-                if (!analyzer.isOrderableType(typeSymbol->type)) {
+                if (isSort && !analyzer.isOrderableType(typeSymbol->type)) {
                     ctx.log<ADV_STATUS_E3065>(options, node->location, "sort", typeSymbol->type);
                     return;
                 }

@@ -563,6 +563,10 @@ struct CodeGenVisitor {
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern(utils::BuiltinArraySort));
             break;
+        case Parser::token::REVERSE:
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern(utils::BuiltinArrayReverse));
+            break;
         default:
             break;
         }

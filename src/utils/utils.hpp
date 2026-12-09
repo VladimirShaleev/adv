@@ -157,6 +157,7 @@ inline constexpr std::string_view BuiltinCollectionClear = "__builtin_collection
 inline constexpr std::string_view BuiltinCollectionGet = "__builtin_collection_get";
 inline constexpr std::string_view BuiltinCollectionSet = "__builtin_collection_set";
 inline constexpr std::string_view BuiltinArraySort = "__builtin_array_sort";
+inline constexpr std::string_view BuiltinArrayReverse = "__builtin_array_reverse";
 inline constexpr std::string_view BuiltinArrayLowerbound = "__builtin_array_lowerbound";
 inline constexpr std::string_view BuiltinArrayUpperbound = "__builtin_array_upperbound";
 inline constexpr std::string_view BuiltinMapKeys = "__builtin_map_keys";

@@ -43,6 +43,15 @@ function sum_points() {
 }
 
 sum_points();
+
+print("progress: ");
+var i = 0;
+while (i < 10) {
+    print(i as string);
+    i = i + 1;
+    wait 2000;
+}
+println("\nend");
 `,
     "asm.adt": `.header
     format: ADVT
@@ -214,7 +223,7 @@ function find_ceil_sqrt(target: int): SearchReport {
           "import", "native", "function", "struct", "var", "as", "or", "and", "not",
           "if", "else", "while", "yield", "wait", "return", "array", "map", "of",
           "get", "set", "length", "copy", "remove", "contains", "clear",
-          "sort", "lowerbound", "upperbound", "keys", "values"
+          "sort", "reverse", "lowerbound", "upperbound", "keys", "values"
         ],
         typeKeywords: ["bool", "int", "float", "string"],
         tokenizer: {

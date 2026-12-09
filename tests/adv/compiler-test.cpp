@@ -770,6 +770,7 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
         "function get_points(): array Point { return points; }\n"
         "function make_point(): Point { var point: Point; return point; }\n"
         "numbers sort;\n"
+        "numbers reverse;\n"
         "bools sort; bool_structs sort;\n"
         "var bool_low = bools lowerbound true;\n"
         "var bool_high = bool_structs upperbound bool_item;\n"
@@ -812,6 +813,7 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
     adv_compilation_result_destroy(compilationResult);
 
     EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort"), std::string::npos);
+    EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_reverse"), std::string::npos);
     EXPECT_NE(output.find("push_global bools\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push_global bool_structs\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"),
@@ -847,11 +849,14 @@ TEST(Compiler, RejectsInvalidArraySortAndBounds) {
         "var dict: map string of int;\n"
         "dict sort;\n"
         "1 sort;\n"
+        "dict reverse;\n"
+        "1 reverse;\n"
         "var a = dict lowerbound 1;\n"
         "var b = 1 upperbound 1;\n"
         "var c = numbers lowerbound \"invalid\";\n"
         "var d = points upperbound other;\n"
-        "var e = numbers sort;\n";
+        "var e = numbers sort;\n"
+        "var f = numbers reverse;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -870,13 +875,13 @@ TEST(Compiler, RejectsInvalidArraySortAndBounds) {
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3061;
-    }), 4);
+    }), 6);
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3062;
     }), 2);
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
         return message.status == ADV_STATUS_E3063;
-    }), 1);
+    }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -888,6 +893,9 @@ TEST(Compiler, RejectsNonOrderableArrayElementTypes) {
         "var arrays: array array int;\n"
         "var maps: array map string of int;\n"
         "var item: Nested;\n"
+        "nested reverse;\n"
+        "arrays reverse;\n"
+        "maps reverse;\n"
         "nested sort;\n"
         "arrays sort;\n"
         "maps sort;\n"

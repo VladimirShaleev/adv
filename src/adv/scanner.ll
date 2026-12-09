@@ -52,6 +52,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "values"         { return token::VALUES; }
 "clear"          { return token::CLEAR; }
 "sort"           { return token::SORT; }
+"reverse"        { return token::REVERSE; }
 "lowerbound"     { return token::LOWERBOUND; }
 "upperbound"     { return token::UPPERBOUND; }
 "contains"       { return token::CONTAINS; }
