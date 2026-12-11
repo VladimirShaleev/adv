@@ -1076,4 +1076,62 @@ TEST(VM, PublicArrayBoundsReturnInsertionPositions) {
     EXPECT_EQ(vm_value_array_upperbound(vm, &records, target, 2), 2);
 }
 
+TEST(VM, ResumesThreadAfterInstructionBudgetIsExhausted) {
+    constexpr char sourceText[] = "native record();\nrecord();\nrecord();\n";
+    adv_source_t source{"thread-budget.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_thread_h> calls;
+    ASSERT_NE(
+        vm_register_native(
+            guard.vm,
+            "record",
+            [](vm_t, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
+                static_cast<std::vector<vm_thread_h>*>(data)->push_back(thread);
+            },
+            &calls)
+            .handle,
+        0);
+    vm_set_max_iterations_per_step(guard.vm, 1);
+
+    const auto script = vm_load_script_from_memory(
+        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    const auto firstThread = vm_run_thread(guard.vm, script);
+    const auto secondThread = vm_run_thread(guard.vm, script);
+    ASSERT_NE(firstThread.handle, 0);
+    ASSERT_NE(secondThread.handle, 0);
+
+    bool finished = false;
+    for (int i = 0; i < 512; ++i) {
+        if (!vm_tick(guard.vm, 16)) {
+            finished = true;
+            break;
+        }
+    }
+
+    EXPECT_TRUE(finished);
+    ASSERT_EQ(calls.size(), 4u);
+    EXPECT_EQ(calls[0].handle, firstThread.handle);
+    EXPECT_EQ(calls[1].handle, firstThread.handle);
+    EXPECT_EQ(calls[2].handle, secondThread.handle);
+    EXPECT_EQ(calls[3].handle, secondThread.handle);
+}
+
 } // namespace

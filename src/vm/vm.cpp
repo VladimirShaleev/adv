@@ -389,16 +389,28 @@ public:
     }
 
     [[nodiscard]] bool tick(vm_uint32_t elapsedMs) {
-        size_t iterations = 1;
-        size_t instructionsLimit = _maxIterationsPerStep;
-        while (iterations != 0) {
-            --iterations;
-            for (size_t i = 0; i < _threadHandles.size();) {
-                auto handle = _threadHandles[i++];
+        auto running = true;
+        auto instructionLimit = static_cast<size_t>(_maxIterationsPerStep);
+        auto startIndex = (size_t)0;
+        for (size_t i = 0; i < _threadHandles.size(); ++i) {
+            auto handle = _threadHandles[i];
+            auto thread = _threads.access(handle);
+            if (thread->state == VM_THREAD_STATE_WAITING && thread->waitTicks > 0) {
+                thread->waitTicks -= std::min(thread->waitTicks, elapsedMs);
+            }
+            if (handle == _threadResume) {
+                startIndex = i;
+            }
+        }
+        while (running) {
+            running = false;
+            auto limitReached = false;
+            for (size_t i = startIndex; i < _threadHandles.size();) {
+                const auto handle = _threadHandles[i++];
                 auto thread = _threads.access(handle);
                 if (thread->state == VM_THREAD_STATE_DEAD) {
                     for (size_t j = 0; j < _threadHandles.size(); ++j) {
-                        if (j != i) {
+                        if (j != i - 1) {
                             auto otherThread = _threads.access(_threadHandles[j]);
                             if (otherThread->waitThread == handle) {
                                 otherThread->waitThread = Undefined;
@@ -414,14 +426,12 @@ public:
                     continue;
                 }
                 if (thread->state == VM_THREAD_STATE_WAITING) {
-                    if (thread->waitTicks > 0) {
-                        thread->waitTicks -= std::min(thread->waitTicks, elapsedMs);
-                    }
                     if (thread->waitTicks == 0 && thread->waitThread == Undefined) {
                         thread->state = VM_THREAD_STATE_RUNNING;
                     } else if (
                         thread->waitThread != Undefined &&
-                        _threads.access(thread->waitThread)->state == VM_THREAD_STATE_DEAD) {
+                        (!_threads.contains(thread->waitThread) ||
+                         _threads.access(thread->waitThread)->state == VM_THREAD_STATE_DEAD)) {
                         thread->waitThread = Undefined;
                         thread->state = VM_THREAD_STATE_RUNNING;
                     } else {
@@ -429,8 +439,23 @@ public:
                     }
                 }
                 if (thread->state == VM_THREAD_STATE_RUNNING) {
-                    stepThread(thread, iterations, instructionsLimit);
+                    const auto result = stepThread(thread, instructionLimit);
+                    if (result == StepResult::DidWork) {
+                        running = true;
+                        _threadResume = Undefined;
+                    } else if (result == StepResult::InstructionLimitReached) {
+                        _threadResume = handle;
+                        limitReached = true;
+                        break;
+                    }
                 }
+            }
+            if (limitReached) {
+                break;
+            }
+            if (startIndex != 0) {
+                startIndex = 0;
+                running = true;
             }
         }
         for (auto handle : _threadHandles) {
@@ -445,19 +470,29 @@ private:
     static constexpr vm_uint32_t VM_CALL_GLOBAL_FLAG = 0x80000000;
     static constexpr vm_uint32_t VM_CALL_OFFSET_MASK = ~VM_CALL_GLOBAL_FLAG;
 
-    void stepThread(ScriptThread* thread, size_t& iterations, size_t& instructionsLimit) {
+    enum class StepResult {
+        NoWork,
+        DidWork,
+        InstructionLimitReached
+    };
+
+    [[nodiscard]] StepResult stepThread(ScriptThread* thread, size_t& instructionLimit) {
+        auto result = StepResult::NoWork;
         auto module = _moduleManager.getModule(thread->script);
         auto text = module->text();
         auto data = module->data();
-        while (thread->state == VM_THREAD_STATE_RUNNING && thread->instructionPos < text.size() &&
-               instructionsLimit != 0) {
+        while (thread->state == VM_THREAD_STATE_RUNNING && thread->instructionPos < text.size()) {
+            if (instructionLimit == 0) {
+                return StepResult::InstructionLimitReached;
+            }
+            --instructionLimit;
+            result = StepResult::DidWork;
             const auto logPos = thread->instructionPos;
             const auto log = [this, thread, logPos](vm_utf8_t message) {
                 if (_logger) {
                     _logger(this, _threads.handle(thread), logPos, message, _loggerData);
                 }
             };
-            --instructionsLimit;
             const auto opcode = static_cast<vm_opcode_t>(text[thread->instructionPos++]);
             switch (opcode) {
             case VM_OPCODE_NO_OPERATION:
@@ -471,8 +506,7 @@ private:
                     if (waitThread != Undefined) {
                         thread->state = VM_THREAD_STATE_WAITING;
                         thread->waitThread = waitThread;
-                        ++iterations;
-                        return;
+                        return result;
                     }
                 }
                 break;
@@ -763,7 +797,7 @@ private:
                 if (thread->frameCount == 0) {
                     log("It is not possible to return from the root");
                     thread->state = VM_THREAD_STATE_DEAD;
-                    return;
+                    return result;
                 }
                 const auto& activeFrame = thread->frames[thread->frameCount - 1];
                 std::array<vm_value_t, 0xFF> returnValues{};
@@ -771,7 +805,7 @@ private:
                     activeFrame.baseStackPos + activeFrame.returnCount > StackSize) {
                     log("Invalid function return stack state");
                     thread->state = VM_THREAD_STATE_DEAD;
-                    return;
+                    return result;
                 }
                 const auto returnBase = thread->stackPos - activeFrame.returnCount;
                 for (vm_uint32_t i = 0; i < activeFrame.returnCount; ++i) {
@@ -821,15 +855,16 @@ private:
             }
             case VM_OPCODE_HALT:
                 thread->state = VM_THREAD_STATE_DEAD;
-                return;
+                return result;
             default: {
                 const auto message = fmt::format("Unknown opcode {0:#x}", static_cast<int>(opcode));
                 log(message.c_str());
                 thread->state = VM_THREAD_STATE_DEAD;
-                return;
+                return result;
             }
             }
         }
+        return result;
     }
 
     template <typename Logger>
@@ -1050,6 +1085,7 @@ private:
     CollectionManager _collectionManager;
     ScriptThreadPool _threads;
     std::vector<vm_thread_h> _threadHandles;
+    vm_thread_h _threadResume{};
 
     std::vector<std::string> _importStrDirs{};
     std::vector<std::filesystem::path> _importDirs{};
