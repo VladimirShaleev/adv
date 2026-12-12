@@ -31,13 +31,7 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
 
     for (size_t i = 0; i < funCount; ++i) {
         const auto fun = utils::read<vm_script_export_func_t>(bytecode, i);
-        auto name = utils::readString(fun.name, data);
-        std::optional<vm_value_type_t> returnType = std::nullopt;
-        // TODO:
-        // if (fun.return_type >= VM_VALUE_TYPE_BOOL && fun.return_type <= VM_VALUE_TYPE_STRING) {
-        //     returnType = static_cast<vm_value_type_t>(fun.return_type);
-        // }
-        addGlobalFun(name, fun.param_count, script, fun.text_offset, returnType);
+        addGlobalFun(utils::readString(fun.name, data), script, fun.text_offset);
     }
 }
 
@@ -147,14 +141,9 @@ bool GlobalManager::materializeGlobalVar(std::string_view name, PendingVar& var)
     return true;
 }
 
-void GlobalManager::addGlobalFun(
-    std::string_view name,
-    vm_uint16_t paramCount,
-    vm_script_h script,
-    vm_uint32_t offset,
-    std::optional<vm_value_type_t> returnType) {
+void GlobalManager::addGlobalFun(std::string_view name, vm_script_h script, vm_uint32_t offset) {
     const auto str = _cache.pool.insert(name);
-    const auto _ = _funcs.emplace(str, script, offset, paramCount /* , returnType */);
+    const auto _ = _funcs.emplace(str, script, offset);
 }
 
 } // namespace vm

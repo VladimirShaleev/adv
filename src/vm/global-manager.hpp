@@ -18,8 +18,6 @@ public:
     struct Func {
         vm_script_h script;
         vm_uint32_t offset;
-        vm_uint16_t paramCount;
-        // std::optional<vm_value_type_t> returnType;
     };
 
     struct TypeRef {
@@ -61,12 +59,7 @@ private:
         std::vector<std::pair<std::string, vm_value_type_t>>& slots,
         std::vector<vm_string_h>& structureStack) const;
     [[nodiscard]] bool materializeGlobalVar(std::string_view name, PendingVar& var);
-    void addGlobalFun(
-        std::string_view name,
-        vm_uint16_t paramCount,
-        vm_script_h script,
-        vm_uint32_t offset,
-        std::optional<vm_value_type_t> returnType);
+    void addGlobalFun(std::string_view name, vm_script_h script, vm_uint32_t offset);
 
     Cache& _cache;
     std::unordered_map<vm_string_h, StructureLayout> _structures;
