@@ -180,6 +180,15 @@ public:
         return false;
     }
 
+    template <typename F>
+    void forEachOccupied(F&& visit) {
+        for (size_type i = 0; i < _capacity; ++i) {
+            if (const auto handle = _values[i].handle; handle != Undefined) {
+                visit(handle, _values[i].obj);
+            }
+        }
+    }
+
 private:
     void checkInit() const noexcept { assert(_values && "memory not allocated"); }
     void checkHandle(handle_type handle) const noexcept {

@@ -7,8 +7,11 @@ namespace vm {
 
 class NativeManager;
 
-class CollectionManager {
-public:
+struct Collection {
+    struct Handle {
+        vm_uint32_t handle;
+    };
+
     template <size_t N>
     using Page = std::array<vm_value_t, N>;
     using Map16 = std::unordered_map<vm_value_t, Page<16>>;
@@ -17,16 +20,16 @@ public:
     using Map128 = std::unordered_map<vm_value_t, Page<128>>;
     using Vector = std::vector<vm_value_t>;
 
-    struct Collection {
-        struct Handle {
-            vm_uint32_t handle;
-        };
+    vm_uint16_t itemSize{};
+    vm_uint8_t gcIteration{};
+    std::variant<Vector, Map16, Map32, Map64, Map128> data;
+};
 
-        vm_uint16_t itemSize{};
-        std::variant<Vector, Map16, Map32, Map64, Map128> data;
-    };
+using CollectionPool = utils::Pool<Collection, utils::StartWithOneIndex>;
 
-    explicit CollectionManager(Cache& cache) noexcept;
+class CollectionManager {
+public:
+    explicit CollectionManager(Cache& cache, const vm_uint8_t& gcIteration) noexcept;
 
     void registerBuiltins(NativeManager& nativeManager) noexcept;
 
@@ -49,6 +52,8 @@ public:
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
+
+    CollectionPool& collections() noexcept;
 
 private:
     [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
@@ -87,7 +92,8 @@ private:
     static void builtinNewMap(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
 
     Cache& _cache;
-    utils::Pool<Collection, utils::StartWithOneIndex> _collections;
+    const vm_uint8_t& _gcIteration;
+    CollectionPool _collections;
 };
 
 } // namespace vm

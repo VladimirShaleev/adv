@@ -252,12 +252,13 @@ typedef void
 
 /**
  * @brief     VM logging callback.
- * @details   Called when the VM reports a runtime diagnostic while executing
- *            a thread.
+ * @details   Called when the VM reports a runtime diagnostic, including
+ *            garbage collection failures.
  * @param[in] vm Active VM instance.
- * @param[in] thread Thread that produced the diagnostic.
+ * @param[in] thread Thread that produced the diagnostic, or an invalid
+ *            handle for a garbage collection failure.
  * @param[in] instruction_pos Bytecode position of the instruction that
- *            produced the diagnostic.
+ *            produced the diagnostic, or zero for a garbage collection failure.
  * @param[in] message UTF-8 diagnostic message.
  * @param[in] data User data associated with the logger.
  * @see       ::vm_get_logger
@@ -333,7 +334,10 @@ vm_destroy(vm_t vm);
 /**
  * @brief     Advances the VM execution loop.
  * @details   Processes pending work for the VM and advances time-based waits
- *            by the specified elapsed time.
+ *            by the specified elapsed time. Garbage collection may run after
+ *            the tick, on a worker thread by default. Collection values may
+ *            only be used during a native callback; retaining them across
+ *            callbacks or ticks is not supported.
  * @param[in] vm VM instance to advance.
  * @param[in] elapsed_ms Elapsed time in milliseconds to apply to VM timers.
  * @return    *FALSE*, if no threads remain running after the call
@@ -691,7 +695,7 @@ vm_value_collection_get_keys(vm_t vm,
  * @details    Copies @p item_slots flattened VM slots into the position
  *             identified by @p key. @p item_slots must match the collection's
  *             item size. For arrays, a non-negative integer key selects the
- *             array index; for maps, it selects the map key.
+ *             array index; map keys must be bool, int, float, or string.
  * @param[in]  vm VM instance that owns the collection.
  * @param[in]  collection Array or map value to modify.
  * @param[in]  key Array index or map key.
@@ -929,6 +933,50 @@ vm_get_max_iterations_per_step(vm_t vm);
 VM_API void
 vm_set_max_iterations_per_step(vm_t vm,
                                vm_uint32_t max_iterations);
+
+/**
+ * @brief Gets the minimum interval between garbage collections, in milliseconds.
+ * @details The interval is measured using a monotonic clock from the end of the
+ *          previous collection. The default is 1000 ms.
+ * @param[in] vm VM instance to query.
+ * @return Collection interval in milliseconds.
+ * @ingroup vm_functions
+ */
+VM_API vm_uint32_t
+vm_get_gc_interval(vm_t vm);
+
+/**
+ * @brief Sets the minimum interval between garbage collections.
+ * @details A value of zero starts a new collection after every eligible tick.
+ *          A pending sweep is completed before starting the next collection.
+ * @param[in] vm VM instance to update.
+ * @param[in] interval_ms Interval in milliseconds.
+ * @ingroup vm_functions
+ */
+VM_API void
+vm_set_gc_interval(vm_t vm,
+                   vm_uint32_t interval_ms);
+
+/**
+ * @brief Gets whether garbage collection uses a worker thread.
+ * @param[in] vm VM instance to query.
+ * @return Nonzero if collection runs on a worker.
+ * @ingroup vm_functions
+ */
+VM_API vm_bool_t
+vm_get_gc_multithreaded(vm_t vm);
+
+/**
+ * @brief Selects worker-thread or synchronous garbage collection.
+ * @details The change takes effect when the next collection starts. Collection
+ *          on a worker is enabled by default on native builds.
+ * @param[in] vm VM instance to update.
+ * @param[in] enabled Nonzero to use a worker thread.
+ * @ingroup vm_functions
+ */
+VM_API void
+vm_set_gc_multithreaded(vm_t vm,
+                        vm_bool_t enabled);
 
 /**
  * @brief      Retrieves the VM logging callback.

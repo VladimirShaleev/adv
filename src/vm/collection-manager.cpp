@@ -3,7 +3,8 @@
 
 namespace vm {
 
-CollectionManager::CollectionManager(Cache& cache) noexcept : _cache(cache) {}
+CollectionManager::CollectionManager(Cache& cache, const vm_uint8_t& gcIteration) noexcept
+    : _cache(cache), _gcIteration(gcIteration) {}
 
 void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept {
     auto _ = nativeManager.registerFunc(utils::BuiltinCollectionContains, builtinCollectionContains, this);
@@ -34,7 +35,7 @@ bool CollectionManager::contains(Collection::Handle handle, const vm_value_t& ke
     std::visit(
         [&](auto& data) {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<CollectionType, Vector>) {
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
                     const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
                     const auto end = offset + collection->itemSize;
@@ -56,7 +57,7 @@ bool CollectionManager::remove(Collection::Handle handle, const vm_value_t& key)
     std::visit(
         [&](auto& data) {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<CollectionType, Vector>) {
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
                     const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
                     const auto end = offset + collection->itemSize;
@@ -81,7 +82,7 @@ vm_sint32_t CollectionManager::length(Collection::Handle handle) const noexcept 
     return std::visit(
         [itemSize = collection->itemSize](const auto& data) -> vm_sint32_t {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<CollectionType, Vector>) {
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 return itemSize == 0 ? 0 : static_cast<vm_sint32_t>(data.size() / itemSize);
             } else {
                 return static_cast<vm_sint32_t>(data.size());
@@ -95,10 +96,11 @@ void CollectionManager::clear(Collection::Handle handle) noexcept {
     std::visit([](auto& data) { data.clear(); }, collection->data);
 }
 
-CollectionManager::Collection::Handle CollectionManager::copy(Collection::Handle handle) {
+Collection::Handle CollectionManager::copy(Collection::Handle handle) {
     auto source = *_collections.access(handle);
     auto [copyHandle, destination] = _collections.obtainAndAccess();
     *destination = std::move(source);
+    destination->gcIteration = _gcIteration;
     return copyHandle;
 }
 
@@ -109,7 +111,7 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
     }
 
     const auto sourceCollection = _collections.access(handle);
-    const auto source = std::get_if<Vector>(&sourceCollection->data);
+    const auto source = std::get_if<Collection::Vector>(&sourceCollection->data);
     if (!source) {
         return Undefined;
     }
@@ -123,10 +125,11 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
     const auto startSlot = static_cast<uint64_t>(startItem) * itemSize;
     const auto slotCount = static_cast<uint64_t>(itemCount) * itemSize;
     const auto first = source->begin() + static_cast<size_t>(startSlot);
-    Vector sliced(first, first + static_cast<size_t>(slotCount));
+    Collection::Vector sliced(first, first + static_cast<size_t>(slotCount));
 
     auto [sliceHandle, destination] = _collections.obtainAndAccess();
     destination->itemSize = itemSize;
+    destination->gcIteration = _gcIteration;
     destination->data = std::move(sliced);
     return {sliceHandle.handle};
 }
@@ -138,7 +141,7 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
     }
 
     auto collection = _collections.access(handle);
-    auto items = std::get_if<Vector>(&collection->data);
+    auto items = std::get_if<Collection::Vector>(&collection->data);
     if (!items) {
         return false;
     }
@@ -179,7 +182,7 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
             return lhsIndex < rhsIndex;
         });
 
-        Vector sorted;
+        Collection::Vector sorted;
         sorted.reserve(items->size());
         for (const auto index : order) {
             const auto first = items->begin() + static_cast<ptrdiff_t>(index * itemSize);
@@ -199,7 +202,7 @@ bool CollectionManager::reverseArray(vm_array_h array) noexcept {
     }
 
     auto collection = _collections.access(handle);
-    auto items = std::get_if<Vector>(&collection->data);
+    auto items = std::get_if<Collection::Vector>(&collection->data);
     if (!items) {
         return false;
     }
@@ -229,7 +232,7 @@ vm_sint32_t CollectionManager::arrayBound(
     }
 
     const auto collection = _collections.access(handle);
-    const auto items = std::get_if<Vector>(&collection->data);
+    const auto items = std::get_if<Collection::Vector>(&collection->data);
     if (!items) {
         return -1;
     }
@@ -283,7 +286,7 @@ const vm_value_t* CollectionManager::get(Collection::Handle handle, const vm_val
     std::visit(
         [&](auto& data) {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<CollectionType, Vector>) {
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
                     const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
                     const auto end = offset + collection->itemSize;
@@ -315,7 +318,7 @@ CollectionManager::getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint3
     return std::visit(
         [&](const auto& data) -> vm_uint32_t {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<CollectionType, Vector>) {
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 return 0;
             } else {
                 if (keyCapacity < data.size()) {
@@ -341,7 +344,7 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
         std::visit(
             [&](auto& data) {
                 using CollectionType = std::decay_t<decltype(data)>;
-                if constexpr (std::is_same_v<CollectionType, Vector>) {
+                if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                     if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
                         const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
                         const auto end = offset + collection->itemSize;
@@ -353,9 +356,11 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                         }
                     }
                 } else {
-                    using PageType = std::decay_t<decltype(data[vm_value_t{}])>;
-                    auto [it, _] = data.emplace(key, PageType{});
-                    dest = it->second.data();
+                    if (key.type > VM_VALUE_TYPE_UNKNOWN && key.type < utils::PrimitiveCount) {
+                        using PageType = std::decay_t<decltype(data[vm_value_t{}])>;
+                        auto [it, _] = data.emplace(key, PageType{});
+                        dest = it->second.data();
+                    }
                 }
             },
             collection->data);
@@ -375,18 +380,18 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
         return Undefined;
     }
     const auto source = _collections.access(handle);
-    if (std::holds_alternative<Vector>(source->data)) {
+    if (std::holds_alternative<Collection::Vector>(source->data)) {
         return Undefined;
     }
     if (!keys && source->itemSize == 0 && length(handle) != 0) {
         return Undefined;
     }
     const auto itemSize = keys ? vm_uint16_t{1} : source->itemSize;
-    Vector items;
+    Collection::Vector items;
     std::visit(
         [&](const auto& data) {
             using CollectionType = std::decay_t<decltype(data)>;
-            if constexpr (!std::is_same_v<CollectionType, Vector>) {
+            if constexpr (!std::is_same_v<CollectionType, Collection::Vector>) {
                 for (const auto& [key, value] : data) {
                     if (keys) {
                         items.push_back(key);
@@ -399,6 +404,7 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
         source->data);
     auto [arrayHandle, destination] = _collections.obtainAndAccess();
     destination->itemSize = itemSize;
+    destination->gcIteration = _gcIteration;
     destination->data = std::move(items);
     return {arrayHandle.handle};
 }
@@ -406,7 +412,8 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
 vm_array_h CollectionManager::newArray(vm_uint16_t itemSize) noexcept {
     auto [handle, collection] = _collections.obtainAndAccess();
     collection->itemSize = itemSize;
-    collection->data = Vector{};
+    collection->gcIteration = _gcIteration;
+    collection->data = Collection::Vector{};
     return {handle.handle};
 }
 
@@ -420,18 +427,19 @@ vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
 
     auto [handle, collection] = _collections.obtainAndAccess();
     collection->itemSize = itemSize;
+    collection->gcIteration = _gcIteration;
     switch (pageSize) {
     case 16:
-        collection->data = Map16{};
+        collection->data = Collection::Map16{};
         break;
     case 32:
-        collection->data = Map32{};
+        collection->data = Collection::Map32{};
         break;
     case 64:
-        collection->data = Map64{};
+        collection->data = Collection::Map64{};
         break;
     case 128:
-        collection->data = Map128{};
+        collection->data = Collection::Map128{};
         break;
     default:
         assert(!"unreachable code");
@@ -443,6 +451,8 @@ vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
 vm_uint16_t CollectionManager::getItemSize(Collection::Handle handle) const noexcept {
     return _collections.access(handle)->itemSize;
 }
+
+CollectionPool& CollectionManager::collections() noexcept { return _collections; }
 
 int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
     if (lhs.type != rhs.type) {

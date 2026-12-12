@@ -49,6 +49,7 @@ public:
     [[nodiscard]] FuncSlot resolveFunc(std::string_view name) const noexcept;
 
     void setVar(VarSlot slot, const vm_value_t& value) noexcept;
+    [[nodiscard]] std::span<const vm_value_t> vars() const noexcept;
     [[nodiscard]] const vm_value_t& getVar(VarSlot slot) const noexcept;
     [[nodiscard]] const Func& getFunc(FuncSlot slot) const noexcept;
 

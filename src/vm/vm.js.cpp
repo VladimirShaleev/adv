@@ -110,6 +110,14 @@ public:
         vm_set_max_iterations_per_step(_vm, maxIterations);
     }
 
+    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept { return vm_get_gc_interval(_vm); }
+
+    void setGcInterval(vm_uint32_t interval) noexcept { vm_set_gc_interval(_vm, interval); }
+
+    [[nodiscard]] bool getGcMultithreaded() const noexcept { return vm_get_gc_multithreaded(_vm) != 0; }
+
+    void setGcMultithreaded(bool enabled) noexcept { vm_set_gc_multithreaded(_vm, enabled); }
+
     [[nodiscard]] LoggerCallback getLogger() const noexcept { return _logger; }
 
     void setLogger(LoggerCallback callback) {
@@ -499,5 +507,7 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
         .function("unregisterNative(native)", &VM::unregisterNative)
         .property("importer", &VM::getImporter, &VM::setImporter)
         .property("maxIterationsPerStep", &VM::getMaxIterationsPerStep, &VM::setMaxIterationsPerStep)
+        .property("gcInterval", &VM::getGcInterval, &VM::setGcInterval)
+        .property("gcMultithreaded", &VM::getGcMultithreaded, &VM::setGcMultithreaded)
         .property("logger", &VM::getLogger, &VM::setLogger);
 }

@@ -1,9 +1,11 @@
 #include "collection-manager.hpp"
+#include "garbage-collector.hpp"
 #include "global-manager.hpp"
 #include "module-manager.hpp"
 #include "native-manager.hpp"
 #include "operations.hpp"
 #include "script.hpp"
+#include "sources.hpp"
 #include "type-conversion.hpp"
 
 using namespace std::literals;
@@ -14,7 +16,10 @@ namespace vm {
 
 class VM final : public _vm {
 public:
-    VM() : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache), _collectionManager(_cache) {
+    VM()
+        : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache),
+          _collectionManager(_cache, _garbageCollector.iteration()) {
+        _garbageCollector.initialize(_globalManager, _collectionManager.collections(), _threads, _threadHandles);
         _cache.strTrue = _cache.pool.insert("true");
         _cache.strFalse = _cache.pool.insert("false");
         for (size_t i = 0; i < _cache.strInts.size(); ++i) {
@@ -24,6 +29,11 @@ public:
         auto __ = _nativeManager.registerFunc("print", nativePrint, this);
         auto ___ = _nativeManager.registerFunc("println", nativePrintLn, this);
         _collectionManager.registerBuiltins(_nativeManager);
+    }
+
+    ~VM() {
+        _garbageCollector.shutdown();
+        _garbageCollector.reportFailure(this, _logger, _loggerData);
     }
 
     [[nodiscard]] vm_script_h loadScript(vm_script_h script, bool forceLoad) noexcept {
@@ -37,6 +47,7 @@ public:
     }
 
     [[nodiscard]] vm_script_h loadScriptFromMemory(std::span<const vm_char_t> code) noexcept {
+        auto lock = _garbageCollector.lock();
         try {
             auto [script, loaded] = _moduleManager.loadScript(code);
             return loadScript(script, loaded);
@@ -45,8 +56,9 @@ public:
         }
     }
 
-#if !defined(__EMSCRIPTEN__)
+#ifndef VM_PLATFORM_WEB
     [[nodiscard]] vm_script_h loadScriptFromFile(vm_utf8_t file) noexcept {
+        auto lock = _garbageCollector.lock();
         try {
             auto [script, loaded] = _moduleManager.loadScript(file, _importDirs);
             return loadScript(script, loaded);
@@ -57,6 +69,7 @@ public:
 #endif
 
     [[nodiscard]] vm_thread_h createThread(vm_script_h script) noexcept {
+        auto lock = _garbageCollector.lock();
         try {
             if (auto scriptPtr = _moduleManager.getModule(script)) {
                 auto [handle, thread] = _threads.obtainAndAccess();
@@ -74,12 +87,14 @@ public:
     }
 
     void destroyThread(vm_thread_h thread) noexcept {
+        auto lock = _garbageCollector.lock();
         if (_threads.contains(thread)) {
             _threads.access(thread)->state = VM_THREAD_STATE_DEAD;
         }
     }
 
     [[nodiscard]] vm_thread_state_t getThreadState(vm_thread_h thread) const noexcept {
+        auto lock = _garbageCollector.lock();
         return _threads.contains(thread) ? _threads.access(thread)->state : VM_THREAD_STATE_DEAD;
     }
 
@@ -133,7 +148,7 @@ public:
 
     [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             return _collectionManager.isValidHandle(handle) && _collectionManager.contains(handle, key);
         }
@@ -142,7 +157,7 @@ public:
 
     [[nodiscard]] bool collectionRemove(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             return _collectionManager.isValidHandle(handle) && _collectionManager.remove(handle, key);
         }
@@ -151,7 +166,7 @@ public:
 
     [[nodiscard]] vm_uint32_t collectionLength(const vm_value_t& collection) const noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 return _collectionManager.length(handle);
@@ -162,7 +177,7 @@ public:
 
     void collectionClear(const vm_value_t& collection) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 _collectionManager.clear(handle);
@@ -172,7 +187,7 @@ public:
 
     [[nodiscard]] vm_value_t collectionCopy(const vm_value_t& collection) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 try {
@@ -240,7 +255,7 @@ public:
     [[nodiscard]] vm_uint16_t collectionGet(
         const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
@@ -262,7 +277,7 @@ public:
     [[nodiscard]] vm_uint16_t collectionSet(
         const vm_value_t& collection, const vm_value_t& key, const vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const CollectionManager::Collection::Handle handle{
+            const Collection::Handle handle{
                 collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
@@ -371,6 +386,14 @@ public:
 
     void setMaxIterationsPerStep(vm_uint32_t maxIterations) noexcept { _maxIterationsPerStep = maxIterations; }
 
+    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept { return _garbageCollector.interval(); }
+
+    void setGcInterval(vm_uint32_t intervalMs) noexcept { _garbageCollector.setInterval(intervalMs); }
+
+    [[nodiscard]] bool isGcMultithreaded() const noexcept { return _garbageCollector.multithreaded(); }
+
+    void setGcMultithreaded(bool enabled) noexcept { _garbageCollector.setMultithreaded(enabled); }
+
     [[nodiscard]] vm_logger_callback_t getLogger(vm_data_t* data) {
         if (data) {
             *data = _loggerData;
@@ -389,6 +412,11 @@ public:
     }
 
     [[nodiscard]] bool tick(vm_uint32_t elapsedMs) {
+        auto lock = _garbageCollector.lock();
+        if (_garbageCollector.failed()) {
+            _garbageCollector.reportFailure(this, _logger, _loggerData);
+            return false;
+        }
         auto running = true;
         auto instructionLimit = static_cast<size_t>(_maxIterationsPerStep);
         auto startIndex = (size_t)0;
@@ -458,12 +486,18 @@ public:
                 running = true;
             }
         }
+        bool hasLiveThreads = false;
         for (auto handle : _threadHandles) {
             if (_threads.access(handle)->state != VM_THREAD_STATE_DEAD) {
-                return true;
+                hasLiveThreads = true;
+                break;
             }
         }
-        return false;
+        if (!_garbageCollector.run()) {
+            _garbageCollector.reportFailure(this, _logger, _loggerData);
+            return false;
+        }
+        return hasLiveThreads;
     }
 
 private:
@@ -720,10 +754,17 @@ private:
                 const auto params = text[thread->instructionPos++];
                 const auto rets = text[thread->instructionPos++];
                 auto& frame = thread->frames[thread->frameCount - 1];
+                if (thread->stackPos > StackSize || params > thread->stackPos || slots < params ||
+                    slots - params > StackSize - thread->stackPos) {
+                    log("Invalid function frame stack state");
+                    thread->state = VM_THREAD_STATE_DEAD;
+                    return result;
+                }
                 frame.argCount = params;
                 frame.baseStackPos -= params;
                 frame.returnCount = rets;
                 frame.lexicalDepth = depth;
+                std::fill_n(thread->stack + thread->stackPos, slots - params, vm_value_t{});
                 thread->stackPos += slots - params;
                 if (depth == 0) {
                     frame.staticFrameIndex = 0;
@@ -904,7 +945,7 @@ private:
                 }
             }
         }
-#if !defined(__EMSCRIPTEN__)
+#ifndef VM_PLATFORM_WEB
         if (script == Undefined) {
             script = loadScriptFromFile(moduleName.data());
         }
@@ -1082,6 +1123,7 @@ private:
     ModuleManager _moduleManager;
     GlobalManager _globalManager;
     NativeManager _nativeManager;
+    GarbageCollector _garbageCollector;
     CollectionManager _collectionManager;
     ScriptThreadPool _threads;
     std::vector<vm_thread_h> _threadHandles;
@@ -1318,7 +1360,7 @@ void vm_destroy(vm_t vm) {
 vm_bool_t vm_tick(vm_t vm, vm_uint32_t elapsed_ms) { return vm ? (vm->as<vm::VM>()->tick(elapsed_ms) ? 1 : 0) : 0; }
 
 vm_script_h vm_load_script_from_file(vm_t vm, vm_utf8_t file) {
-#if defined(__EMSCRIPTEN__)
+#ifdef VM_PLATFORM_WEB
     (void)vm;
     (void)file;
     return Undefined;
@@ -1529,6 +1571,22 @@ vm_uint32_t vm_get_max_iterations_per_step(vm_t vm) { return vm ? vm->as<vm::VM>
 void vm_set_max_iterations_per_step(vm_t vm, vm_uint32_t max_iterations) {
     if (vm) {
         vm->as<vm::VM>()->setMaxIterationsPerStep(max_iterations);
+    }
+}
+
+vm_uint32_t vm_get_gc_interval(vm_t vm) { return vm ? vm->as<vm::VM>()->getGcInterval() : 0; }
+
+void vm_set_gc_interval(vm_t vm, vm_uint32_t interval_ms) {
+    if (vm) {
+        vm->as<vm::VM>()->setGcInterval(interval_ms);
+    }
+}
+
+vm_bool_t vm_get_gc_multithreaded(vm_t vm) { return vm && vm->as<vm::VM>()->isGcMultithreaded(); }
+
+void vm_set_gc_multithreaded(vm_t vm, vm_bool_t enabled) {
+    if (vm) {
+        vm->as<vm::VM>()->setGcMultithreaded(enabled != 0);
     }
 }
 

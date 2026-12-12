@@ -66,6 +66,8 @@ public:
 
     [[nodiscard]] UTILS_FORCE_INLINE bool contains(const K& key) const noexcept { return find(key).first != Undefined; }
 
+    [[nodiscard]] std::span<const V> values() const noexcept { return _values; }
+
 private:
     using KeyEntry = std::pair<K, decltype(H::handle)>;
 

@@ -81,6 +81,8 @@ GlobalManager::FuncSlot GlobalManager::resolveFunc(std::string_view name) const 
 
 void GlobalManager::setVar(VarSlot slot, const vm_value_t& value) noexcept { *_vars.get(slot) = value; }
 
+std::span<const vm_value_t> GlobalManager::vars() const noexcept { return _vars.values(); }
+
 const vm_value_t& GlobalManager::getVar(VarSlot slot) const noexcept { return *_vars.get(slot); }
 
 const GlobalManager::Func& GlobalManager::getFunc(FuncSlot slot) const noexcept { return *_funcs.get(slot); }
