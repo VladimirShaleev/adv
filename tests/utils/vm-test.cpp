@@ -249,8 +249,11 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
     const auto createdBetweenTicks = collections.newArray(1);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = createdBetweenTicks};
     collector.setInterval(std::numeric_limits<vm_uint32_t>::max());
+#ifdef ADV_GC_MULTITHREADED
     collector.setMultithreaded(true);
+#endif
     ASSERT_TRUE(collector.run());
+#ifdef ADV_GC_MULTITHREADED
     for (int i = 0; i < 1000; ++i) {
         {
             const auto guard = collector.lock();
@@ -260,7 +263,8 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    const auto guard = collector.lock();
+#endif
+    [[maybe_unused]] const auto guard = collector.lock();
     EXPECT_EQ(collector.iteration(), 1);
     EXPECT_FALSE(collections.isValidHandle({garbage.handle}));
     EXPECT_TRUE(collections.isValidHandle({live.handle}));
@@ -276,6 +280,7 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
     EXPECT_TRUE(collections.isValidHandle({createdBetweenTicks.handle}));
 }
 
+#ifdef ADV_GC_MULTITHREADED
 TEST(VM, GarbageCollectionRunsBetweenTicksWithNativeCallbacks) {
     vm_t vm{};
     ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
@@ -315,6 +320,37 @@ TEST(VM, GarbageCollectionRunsBetweenTicksWithNativeCallbacks) {
     }
     EXPECT_EQ(result.calls, 100);
     EXPECT_TRUE(result.reused);
+}
+#endif
+
+TEST(VM, GarbageCollectionWorkerSetting) {
+    vm_t vm{};
+    ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
+    deferred(vm_destroy(vm));
+    std::string message;
+    vm_set_logger(
+        vm,
+        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) {
+            *static_cast<std::string*>(data) = text;
+        },
+        &message);
+    vm_set_gc_multithreaded(vm, false);
+    EXPECT_FALSE(vm_get_gc_multithreaded(vm));
+    vm_set_gc_multithreaded(vm, true);
+#ifdef ADV_GC_MULTITHREADED
+    EXPECT_TRUE(vm_get_gc_multithreaded(vm));
+    EXPECT_TRUE(message.empty());
+#else
+    EXPECT_FALSE(vm_get_gc_multithreaded(vm));
+    EXPECT_EQ(message, "Multithreaded garbage collection is not available in this build");
+    vm_set_gc_interval(vm, 0);
+    vm_set_max_iterations_per_step(vm, 1);
+    const auto script = loadSchedulerScript(vm, "gc_disabled_worker", "again:\njump again\n");
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(vm, script).handle, 0);
+    EXPECT_TRUE(vm_tick(vm, 0));
+    EXPECT_TRUE(vm_tick(vm, 0));
+#endif
 }
 
 TEST(VM, SynchronousGarbageCollectionSweepsAfterTheNextTick) {

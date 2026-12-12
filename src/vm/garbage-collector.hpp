@@ -5,7 +5,11 @@
 #include "global-manager.hpp"
 #include "script.hpp"
 
+#ifdef ADV_GC_MULTITHREADED
 #include <condition_variable>
+#include <mutex>
+#include <thread>
+#endif
 
 namespace vm {
 
@@ -19,22 +23,27 @@ public:
         const ScriptThreadPool& threads,
         const std::vector<vm_thread_h>& threadHandles) noexcept;
 
-    [[nodiscard]] std::lock_guard<std::recursive_mutex> lock() const { return std::lock_guard{_mutex}; }
+    [[nodiscard]] auto lock() const {
+#ifdef ADV_GC_MULTITHREADED
+        return std::lock_guard{_mutex};
+#else
+        return 0;
+#endif
+    }
 
     [[nodiscard]] bool run();
-
     void shutdown();
 
-    [[nodiscard]] vm_uint32_t interval() const noexcept { return _intervalMs; }
-    void setInterval(vm_uint32_t intervalMs) noexcept { _intervalMs = intervalMs; }
+    [[nodiscard]] vm_uint32_t interval() const noexcept;
+    void setInterval(vm_uint32_t intervalMs) noexcept;
 
-    [[nodiscard]] bool multithreaded() const noexcept { return _multithreaded; }
-    void setMultithreaded(bool enabled) noexcept { _multithreaded = enabled; }
+    [[nodiscard]] bool multithreaded() const noexcept;
+    bool setMultithreaded(bool enabled) noexcept;
 
-    [[nodiscard]] bool failed() const noexcept { return _failed; }
+    [[nodiscard]] bool failed() const noexcept;
     void reportFailure(vm_t vm, vm_logger_callback_t logger, vm_data_t data);
 
-    [[nodiscard]] const vm_uint8_t& iteration() const noexcept { return _iteration; }
+    [[nodiscard]] const vm_uint8_t& iteration() const noexcept;
 
 private:
     enum class State : vm_uint8_t {
@@ -50,31 +59,33 @@ private:
         std::span<const vm_thread_h> threadHandles) noexcept;
     void sweep(CollectionPool& collections) noexcept;
     void advance();
+    void enqueue(const vm_value_t& value, CollectionPool& collections);
+
+#ifdef ADV_GC_MULTITHREADED
     bool startWorker() noexcept;
     void workerLoop();
-    void enqueue(const vm_value_t& value, CollectionPool& collections);
+#endif
 
     const GlobalManager* _globals{};
     CollectionPool* _collections{};
     const ScriptThreadPool* _threads{};
     const std::vector<vm_thread_h>* _threadHandles{};
-    mutable std::recursive_mutex _mutex;
-    std::condition_variable_any _cv;
-    std::thread _worker;
     std::chrono::steady_clock::time_point _lastGc{std::chrono::steady_clock::now()};
     vm_uint32_t _intervalMs{1000};
-#ifdef VM_PLATFORM_WEB
-    bool _multithreaded{false};
-#else
-    bool _multithreaded{true};
-#endif
     State _state{State::Idle};
-    bool _pending{};
-    bool _stop{};
     bool _failed{};
     bool _failureReported{};
     vm_uint8_t _iteration{};
     std::vector<Collection::Handle> _queue;
+    
+#ifdef ADV_GC_MULTITHREADED
+    mutable std::recursive_mutex _mutex;
+    std::condition_variable_any _cv;
+    std::thread _worker;
+    bool _pending{};
+    bool _stop{};
+    bool _multithreaded{true};
+#endif
 };
 
 } // namespace vm

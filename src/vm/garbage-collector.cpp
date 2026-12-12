@@ -15,7 +15,37 @@ void GarbageCollector::initialize(
     _threadHandles = &threadHandles;
 }
 
+bool GarbageCollector::run() {
+#ifdef ADV_GC_MULTITHREADED
+    std::unique_lock guard(_mutex);
+#endif
+    assert(_globals && _collections && _threads && _threadHandles);
+    if (_failed) {
+        return false;
+    }
+#ifdef ADV_GC_MULTITHREADED
+    if (_pending) {
+        return true;
+    }
+#endif
+    const bool due =
+        _state == State::Sweep || std::chrono::steady_clock::now() - _lastGc >= std::chrono::milliseconds(_intervalMs);
+    if (!due) {
+        return true;
+    }
+#ifdef ADV_GC_MULTITHREADED
+    if (_multithreaded && startWorker()) {
+        _pending = true;
+        _cv.notify_one();
+        return true;
+    }
+#endif
+    advance();
+    return !_failed;
+}
+
 void GarbageCollector::shutdown() {
+#ifdef ADV_GC_MULTITHREADED
     {
         std::lock_guard guard(_mutex);
         _stop = true;
@@ -24,7 +54,32 @@ void GarbageCollector::shutdown() {
     if (_worker.joinable()) {
         _worker.join();
     }
+#endif
 }
+
+vm_uint32_t GarbageCollector::interval() const noexcept { return _intervalMs; }
+
+void GarbageCollector::setInterval(vm_uint32_t intervalMs) noexcept { _intervalMs = intervalMs; }
+
+bool GarbageCollector::multithreaded() const noexcept {
+#ifdef ADV_GC_MULTITHREADED
+    return _multithreaded;
+#else
+    return false;
+#endif
+}
+
+bool GarbageCollector::setMultithreaded(bool enabled) noexcept {
+#ifdef ADV_GC_MULTITHREADED
+    _multithreaded = enabled;
+    return true;
+#else
+    return !enabled;
+#endif
+}
+
+bool GarbageCollector::failed() const noexcept { return _failed; }
+
 void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_data_t data) {
     if (_failed && !_failureReported) {
         _failureReported = true;
@@ -34,66 +89,8 @@ void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_da
     }
 }
 
-bool GarbageCollector::run() {
-    std::unique_lock guard(_mutex);
-    assert(_globals && _collections && _threads && _threadHandles);
-    if (_failed) {
-        return false;
-    }
-    if (_pending) {
-        return true;
-    }
-    const bool due = _state == State::Sweep ||
-        std::chrono::steady_clock::now() - _lastGc >= std::chrono::milliseconds(_intervalMs);
-    if (!due) {
-        return true;
-    }
-    if (_multithreaded && startWorker()) {
-        _pending = true;
-        _cv.notify_one();
-        return true;
-    }
-    advance();
-    return !_failed;
-}
+const vm_uint8_t& GarbageCollector::iteration() const noexcept { return _iteration; }
 
-bool GarbageCollector::startWorker() noexcept {
-    if (_worker.joinable()) {
-        return true;
-    }
-    try {
-        _worker = std::thread([this] { workerLoop(); });
-    } catch (const std::system_error&) {
-        return false;
-    } catch (const std::bad_alloc&) {
-        return false;
-    }
-    return true;
-}
-
-void GarbageCollector::workerLoop() {
-    std::unique_lock guard(_mutex);
-    for (;;) {
-        _cv.wait(guard, [this] { return _stop || _pending; });
-        if (_pending) {
-            advance();
-            _pending = false;
-        }
-        if (_stop) {
-            return;
-        }
-    }
-}
-
-void GarbageCollector::advance() {
-    if (_state == State::Sweep) {
-        sweep(*_collections);
-    } else if (mark(*_globals, *_collections, *_threads, *_threadHandles)) {
-        _state = State::Sweep;
-    } else {
-        _failed = true;
-    }
-}
 bool GarbageCollector::mark(
     const GlobalManager& globals,
     CollectionPool& collections,
@@ -144,6 +141,26 @@ bool GarbageCollector::mark(
     return true;
 }
 
+void GarbageCollector::sweep(CollectionPool& collections) noexcept {
+    collections.forEachOccupied([&](auto handle, const auto& collection) {
+        if (collection.gcIteration != _iteration) {
+            collections.release(handle);
+        }
+    });
+    _lastGc = std::chrono::steady_clock::now();
+    _state = State::Idle;
+}
+
+void GarbageCollector::advance() {
+    if (_state == State::Sweep) {
+        sweep(*_collections);
+    } else if (mark(*_globals, *_collections, *_threads, *_threadHandles)) {
+        _state = State::Sweep;
+    } else {
+        _failed = true;
+    }
+}
+
 void GarbageCollector::enqueue(const vm_value_t& value, CollectionPool& collections) {
     Collection::Handle handle{};
     if (value.type == VM_VALUE_TYPE_ARRAY) {
@@ -162,14 +179,34 @@ void GarbageCollector::enqueue(const vm_value_t& value, CollectionPool& collecti
     }
 }
 
-void GarbageCollector::sweep(CollectionPool& collections) noexcept {
-    collections.forEachOccupied([&](auto handle, const auto& collection) {
-        if (collection.gcIteration != _iteration) {
-            collections.release(handle);
-        }
-    });
-    _lastGc = std::chrono::steady_clock::now();
-    _state = State::Idle;
+#ifdef ADV_GC_MULTITHREADED
+bool GarbageCollector::startWorker() noexcept {
+    if (_worker.joinable()) {
+        return true;
+    }
+    try {
+        _worker = std::thread([this] { workerLoop(); });
+    } catch (const std::system_error&) {
+        return false;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+    return true;
 }
+
+void GarbageCollector::workerLoop() {
+    std::unique_lock guard(_mutex);
+    for (;;) {
+        _cv.wait(guard, [this] { return _stop || _pending; });
+        if (_pending) {
+            advance();
+            _pending = false;
+        }
+        if (_stop) {
+            return;
+        }
+    }
+}
+#endif
 
 } // namespace vm

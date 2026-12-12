@@ -18,6 +18,14 @@ three main components:
   and `libvm` for standalone source code compilation and script
   execution.
 
+## Garbage collector build option
+
+`ADV_GC_MULTITHREADED` controls whether the VM includes a garbage collector
+worker thread. It defaults to `ON` for native builds and `OFF` for Emscripten.
+With `OFF`, collection is always synchronous and VM access must be synchronized
+by the application if used from multiple threads. The C API remains available;
+attempting to enable worker-thread collection reports a diagnostic.
+
 ## WebAssembly VM
 
 The Emscripten build packages `libvm` as both a CommonJS-compatible factory

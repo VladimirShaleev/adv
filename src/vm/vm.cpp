@@ -47,7 +47,7 @@ public:
     }
 
     [[nodiscard]] vm_script_h loadScriptFromMemory(std::span<const vm_char_t> code) noexcept {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         try {
             auto [script, loaded] = _moduleManager.loadScript(code);
             return loadScript(script, loaded);
@@ -58,7 +58,7 @@ public:
 
 #ifndef VM_PLATFORM_WEB
     [[nodiscard]] vm_script_h loadScriptFromFile(vm_utf8_t file) noexcept {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         try {
             auto [script, loaded] = _moduleManager.loadScript(file, _importDirs);
             return loadScript(script, loaded);
@@ -69,7 +69,7 @@ public:
 #endif
 
     [[nodiscard]] vm_thread_h createThread(vm_script_h script) noexcept {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         try {
             if (auto scriptPtr = _moduleManager.getModule(script)) {
                 auto [handle, thread] = _threads.obtainAndAccess();
@@ -87,14 +87,14 @@ public:
     }
 
     void destroyThread(vm_thread_h thread) noexcept {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         if (_threads.contains(thread)) {
             _threads.access(thread)->state = VM_THREAD_STATE_DEAD;
         }
     }
 
     [[nodiscard]] vm_thread_state_t getThreadState(vm_thread_h thread) const noexcept {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         return _threads.contains(thread) ? _threads.access(thread)->state : VM_THREAD_STATE_DEAD;
     }
 
@@ -392,7 +392,14 @@ public:
 
     [[nodiscard]] bool isGcMultithreaded() const noexcept { return _garbageCollector.multithreaded(); }
 
-    void setGcMultithreaded(bool enabled) noexcept { _garbageCollector.setMultithreaded(enabled); }
+    void setGcMultithreaded(bool enabled) noexcept {
+        if (!_garbageCollector.setMultithreaded(enabled)) {
+            if (_logger) {
+                _logger(
+                    this, Undefined, 0, "Multithreaded garbage collection is not available in this build", _loggerData);
+            }
+        }
+    }
 
     [[nodiscard]] vm_logger_callback_t getLogger(vm_data_t* data) {
         if (data) {
@@ -412,7 +419,7 @@ public:
     }
 
     [[nodiscard]] bool tick(vm_uint32_t elapsedMs) {
-        auto lock = _garbageCollector.lock();
+        [[maybe_unused]] auto lock = _garbageCollector.lock();
         if (_garbageCollector.failed()) {
             _garbageCollector.reportFailure(this, _logger, _loggerData);
             return false;
