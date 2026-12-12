@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.5</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.2.6</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -288,6 +288,14 @@ Functions for Virtual Machine.</h2></td></tr>
 <tr class="memdesc:gac4ab2c9f6f81aa9735211727dfbfdfea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets the maximum number of execution iterations per step.  <br /></td></tr>
 <tr class="memitem:ga33f53775230bec0c8abae9f9338eef6c" id="r_ga33f53775230bec0c8abae9f9338eef6c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga33f53775230bec0c8abae9f9338eef6c">vm_set_max_iterations_per_step</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> max_iterations)</td></tr>
 <tr class="memdesc:ga33f53775230bec0c8abae9f9338eef6c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the maximum number of execution iterations per step.  <br /></td></tr>
+<tr class="memitem:ga5ec6ffc49ae929a14e84616a16537667" id="r_ga5ec6ffc49ae929a14e84616a16537667"><td class="memItemLeft"><a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga5ec6ffc49ae929a14e84616a16537667">vm_get_gc_interval</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm)</td></tr>
+<tr class="memdesc:ga5ec6ffc49ae929a14e84616a16537667"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets the minimum interval between garbage collections, in milliseconds.  <br /></td></tr>
+<tr class="memitem:ga17a2443d21d89db7cb9aaff716762664" id="r_ga17a2443d21d89db7cb9aaff716762664"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga17a2443d21d89db7cb9aaff716762664">vm_set_gc_interval</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> interval_ms)</td></tr>
+<tr class="memdesc:ga17a2443d21d89db7cb9aaff716762664"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the minimum interval between garbage collections.  <br /></td></tr>
+<tr class="memitem:ga4d9d41f8633a13a769f8f1ec2fab1736" id="r_ga4d9d41f8633a13a769f8f1ec2fab1736"><td class="memItemLeft"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga4d9d41f8633a13a769f8f1ec2fab1736">vm_get_gc_multithreaded</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm)</td></tr>
+<tr class="memdesc:ga4d9d41f8633a13a769f8f1ec2fab1736"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets whether garbage collection uses a worker thread.  <br /></td></tr>
+<tr class="memitem:ga0cee1d69b4facf954966300537ed488c" id="r_ga0cee1d69b4facf954966300537ed488c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga0cee1d69b4facf954966300537ed488c">vm_set_gc_multithreaded</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a> enabled)</td></tr>
+<tr class="memdesc:ga0cee1d69b4facf954966300537ed488c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Selects worker-thread or synchronous garbage collection.  <br /></td></tr>
 <tr class="memitem:ga6312b20889fbe67874c21537ef97ac50" id="r_ga6312b20889fbe67874c21537ef97ac50"><td class="memItemLeft"><a class="el" href="group__vm__callbacks.html#ga8959ea22c06fd97b97e529a1abc7151a">vm_logger_callback_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga6312b20889fbe67874c21537ef97ac50">vm_get_logger</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gadf29a3b183cb256b0ea18a8332e10f8e">vm_data_t</a> *data)</td></tr>
 <tr class="memdesc:ga6312b20889fbe67874c21537ef97ac50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Retrieves the VM logging callback.  <br /></td></tr>
 <tr class="memitem:ga4a84f95f99ab304756973fd3ae684452" id="r_ga4a84f95f99ab304756973fd3ae684452"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga4a84f95f99ab304756973fd3ae684452">vm_set_logger</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__callbacks.html#ga8959ea22c06fd97b97e529a1abc7151a">vm_logger_callback_t</a> callback, <a class="el" href="group__vm__types.html#gadf29a3b183cb256b0ea18a8332e10f8e">vm_data_t</a> data)</td></tr>
@@ -374,6 +382,58 @@ Functions for Virtual Machine.</h2></td></tr>
   </dd>
 </dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#gacf7b286c50a1eaee23f567ece1bc88cb" title="Increments the reference count of a VM instance.">vm_reference</a> </dd></dl>
+
+</div>
+</div>
+<a id="ga5ec6ffc49ae929a14e84616a16537667" name="ga5ec6ffc49ae929a14e84616a16537667"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga5ec6ffc49ae929a14e84616a16537667">&#9670;&#160;</a></span>vm_get_gc_interval()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a> vm_get_gc_interval </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Gets the minimum interval between garbage collections, in milliseconds. </p>
+<p>The interval is measured using a monotonic clock from the end of the previous collection. The default is 1000 ms. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to query. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Collection interval in milliseconds. </dd></dl>
+
+</div>
+</div>
+<a id="ga4d9d41f8633a13a769f8f1ec2fab1736" name="ga4d9d41f8633a13a769f8f1ec2fab1736"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga4d9d41f8633a13a769f8f1ec2fab1736">&#9670;&#160;</a></span>vm_get_gc_multithreaded()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a> vm_get_gc_multithreaded </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Gets whether garbage collection uses a worker thread. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to query. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nonzero if collection runs on a worker. </dd></dl>
 
 </div>
 </div>
@@ -1514,6 +1574,66 @@ Functions for Virtual Machine.</h2></td></tr>
 
 </div>
 </div>
+<a id="ga17a2443d21d89db7cb9aaff716762664" name="ga17a2443d21d89db7cb9aaff716762664"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga17a2443d21d89db7cb9aaff716762664">&#9670;&#160;</a></span>vm_set_gc_interval()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void vm_set_gc_interval </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#ga839e068cc85ad1798080a65d9cd7b103">vm_uint32_t</a></td>          <td class="paramname"><span class="paramname"><em>interval_ms</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets the minimum interval between garbage collections. </p>
+<p>A value of zero starts a new collection after every eligible tick. A pending sweep is completed before starting the next collection. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to update. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">interval_ms</td><td>Interval in milliseconds. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="ga0cee1d69b4facf954966300537ed488c" name="ga0cee1d69b4facf954966300537ed488c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga0cee1d69b4facf954966300537ed488c">&#9670;&#160;</a></span>vm_set_gc_multithreaded()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void vm_set_gc_multithreaded </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a></td>          <td class="paramname"><span class="paramname"><em>enabled</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Selects worker-thread or synchronous garbage collection. </p>
+<p>The change takes effect when the next collection starts. Collection on a worker is enabled by default on native builds. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to update. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">enabled</td><td>Nonzero to use a worker thread. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="gaa3f487a2091dc15d30ee20ff2ec97f31" name="gaa3f487a2091dc15d30ee20ff2ec97f31"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#gaa3f487a2091dc15d30ee20ff2ec97f31">&#9670;&#160;</a></span>vm_set_import_dirs()</h2>
 
@@ -1784,7 +1904,7 @@ Functions for Virtual Machine.</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Advances the VM execution loop. </p>
-<p>Processes pending work for the VM and advances time-based waits by the specified elapsed time. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Processes pending work for the VM and advances time-based waits by the specified elapsed time. Garbage collection may run after the tick, on a worker thread by default. Collection values may only be used during a native callback; retaining them across callbacks or ticks is not supported. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to advance. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">elapsed_ms</td><td>Elapsed time in milliseconds to apply to VM timers. </td></tr>
@@ -2372,7 +2492,7 @@ Functions for Virtual Machine.</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Writes an item to a collection. </p>
-<p>Copies <code class="param">item_slots</code> flattened VM slots into the position identified by <code class="param">key</code>. <code class="param">item_slots</code> must match the collection's item size. For arrays, a non-negative integer key selects the array index; for maps, it selects the map key. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Copies <code class="param">item_slots</code> flattened VM slots into the position identified by <code class="param">key</code>. <code class="param">item_slots</code> must match the collection's item size. For arrays, a non-negative integer key selects the array index; map keys must be bool, int, float, or string. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance that owns the collection. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">collection</td><td>Array or map value to modify. </td></tr>

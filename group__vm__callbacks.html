@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.5</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.2.6</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -201,11 +201,11 @@ Typedefs</h2></td></tr>
 </div><div class="memdoc">
 
 <p>VM logging callback. </p>
-<p>Called when the VM reports a runtime diagnostic while executing a thread. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Called when the VM reports a runtime diagnostic, including garbage collection failures. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>Active VM instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">thread</td><td>Thread that produced the diagnostic. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">instruction_pos</td><td>Bytecode position of the instruction that produced the diagnostic. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">thread</td><td>Thread that produced the diagnostic, or an invalid handle for a garbage collection failure. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">instruction_pos</td><td>Bytecode position of the instruction that produced the diagnostic, or zero for a garbage collection failure. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">message</td><td>UTF-8 diagnostic message. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">data</td><td>User data associated with the logger. </td></tr>
   </table>
