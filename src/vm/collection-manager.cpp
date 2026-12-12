@@ -3,8 +3,7 @@
 
 namespace vm {
 
-CollectionManager::CollectionManager(Cache& cache, const vm_uint8_t& gcIteration) noexcept
-    : _cache(cache), _gcIteration(gcIteration) {}
+CollectionManager::CollectionManager(Cache& cache) noexcept : _cache(cache) {}
 
 void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept {
     auto _ = nativeManager.registerFunc(utils::BuiltinCollectionContains, builtinCollectionContains, this);
@@ -453,6 +452,8 @@ vm_uint16_t CollectionManager::getItemSize(Collection::Handle handle) const noex
 }
 
 CollectionPool& CollectionManager::collections() noexcept { return _collections; }
+
+void CollectionManager::setGcIteration(vm_uint8_t gcIteration) noexcept { _gcIteration = gcIteration; }
 
 int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
     if (lhs.type != rhs.type) {

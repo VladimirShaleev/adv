@@ -29,7 +29,7 @@ using CollectionPool = utils::Pool<Collection, utils::StartWithOneIndex>;
 
 class CollectionManager {
 public:
-    explicit CollectionManager(Cache& cache, const vm_uint8_t& gcIteration) noexcept;
+    explicit CollectionManager(Cache& cache) noexcept;
 
     void registerBuiltins(NativeManager& nativeManager) noexcept;
 
@@ -54,6 +54,7 @@ public:
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
 
     CollectionPool& collections() noexcept;
+    void setGcIteration(vm_uint8_t gcIteration) noexcept;
 
 private:
     [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
@@ -92,7 +93,7 @@ private:
     static void builtinNewMap(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
 
     Cache& _cache;
-    const vm_uint8_t& _gcIteration;
+    vm_uint8_t _gcIteration{};
     CollectionPool _collections;
 };
 

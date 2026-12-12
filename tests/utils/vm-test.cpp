@@ -119,10 +119,11 @@ TEST(VM, AdvancesWaitWhenResumedThreadExhaustsBudget) {
 
 TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     vm::Cache cache;
-    vm::GarbageCollector collector;
-    vm::CollectionManager collections(cache, collector.iteration());
+    vm::CollectionManager collections(cache);
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
+    std::vector<vm_thread_h> handles;
+    vm::GarbageCollector collector(globals, collections, threads, handles);
     const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
                                "\n.export\nmodule gc_roots 0\nvar root: array int\n.text\nhalt\n";
     utils::TranslateResult result{};
@@ -150,8 +151,7 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     thread->stackPos = 1;
     const auto stackRoot = collections.newArray(1);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = stackRoot};
-    const std::vector handles{threadHandle};
-    collector.initialize(globals, collections.collections(), threads, handles);
+    handles.push_back(threadHandle);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
@@ -179,8 +179,7 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
 
 TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
     vm::Cache cache;
-    vm::GarbageCollector collector;
-    vm::CollectionManager collections(cache, collector.iteration());
+    vm::CollectionManager collections(cache);
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
@@ -193,7 +192,7 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
     const vm_value_t zero{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     ASSERT_TRUE(collections.set({root.handle}, zero, &childValue));
     const std::vector handles{threadHandle};
-    collector.initialize(globals, collections.collections(), threads, handles);
+    vm::GarbageCollector collector(globals, collections, threads, handles);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
@@ -209,15 +208,14 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
 
 TEST(GarbageCollector, RejectsInvalidStackBeforeMarking) {
     vm::Cache cache;
-    vm::GarbageCollector collector;
-    vm::CollectionManager collections(cache, collector.iteration());
+    vm::CollectionManager collections(cache);
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_RUNNING;
     thread->stackPos = vm::StackSize + 1;
     const std::vector handles{threadHandle};
-    collector.initialize(globals, collections.collections(), threads, handles);
+    vm::GarbageCollector collector(globals, collections, threads, handles);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
@@ -227,15 +225,14 @@ TEST(GarbageCollector, RejectsInvalidStackBeforeMarking) {
 
 TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) {
     vm::Cache cache;
-    vm::GarbageCollector collector;
-    vm::CollectionManager collections(cache, collector.iteration());
+    vm::CollectionManager collections(cache);
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
     const std::vector handles{threadHandle};
-    collector.initialize(globals, collections.collections(), threads, handles);
+    vm::GarbageCollector collector(globals, collections, threads, handles);
     collector.setMultithreaded(false);
     collector.setInterval(0);
 

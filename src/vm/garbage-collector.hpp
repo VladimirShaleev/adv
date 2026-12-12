@@ -15,13 +15,12 @@ namespace vm {
 
 class GarbageCollector {
 public:
-    ~GarbageCollector();
-
-    void initialize(
+    GarbageCollector(
         const GlobalManager& globals,
-        CollectionPool& collections,
+        CollectionManager& collections,
         const ScriptThreadPool& threads,
         const std::vector<vm_thread_h>& threadHandles) noexcept;
+    ~GarbageCollector();
 
     [[nodiscard]] auto lock() const {
 #ifdef ADV_GC_MULTITHREADED
@@ -52,24 +51,21 @@ private:
         Sweep
     };
 
-    [[nodiscard]] bool mark(
-        const GlobalManager& globals,
-        CollectionPool& collections,
-        const ScriptThreadPool& threads,
-        std::span<const vm_thread_h> threadHandles) noexcept;
-    void sweep(CollectionPool& collections) noexcept;
+    [[nodiscard]] bool mark() noexcept;
+    void sweep() noexcept;
     void advance();
-    void enqueue(const vm_value_t& value, CollectionPool& collections);
+    void enqueue(const vm_value_t& value);
 
 #ifdef ADV_GC_MULTITHREADED
     bool startWorker() noexcept;
     void workerLoop();
 #endif
 
-    const GlobalManager* _globals{};
-    CollectionPool* _collections{};
-    const ScriptThreadPool* _threads{};
-    const std::vector<vm_thread_h>* _threadHandles{};
+    const GlobalManager& _globals;
+    CollectionManager& _collectionManager;
+    CollectionPool& _collections;
+    const ScriptThreadPool& _threads;
+    const std::vector<vm_thread_h>& _threadHandles;
     std::chrono::steady_clock::time_point _lastGc{std::chrono::steady_clock::now()};
     vm_uint32_t _intervalMs{1000};
     State _state{State::Idle};
@@ -77,7 +73,7 @@ private:
     bool _failureReported{};
     vm_uint8_t _iteration{};
     std::vector<Collection::Handle> _queue;
-    
+
 #ifdef ADV_GC_MULTITHREADED
     mutable std::recursive_mutex _mutex;
     std::condition_variable_any _cv;

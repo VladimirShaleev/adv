@@ -17,9 +17,8 @@ namespace vm {
 class VM final : public _vm {
 public:
     VM()
-        : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache),
-          _collectionManager(_cache, _garbageCollector.iteration()) {
-        _garbageCollector.initialize(_globalManager, _collectionManager.collections(), _threads, _threadHandles);
+        : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache), _collectionManager(_cache),
+          _garbageCollector(_globalManager, _collectionManager, _threads, _threadHandles) {
         _cache.strTrue = _cache.pool.insert("true");
         _cache.strFalse = _cache.pool.insert("false");
         for (size_t i = 0; i < _cache.strInts.size(); ++i) {
@@ -1127,14 +1126,14 @@ private:
     }
 
     Cache _cache;
-    ModuleManager _moduleManager;
-    GlobalManager _globalManager;
-    NativeManager _nativeManager;
-    GarbageCollector _garbageCollector;
-    CollectionManager _collectionManager;
     ScriptThreadPool _threads;
     std::vector<vm_thread_h> _threadHandles;
     vm_thread_h _threadResume{};
+    ModuleManager _moduleManager;
+    GlobalManager _globalManager;
+    NativeManager _nativeManager;
+    CollectionManager _collectionManager;
+    GarbageCollector _garbageCollector;
 
     std::vector<std::string> _importStrDirs{};
     std::vector<std::filesystem::path> _importDirs{};

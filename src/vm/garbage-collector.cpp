@@ -2,24 +2,22 @@
 
 namespace vm {
 
-GarbageCollector::~GarbageCollector() { shutdown(); }
-
-void GarbageCollector::initialize(
+GarbageCollector::GarbageCollector(
     const GlobalManager& globals,
-    CollectionPool& collections,
+    CollectionManager& collections,
     const ScriptThreadPool& threads,
-    const std::vector<vm_thread_h>& threadHandles) noexcept {
-    _globals = &globals;
-    _collections = &collections;
-    _threads = &threads;
-    _threadHandles = &threadHandles;
+    const std::vector<vm_thread_h>& threadHandles) noexcept
+    : _globals(globals), _collectionManager(collections), _collections(collections.collections()), _threads(threads),
+      _threadHandles(threadHandles) {
+    _collectionManager.setGcIteration(_iteration);
 }
+
+GarbageCollector::~GarbageCollector() { shutdown(); }
 
 bool GarbageCollector::run() {
 #ifdef ADV_GC_MULTITHREADED
     std::unique_lock guard(_mutex);
 #endif
-    assert(_globals && _collections && _threads && _threadHandles);
     if (_failed) {
         return false;
     }
@@ -91,44 +89,41 @@ void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_da
 
 const vm_uint8_t& GarbageCollector::iteration() const noexcept { return _iteration; }
 
-bool GarbageCollector::mark(
-    const GlobalManager& globals,
-    CollectionPool& collections,
-    const ScriptThreadPool& threads,
-    std::span<const vm_thread_h> threadHandles) noexcept {
-    for (const auto handle : threadHandles) {
-        const auto thread = threads.access(handle);
+bool GarbageCollector::mark() noexcept {
+    for (const auto handle : _threadHandles) {
+        const auto thread = _threads.access(handle);
         if (thread->state != VM_THREAD_STATE_DEAD && thread->stackPos > StackSize) {
             return false;
         }
     }
     _queue.clear();
     ++_iteration;
+    _collectionManager.setGcIteration(_iteration);
     try {
-        for (const auto& value : globals.vars()) {
-            enqueue(value, collections);
+        for (const auto& value : _globals.vars()) {
+            enqueue(value);
         }
-        for (const auto handle : threadHandles) {
-            const auto thread = threads.access(handle);
+        for (const auto handle : _threadHandles) {
+            const auto thread = _threads.access(handle);
             if (thread->state != VM_THREAD_STATE_DEAD) {
                 for (vm_uint32_t i = 0; i < thread->stackPos; ++i) {
-                    enqueue(thread->stack[i], collections);
+                    enqueue(thread->stack[i]);
                 }
             }
         }
         for (size_t i = 0; i < _queue.size(); ++i) {
-            const auto collection = collections.access(_queue[i]);
+            const auto collection = _collections.access(_queue[i]);
             std::visit(
                 [&](const auto& data) {
                     using Data = std::decay_t<decltype(data)>;
                     if constexpr (std::is_same_v<Data, Collection::Vector>) {
                         for (const auto& value : data) {
-                            enqueue(value, collections);
+                            enqueue(value);
                         }
                     } else {
                         for (const auto& [_, values] : data) {
                             for (size_t slot = 0; slot < collection->itemSize; ++slot) {
-                                enqueue(values[slot], collections);
+                                enqueue(values[slot]);
                             }
                         }
                     }
@@ -141,10 +136,10 @@ bool GarbageCollector::mark(
     return true;
 }
 
-void GarbageCollector::sweep(CollectionPool& collections) noexcept {
-    collections.forEachOccupied([&](auto handle, const auto& collection) {
+void GarbageCollector::sweep() noexcept {
+    _collections.forEachOccupied([&](auto handle, const auto& collection) {
         if (collection.gcIteration != _iteration) {
-            collections.release(handle);
+            _collections.release(handle);
         }
     });
     _lastGc = std::chrono::steady_clock::now();
@@ -153,15 +148,15 @@ void GarbageCollector::sweep(CollectionPool& collections) noexcept {
 
 void GarbageCollector::advance() {
     if (_state == State::Sweep) {
-        sweep(*_collections);
-    } else if (mark(*_globals, *_collections, *_threads, *_threadHandles)) {
+        sweep();
+    } else if (mark()) {
         _state = State::Sweep;
     } else {
         _failed = true;
     }
 }
 
-void GarbageCollector::enqueue(const vm_value_t& value, CollectionPool& collections) {
+void GarbageCollector::enqueue(const vm_value_t& value) {
     Collection::Handle handle{};
     if (value.type == VM_VALUE_TYPE_ARRAY) {
         handle.handle = value.arr.handle;
@@ -170,8 +165,8 @@ void GarbageCollector::enqueue(const vm_value_t& value, CollectionPool& collecti
     } else {
         return;
     }
-    if (handle != Undefined && collections.contains(handle)) {
-        const auto collection = collections.access(handle);
+    if (handle != Undefined && _collections.contains(handle)) {
+        const auto collection = _collections.access(handle);
         if (collection->gcIteration != _iteration) {
             _queue.push_back(handle);
             collection->gcIteration = _iteration;
