@@ -9,6 +9,7 @@ var group__vm__functions =
     [ "vm_get_importer", "group__vm__functions.html#ga334dcea363d0c91cd406e869d3544f2d", null ],
     [ "vm_get_logger", "group__vm__functions.html#ga6312b20889fbe67874c21537ef97ac50", null ],
     [ "vm_get_max_iterations_per_step", "group__vm__functions.html#gac4ab2c9f6f81aa9735211727dfbfdfea", null ],
+    [ "vm_get_memory_statistics", "group__vm__functions.html#ga4b5a5fb5506c4dccd7c39c14408d560c", null ],
     [ "vm_get_native", "group__vm__functions.html#gab83404ab350a486051e050e03382878f", null ],
     [ "vm_get_release_import", "group__vm__functions.html#gacdb05847b67c1b577932ebd5d30f20de", null ],
     [ "vm_get_string", "group__vm__functions.html#gae2228e11629abde803652268879a302b", null ],

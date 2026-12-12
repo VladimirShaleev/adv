@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.6</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.3.0</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -222,59 +222,57 @@ Enums</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af72196154520cd129f6ebe94c6b0da57">VM_OPCODE_BITWISE_XOR</a> = 34
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ac626509c9912ebf3b340a7d56ab11863">VM_OPCODE_LOGIC_SHIFT_LEFT</a> = 35
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af472457a34ea564633a744cc17f45aa2">VM_OPCODE_SHIFT_LEFT</a> = 35
 , <br />
 &#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a2089ea5675faacea5a35835e4131b956">VM_OPCODE_LOGIC_SHIFT_RIGHT</a> = 36
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a886b5548ecb3c1abfbecb9aa5e31206e">VM_OPCODE_ARITHMETIC_SHIFT_LEFT</a> = 37
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad569aaf68ad56d5445f96422ddbb0fdd">VM_OPCODE_ARITHMETIC_SHIFT_RIGHT</a> = 37
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad569aaf68ad56d5445f96422ddbb0fdd">VM_OPCODE_ARITHMETIC_SHIFT_RIGHT</a> = 38
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a3fef752e112c798e34758c8efedd2052">VM_OPCODE_ADD</a> = 38
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a3fef752e112c798e34758c8efedd2052">VM_OPCODE_ADD</a> = 39
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af07e47cf1493a46e77dde831a288d94c">VM_OPCODE_SUBTRACT</a> = 39
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af07e47cf1493a46e77dde831a288d94c">VM_OPCODE_SUBTRACT</a> = 40
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a0abcc4759ab672df181cb1ec69126702">VM_OPCODE_MULTIPLY</a> = 40
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a0abcc4759ab672df181cb1ec69126702">VM_OPCODE_MULTIPLY</a> = 41
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ae5b811df403ec051f58845d448362d0b">VM_OPCODE_DIVISION</a> = 41
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ae5b811df403ec051f58845d448362d0b">VM_OPCODE_DIVISION</a> = 42
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aa201edcc16925dbf0895e06ae32eccab">VM_OPCODE_MOD</a> = 42
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aa201edcc16925dbf0895e06ae32eccab">VM_OPCODE_MOD</a> = 43
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a84b0c37862324efc017684107073d02d">VM_OPCODE_EQUAL</a> = 43
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a84b0c37862324efc017684107073d02d">VM_OPCODE_EQUAL</a> = 44
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a855f4ed4de70e67b263e8316986aa043">VM_OPCODE_NOT_EQUAL</a> = 44
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a855f4ed4de70e67b263e8316986aa043">VM_OPCODE_NOT_EQUAL</a> = 45
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aa27bb2a0c4994b6bb9901fd2f9063ce3">VM_OPCODE_LESS</a> = 45
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aa27bb2a0c4994b6bb9901fd2f9063ce3">VM_OPCODE_LESS</a> = 46
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af592396a5707cdb0f0ad6ef0b62a2f95">VM_OPCODE_LESS_EQUAL</a> = 46
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0af592396a5707cdb0f0ad6ef0b62a2f95">VM_OPCODE_LESS_EQUAL</a> = 47
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a5a5fab633e3316eb1c2bcd979e819e94">VM_OPCODE_GREAT</a> = 47
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a5a5fab633e3316eb1c2bcd979e819e94">VM_OPCODE_GREAT</a> = 48
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a6cca4980d35f04bd12f5ade0e5f44374">VM_OPCODE_GREAT_EQUAL</a> = 48
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a6cca4980d35f04bd12f5ade0e5f44374">VM_OPCODE_GREAT_EQUAL</a> = 49
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a2a16d0dbd90a961245843d1e6dad6bd5">VM_OPCODE_FUNCTION_PROLOGUE</a> = 49
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a2a16d0dbd90a961245843d1e6dad6bd5">VM_OPCODE_FUNCTION_PROLOGUE</a> = 50
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a003ea3cd83bf9af27496e3d7bbed737f">VM_OPCODE_CALL_NATIVE_BY_NAME</a> = 50
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a003ea3cd83bf9af27496e3d7bbed737f">VM_OPCODE_CALL_NATIVE_BY_NAME</a> = 51
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0abe20b014066323e4ee07c84320b85034">VM_OPCODE_CALL_NATIVE</a> = 51
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0abe20b014066323e4ee07c84320b85034">VM_OPCODE_CALL_NATIVE</a> = 52
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a691470042d5b5f5e42132d7f9b1d15dd">VM_OPCODE_CALL_BY_NAME</a> = 52
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a691470042d5b5f5e42132d7f9b1d15dd">VM_OPCODE_CALL_BY_NAME</a> = 53
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad08dfaa157dc7e3adbcbc7f616851705">VM_OPCODE_CALL</a> = 53
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad08dfaa157dc7e3adbcbc7f616851705">VM_OPCODE_CALL</a> = 54
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a819c1913f3d66c2f526e3f6e4ca35e6a">VM_OPCODE_RETURN</a> = 54
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a819c1913f3d66c2f526e3f6e4ca35e6a">VM_OPCODE_RETURN</a> = 55
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a4416adddc74286e5fc5a1906072d9a6e">VM_OPCODE_JUMP</a> = 55
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a4416adddc74286e5fc5a1906072d9a6e">VM_OPCODE_JUMP</a> = 56
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad24708f38700a3108f8f0e0f89b7cfcf">VM_OPCODE_JUMP_IF_FALSE</a> = 56
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0ad24708f38700a3108f8f0e0f89b7cfcf">VM_OPCODE_JUMP_IF_FALSE</a> = 57
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aacfec439182efb5c2f2cbc22f897ccfd">VM_OPCODE_YIELD</a> = 57
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aacfec439182efb5c2f2cbc22f897ccfd">VM_OPCODE_YIELD</a> = 58
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a8eb30f7206d344626c45324fc89d239b">VM_OPCODE_WAIT</a> = 58
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a8eb30f7206d344626c45324fc89d239b">VM_OPCODE_WAIT</a> = 59
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a37ba519a4c63bf71ddbab69456765e4d">VM_OPCODE_HALT</a> = 59
 , <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a37ba519a4c63bf71ddbab69456765e4d">VM_OPCODE_HALT</a> = 60
-, <br />
-&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a96d4ec8fbc74e0238a78b8430da298ac">VM_OPCODE_COUNT_ENUMS</a> = 61
+&#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0a96d4ec8fbc74e0238a78b8430da298ac">VM_OPCODE_COUNT_ENUMS</a> = 60
 , <br />
 &#160;&#160;<a class="el" href="#gga370b708fdc68118fddfa2d8f8f11a1f0aaec6bec0047e8e30a14e2779a20dab3d">VM_OPCODE_MAX_ENUM</a> = 0x7FFFFFFF
 <br />
@@ -416,11 +414,9 @@ Enums</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0af72196154520cd129f6ebe94c6b0da57" name="gga370b708fdc68118fddfa2d8f8f11a1f0af72196154520cd129f6ebe94c6b0da57"></a>VM_OPCODE_BITWISE_XOR&#160;</td><td class="fielddoc"><p>Applies bitwise XOR to the top two stack values. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0ac626509c9912ebf3b340a7d56ab11863" name="gga370b708fdc68118fddfa2d8f8f11a1f0ac626509c9912ebf3b340a7d56ab11863"></a>VM_OPCODE_LOGIC_SHIFT_LEFT&#160;</td><td class="fielddoc"><p>Logically shifts the left operand left by the right operand's count. </p>
+<tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0af472457a34ea564633a744cc17f45aa2" name="gga370b708fdc68118fddfa2d8f8f11a1f0af472457a34ea564633a744cc17f45aa2"></a>VM_OPCODE_SHIFT_LEFT&#160;</td><td class="fielddoc"><p>Shifts the left operand left by the right operand's count. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0a2089ea5675faacea5a35835e4131b956" name="gga370b708fdc68118fddfa2d8f8f11a1f0a2089ea5675faacea5a35835e4131b956"></a>VM_OPCODE_LOGIC_SHIFT_RIGHT&#160;</td><td class="fielddoc"><p>Logically shifts the left operand right by the right operand's count. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0a886b5548ecb3c1abfbecb9aa5e31206e" name="gga370b708fdc68118fddfa2d8f8f11a1f0a886b5548ecb3c1abfbecb9aa5e31206e"></a>VM_OPCODE_ARITHMETIC_SHIFT_LEFT&#160;</td><td class="fielddoc"><p>Arithmetically shifts the left operand left by the right operand's count. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga370b708fdc68118fddfa2d8f8f11a1f0ad569aaf68ad56d5445f96422ddbb0fdd" name="gga370b708fdc68118fddfa2d8f8f11a1f0ad569aaf68ad56d5445f96422ddbb0fdd"></a>VM_OPCODE_ARITHMETIC_SHIFT_RIGHT&#160;</td><td class="fielddoc"><p>Arithmetically shifts the left operand right by the right operand's count. </p>
 </td></tr>

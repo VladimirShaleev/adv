@@ -1,4 +1,8 @@
 var searchData=
 [
-  ['handle_0',['handle',['../group__adv__types.html#ga133504a99cd8110638a7cc1673d05afb',1,'adv_symbol_h::handle'],['../group__adv__types.html#ga133504a99cd8110638a7cc1673d05afb',1,'adv_scope_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_string_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_script_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_thread_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_native_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_array_h::handle'],['../group__vm__types.html#ga6ff0ad58e06af85331464a058218bcdd',1,'vm_map_h::handle']]]
+  ['gc_5fheap_5ffreed_5fbytes_0',['gc_heap_freed_bytes',['../structvm__memory__statistics__t.html#a780c448a60a4bace56973730d1308d25',1,'vm_memory_statistics_t']]],
+  ['gc_5fheap_5fhas_5fstatistics_1',['gc_heap_has_statistics',['../structvm__memory__statistics__t.html#a653a332b9d416323fe161326fd5e9a17',1,'vm_memory_statistics_t']]],
+  ['gc_5fheap_5freserved_5fbytes_2',['gc_heap_reserved_bytes',['../structvm__memory__statistics__t.html#aed9fd12fa8b43c0b335c8765e2311799',1,'vm_memory_statistics_t']]],
+  ['gc_5fheap_5fused_5fbytes_3',['gc_heap_used_bytes',['../structvm__memory__statistics__t.html#ab9ca46a5dbedb1e2ef38258060079bc3',1,'vm_memory_statistics_t']]],
+  ['globals_5fbytes_4',['globals_bytes',['../structvm__memory__statistics__t.html#af0ef0d40c7042c9d1f55a13d17c0921b',1,'vm_memory_statistics_t']]]
 ];

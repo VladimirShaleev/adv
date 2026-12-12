@@ -55,7 +55,7 @@ println("\\nend");
 `,
     "asm.adt": `.header
     format: ADVT
-    version: 0.2.4
+    version: 0.3.0
 
 .export
     module asm 0

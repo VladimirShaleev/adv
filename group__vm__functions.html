@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.2.6</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.3.0</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -296,6 +296,8 @@ Functions for Virtual Machine.</h2></td></tr>
 <tr class="memdesc:ga4d9d41f8633a13a769f8f1ec2fab1736"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets whether garbage collection uses a worker thread.  <br /></td></tr>
 <tr class="memitem:ga0cee1d69b4facf954966300537ed488c" id="r_ga0cee1d69b4facf954966300537ed488c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga0cee1d69b4facf954966300537ed488c">vm_set_gc_multithreaded</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02">vm_bool_t</a> enabled)</td></tr>
 <tr class="memdesc:ga0cee1d69b4facf954966300537ed488c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Selects worker-thread or synchronous garbage collection.  <br /></td></tr>
+<tr class="memitem:ga4b5a5fb5506c4dccd7c39c14408d560c" id="r_ga4b5a5fb5506c4dccd7c39c14408d560c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga4b5a5fb5506c4dccd7c39c14408d560c">vm_get_memory_statistics</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="structvm__memory__statistics__t.html">vm_memory_statistics_t</a> *statistics)</td></tr>
+<tr class="memdesc:ga4b5a5fb5506c4dccd7c39c14408d560c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets VM memory statistics.  <br /></td></tr>
 <tr class="memitem:ga6312b20889fbe67874c21537ef97ac50" id="r_ga6312b20889fbe67874c21537ef97ac50"><td class="memItemLeft"><a class="el" href="group__vm__callbacks.html#ga8959ea22c06fd97b97e529a1abc7151a">vm_logger_callback_t</a>&#160;</td><td class="memItemRight"><a class="el" href="#ga6312b20889fbe67874c21537ef97ac50">vm_get_logger</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__types.html#gadf29a3b183cb256b0ea18a8332e10f8e">vm_data_t</a> *data)</td></tr>
 <tr class="memdesc:ga6312b20889fbe67874c21537ef97ac50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Retrieves the VM logging callback.  <br /></td></tr>
 <tr class="memitem:ga4a84f95f99ab304756973fd3ae684452" id="r_ga4a84f95f99ab304756973fd3ae684452"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ga4a84f95f99ab304756973fd3ae684452">vm_set_logger</a> (<a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a> vm, <a class="el" href="group__vm__callbacks.html#ga8959ea22c06fd97b97e529a1abc7151a">vm_logger_callback_t</a> callback, <a class="el" href="group__vm__types.html#gadf29a3b183cb256b0ea18a8332e10f8e">vm_data_t</a> data)</td></tr>
@@ -560,6 +562,36 @@ Functions for Virtual Machine.</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Maximum number of iterations executed per step. </dd></dl>
+
+</div>
+</div>
+<a id="ga4b5a5fb5506c4dccd7c39c14408d560c" name="ga4b5a5fb5506c4dccd7c39c14408d560c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga4b5a5fb5506c4dccd7c39c14408d560c">&#9670;&#160;</a></span>vm_get_memory_statistics()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void vm_get_memory_statistics </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="group__vm__types.html#gad661febe2d630023be99d6de0cca07ae">vm_t</a></td>          <td class="paramname"><span class="paramname"><em>vm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structvm__memory__statistics__t.html">vm_memory_statistics_t</a> *</td>          <td class="paramname"><span class="paramname"><em>statistics</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Gets VM memory statistics. </p>
+<p>GC heap statistics become available after the first sweep. If either argument is <span class="tt">NULL</span>, <code class="param">statistics</code> is unchanged. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">vm</td><td>VM instance to query. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">statistics</td><td>Receives the statistics snapshot. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
