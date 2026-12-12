@@ -501,14 +501,11 @@ struct CodeGenVisitor {
         case Parser::token::NE:
             code.emitByte(VM_OPCODE_NOT_EQUAL);
             break;
-        case Parser::token::ASHL:
-            code.emitByte(VM_OPCODE_ARITHMETIC_SHIFT_LEFT);
+        case Parser::token::SHL:
+            code.emitByte(VM_OPCODE_SHIFT_LEFT);
             break;
         case Parser::token::ASHR:
             code.emitByte(VM_OPCODE_ARITHMETIC_SHIFT_RIGHT);
-            break;
-        case Parser::token::LSHL:
-            code.emitByte(VM_OPCODE_LOGIC_SHIFT_LEFT);
             break;
         case Parser::token::LSHR:
             code.emitByte(VM_OPCODE_LOGIC_SHIFT_RIGHT);
@@ -1312,17 +1309,14 @@ adv_result_t Generator::text() {
             case VM_OPCODE_BITWISE_XOR:
                 op = "xor"sv;
                 break;
-            case VM_OPCODE_LOGIC_SHIFT_LEFT:
-                op = "lsl"sv;
+            case VM_OPCODE_SHIFT_LEFT:
+                op = "shl"sv;
                 break;
             case VM_OPCODE_LOGIC_SHIFT_RIGHT:
-                op = "lsr"sv;
-                break;
-            case VM_OPCODE_ARITHMETIC_SHIFT_LEFT:
-                op = "asl"sv;
+                op = "lshr"sv;
                 break;
             case VM_OPCODE_ARITHMETIC_SHIFT_RIGHT:
-                op = "asr"sv;
+                op = "ashr"sv;
                 break;
             case VM_OPCODE_ADD:
                 op = "add"sv;

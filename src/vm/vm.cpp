@@ -734,14 +734,11 @@ private:
             case VM_OPCODE_BITWISE_XOR:
                 operation<Xor>(thread, log);
                 break;
-            case VM_OPCODE_LOGIC_SHIFT_LEFT:
-                operation<LogicShiftLeft>(thread, log);
+            case VM_OPCODE_SHIFT_LEFT:
+                operation<ShiftLeft>(thread, log);
                 break;
             case VM_OPCODE_LOGIC_SHIFT_RIGHT:
                 operation<LogicShiftRight>(thread, log);
-                break;
-            case VM_OPCODE_ARITHMETIC_SHIFT_LEFT:
-                operation<ArithmeticShiftLeft>(thread, log);
                 break;
             case VM_OPCODE_ARITHMETIC_SHIFT_RIGHT:
                 operation<ArithmeticShiftRight>(thread, log);

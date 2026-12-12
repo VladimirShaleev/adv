@@ -1143,16 +1143,13 @@ private:
         if (equals(str, "xor"sv)) {
             return {VM_OPCODE_BITWISE_XOR, 0};
         }
-        if (equals(str, "lsl"sv)) {
-            return {VM_OPCODE_LOGIC_SHIFT_LEFT, 0};
+        if (equals(str, "shl"sv)) {
+            return {VM_OPCODE_SHIFT_LEFT, 0};
         }
-        if (equals(str, "lsr"sv)) {
+        if (equals(str, "lshr"sv)) {
             return {VM_OPCODE_LOGIC_SHIFT_RIGHT, 0};
         }
-        if (equals(str, "asl"sv)) {
-            return {VM_OPCODE_ARITHMETIC_SHIFT_LEFT, 0};
-        }
-        if (equals(str, "asr"sv)) {
+        if (equals(str, "ashr"sv)) {
             return {VM_OPCODE_ARITHMETIC_SHIFT_RIGHT, 0};
         }
         if (equals(str, "add"sv)) {

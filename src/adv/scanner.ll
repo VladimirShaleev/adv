@@ -80,10 +80,9 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "<="             { return token::LE; }
 ">="             { return token::GE; }
 
-"<<<"            { return token::LSHL; }
 ">>>"            { return token::LSHR; }
-"<<"             { return token::ASHL; }
 ">>"             { return token::ASHR; }
+"<<"             { return token::SHL; }
 "="              { return '='; }
 "+"              { return '+'; }
 "-"              { return '-'; }

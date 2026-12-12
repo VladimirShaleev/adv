@@ -86,12 +86,13 @@ struct Xor {
     }
 };
 
-struct LogicShiftLeft {
+struct ShiftLeft {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return static_cast<vm_uint32_t>(a) << static_cast<vm_uint32_t>(b);
+        const auto shift = static_cast<uint32_t>(b) & 31U;
+        return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) << shift);
     }
     template <typename T>
     [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
@@ -104,20 +105,8 @@ struct LogicShiftRight {
     static constexpr bool isLogic = false;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return static_cast<vm_uint32_t>(a) >> static_cast<vm_uint32_t>(b);
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
-    }
-};
-
-struct ArithmeticShiftLeft {
-    static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a << b;
+        const auto shift = static_cast<vm_uint32_t>(b) & 31U;
+        return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) >> shift);
     }
     template <typename T>
     [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
@@ -130,7 +119,8 @@ struct ArithmeticShiftRight {
     static constexpr bool isLogic = false;
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a >> b;
+        const auto shift = static_cast<vm_uint32_t>(b) & 31U;
+        return a >> shift;
     }
     template <typename T>
     [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {

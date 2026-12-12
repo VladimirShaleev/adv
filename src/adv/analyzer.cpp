@@ -1647,9 +1647,8 @@ bool Analyzer::isBitwiseOp(adv_uint32_t op) noexcept {
     case '|':
     case '&':
     case '^':
-    case Parser::token::ASHL:
+    case Parser::token::SHL:
     case Parser::token::ASHR:
-    case Parser::token::LSHL:
     case Parser::token::LSHR:
         return true;
     default:

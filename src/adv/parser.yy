@@ -66,7 +66,7 @@ using namespace std::literals;
 %token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH COPY KEYS VALUES CLEAR SORT REVERSE LOWERBOUND UPPERBOUND CONTAINS REMOVE AS IF ELSE WHILE YIELD WAIT RETURN
 
 /* Operators */
-%token EQ NE LE GE AND OR NOT ASHL ASHR LSHL LSHR UNARY
+%token EQ NE LE GE AND OR NOT SHL ASHR LSHR UNARY
 
 /* Literals and identifiers */
 %token <int32_t>     INT_LITERAL
@@ -108,7 +108,7 @@ using namespace std::literals;
 %nonassoc EQ NE
 %nonassoc '<' '>' LE GE
 %left CONTAINS REMOVE
-%left ASHL ASHR LSHL LSHR
+%left SHL ASHR LSHR
 %left '|'
 %left '^'
 %left '&'
@@ -538,9 +538,9 @@ expr
         node->unary_expr.operand = $2;
         $$ = node;
     }
-    | expr LSHL expr {
+    | expr SHL expr {
         auto node = alloc_node(@$, BINARY_EXPR);
-        node->binary_expr.op = token::LSHL;
+        node->binary_expr.op = token::SHL;
         node->binary_expr.left = $1;
         node->binary_expr.right = $3;
         $$ = node;
@@ -548,13 +548,6 @@ expr
     | expr LSHR expr {
         auto node = alloc_node(@$, BINARY_EXPR);
         node->binary_expr.op = token::LSHR;
-        node->binary_expr.left = $1;
-        node->binary_expr.right = $3;
-        $$ = node;
-    }
-    | expr ASHL expr {
-        auto node = alloc_node(@$, BINARY_EXPR);
-        node->binary_expr.op = token::ASHL;
         node->binary_expr.left = $1;
         node->binary_expr.right = $3;
         $$ = node;
