@@ -778,6 +778,8 @@ namespace embind {
     val::global(err).new_(val::u8string(message)).throw_();
 }
 
+[[noreturn]] UTILS_FORCE_INLINE void throwReadOnly() { throwError("TypeError", "Property is read-only"); }
+
 [[nodiscard]] UTILS_FORCE_INLINE std::vector<vm_uint8_t> readByteBuffer(const emscripten::val& input) {
     using namespace emscripten;
     if (input.isNull() || input.isUndefined()) {

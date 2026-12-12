@@ -67,6 +67,15 @@ Module* ModuleManager::getModule(vm_script_h script) noexcept { return _modules.
 
 const Module* ModuleManager::getModule(vm_script_h script) const noexcept { return _modules.get(script); }
 
+void ModuleManager::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    const auto modules = _modules.values();
+    statistics.module_count = modules.size();
+    statistics.module_bytecode_bytes = 0;
+    for (const auto& module : modules) {
+        statistics.module_bytecode_bytes += module.bytecode().size();
+    }
+}
+
 #ifndef VM_PLATFORM_WEB
 std::pair<vm_script_h, bool> ModuleManager::loadScript(vm_utf8_t file, std::span<const std::filesystem::path> dirs) {
     const auto fullpath = utils::findFile(file, dirs);

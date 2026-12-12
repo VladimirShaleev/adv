@@ -87,7 +87,34 @@ void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_da
     }
 }
 
+void GarbageCollector::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    statistics.gc_heap_has_statistics = _hasStatistics.load(std::memory_order_acquire);
+    if (!statistics.gc_heap_has_statistics) {
+        statistics.gc_heap_reserved_bytes = 0;
+        statistics.gc_heap_used_bytes = 0;
+        statistics.gc_heap_freed_bytes = 0;
+        return;
+    }
+    statistics.gc_heap_reserved_bytes = _heapReservedBytes.load(std::memory_order_relaxed);
+    statistics.gc_heap_used_bytes = _heapUsedBytes.load(std::memory_order_relaxed);
+    statistics.gc_heap_freed_bytes = _heapFreedBytes.load(std::memory_order_relaxed);
+}
+
 const vm_uint8_t& GarbageCollector::iteration() const noexcept { return _iteration; }
+
+vm_uint64_t GarbageCollector::collectionBytes(const Collection& collection) noexcept {
+    return std::visit(
+        [](const auto& data) -> vm_uint64_t {
+            using Data = std::decay_t<decltype(data)>;
+            if constexpr (std::is_same_v<Data, Collection::Vector>) {
+                return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_value_t);
+            } else {
+                return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
+                       static_cast<vm_uint64_t>(data.bucket_count()) * sizeof(void*);
+            }
+        },
+        collection.data);
+}
 
 bool GarbageCollector::mark() noexcept {
     for (const auto handle : _threadHandles) {
@@ -137,11 +164,22 @@ bool GarbageCollector::mark() noexcept {
 }
 
 void GarbageCollector::sweep() noexcept {
+    const auto reservedBytes = static_cast<vm_uint64_t>(_collections.capacity()) * sizeof(Collection);
+    vm_uint64_t usedBytes{};
+    vm_uint64_t freedBytes{};
     _collections.forEachOccupied([&](auto handle, const auto& collection) {
+        const auto bytes = collectionBytes(collection);
         if (collection.gcIteration != _iteration) {
+            freedBytes += bytes;
             _collections.release(handle);
+        } else {
+            usedBytes += bytes;
         }
     });
+    _heapReservedBytes.store(reservedBytes, std::memory_order_relaxed);
+    _heapUsedBytes.store(usedBytes, std::memory_order_relaxed);
+    _heapFreedBytes.store(freedBytes, std::memory_order_relaxed);
+    _hasStatistics.store(true, std::memory_order_release);
     _lastGc = std::chrono::steady_clock::now();
     _state = State::Idle;
 }

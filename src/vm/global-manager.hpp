@@ -51,6 +51,8 @@ public:
     [[nodiscard]] const vm_value_t& getVar(VarSlot slot) const noexcept;
     [[nodiscard]] const Func& getFunc(FuncSlot slot) const noexcept;
 
+    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
+
 private:
     [[nodiscard]] TypeRef readType(vm_uint32_t packedType, std::span<const uint8_t> data);
     [[nodiscard]] bool collectGlobalSlots(

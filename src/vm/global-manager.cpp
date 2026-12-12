@@ -81,6 +81,10 @@ const vm_value_t& GlobalManager::getVar(VarSlot slot) const noexcept { return *_
 
 const GlobalManager::Func& GlobalManager::getFunc(FuncSlot slot) const noexcept { return *_funcs.get(slot); }
 
+void GlobalManager::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    statistics.globals_bytes = static_cast<vm_uint64_t>(_vars.values().size()) * sizeof(vm_value_t);
+}
+
 GlobalManager::TypeRef GlobalManager::readType(vm_uint32_t packedType, std::span<const uint8_t> data) {
     const auto baseType = utils::exportTypeBase(packedType);
     if (baseType == utils::ExportTypeStructure) {

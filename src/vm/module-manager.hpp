@@ -38,6 +38,7 @@ public:
     [[nodiscard]] bool hasModule(std::string_view moduleName) const noexcept;
     [[nodiscard]] Module* getModule(vm_script_h script) noexcept;
     [[nodiscard]] const Module* getModule(vm_script_h script) const noexcept;
+    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
 
 #ifndef VM_PLATFORM_WEB
     [[nodiscard]] std::pair<vm_script_h, bool> loadScript(vm_utf8_t file, std::span<const std::filesystem::path> dirs);

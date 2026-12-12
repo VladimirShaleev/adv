@@ -40,6 +40,8 @@ public:
 
     void unregisterFunc(vm_native_h native) noexcept;
 
+    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
+
 private:
     void addNative(vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount);
 
@@ -66,12 +68,14 @@ private:
         vm_uint16_t reflectedReturnSlotCount{};
         bool hasReturn{};
 
-        const vm_reflect_func_t* fill() noexcept;
+        [[nodiscard]] const vm_reflect_func_t* fill() noexcept;
+        [[nodiscard]] vm_uint64_t memoryBytes() const noexcept;
     };
 
     Cache& _cache;
     utils::FlatMap<vm_string_h, vm_native_h, Native> _natives;
     std::unordered_map<vm_native_h, std::unique_ptr<FuncReflect>> _reflections;
+    vm_uint64_t _reflectionBytes{};
 };
 
 } // namespace vm

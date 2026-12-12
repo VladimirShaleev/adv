@@ -198,6 +198,31 @@ typedef struct
 } vm_reflect_func_t;
 
 /**
+ * @brief   VM memory and thread statistics.
+ * @details Byte counts are approximate. GC heap statistics are measured during
+ *          sweep; used bytes describe objects remaining after it. When a read
+ *          overlaps publication, GC heap fields may come from different cycles.
+ *          Module, thread, stack, global and reflection statistics reflect the
+ *          current VM state.
+ * @ingroup vm_structs
+ */
+typedef struct
+{
+    vm_bool_t   gc_heap_has_statistics; /**< Nonzero after the first completed GC sweep. */
+    vm_uint64_t gc_heap_reserved_bytes; /**< Bytes reserved for heap object storage. */
+    vm_uint64_t gc_heap_used_bytes;     /**< Estimated bytes allocated for remaining heap object contents. */
+    vm_uint64_t gc_heap_freed_bytes;    /**< Estimated object content bytes freed by the last sweep. */
+    vm_uint64_t module_count;           /**< Number of loaded modules. */
+    vm_uint64_t module_bytecode_bytes;  /**< Total bytes of bytecode in loaded modules. */
+    vm_uint64_t thread_capacity;        /**< Number of thread slots reserved in the pool. */
+    vm_uint64_t thread_live_count;      /**< Number of running or waiting script threads. */
+    vm_uint64_t stack_reserved_bytes;   /**< Bytes reserved for stacks in the thread pool. */
+    vm_uint64_t stack_used_bytes;       /**< Bytes occupied by live threads' active stack slots. */
+    vm_uint64_t globals_bytes;          /**< Bytes occupied by materialized global value slots. */
+    vm_uint64_t reflection_bytes;       /**< Estimated native reflection metadata and cache bytes. */
+} vm_memory_statistics_t;
+
+/**
  * @brief     Native callback invoked by the VM.
  * @details   Called when a registered native function is executed from script
  *            bytecode. The implementation receives the active VM instance, the
@@ -977,6 +1002,18 @@ vm_get_gc_multithreaded(vm_t vm);
 VM_API void
 vm_set_gc_multithreaded(vm_t vm,
                         vm_bool_t enabled);
+
+/**
+ * @brief      Gets VM memory statistics.
+ * @details    GC heap statistics become available after the first sweep. If
+ *             either argument is `NULL`, @p statistics is unchanged.
+ * @param[in]  vm VM instance to query.
+ * @param[out] statistics Receives the statistics snapshot.
+ * @ingroup    vm_functions
+ */
+VM_API void
+vm_get_memory_statistics(vm_t vm,
+                         vm_memory_statistics_t* statistics);
 
 /**
  * @brief      Retrieves the VM logging callback.

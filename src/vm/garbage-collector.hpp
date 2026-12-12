@@ -5,6 +5,8 @@
 #include "global-manager.hpp"
 #include "script.hpp"
 
+#include <atomic>
+
 #ifdef ADV_GC_MULTITHREADED
 #include <condition_variable>
 #include <mutex>
@@ -42,6 +44,8 @@ public:
     [[nodiscard]] bool failed() const noexcept;
     void reportFailure(vm_t vm, vm_logger_callback_t logger, vm_data_t data);
 
+    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
+
     [[nodiscard]] const vm_uint8_t& iteration() const noexcept;
 
 private:
@@ -50,6 +54,8 @@ private:
         Mark,
         Sweep
     };
+
+    [[nodiscard]] static vm_uint64_t collectionBytes(const Collection& collection) noexcept;
 
     [[nodiscard]] bool mark() noexcept;
     void sweep() noexcept;
@@ -73,6 +79,10 @@ private:
     bool _failureReported{};
     vm_uint8_t _iteration{};
     std::vector<Collection::Handle> _queue;
+    std::atomic<vm_uint64_t> _heapReservedBytes{};
+    std::atomic<vm_uint64_t> _heapUsedBytes{};
+    std::atomic<vm_uint64_t> _heapFreedBytes{};
+    std::atomic<bool> _hasStatistics{};
 
 #ifdef ADV_GC_MULTITHREADED
     mutable std::recursive_mutex _mutex;

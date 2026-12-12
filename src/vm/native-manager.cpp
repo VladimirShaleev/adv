@@ -290,7 +290,11 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                 func->reflectedReturnSlotCount =
                     static_cast<vm_uint16_t>(countSlots(countSlots, nativeData.return_type, structureStack));
             }
-            auto [result, _] = _reflections.emplace(native, std::move(func));
+            const auto bytes = func->memoryBytes();
+            auto [result, inserted] = _reflections.emplace(native, std::move(func));
+            if (inserted) {
+                _reflectionBytes += bytes;
+            }
             return result->second->fill();
         }
     }
@@ -304,6 +308,14 @@ void NativeManager::unregisterFunc(vm_native_h native) noexcept {
     }
 }
 
+void NativeManager::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    statistics.reflection_bytes = _reflectionBytes + static_cast<vm_uint64_t>(_reflections.size()) *
+                                                         (sizeof(decltype(_reflections)::value_type) + sizeof(void*));
+    if (_reflections.bucket_count() > 1) {
+        statistics.reflection_bytes += static_cast<vm_uint64_t>(_reflections.bucket_count()) * sizeof(void*);
+    }
+}
+
 void NativeManager::addNative(
     vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount) {
     auto str = _cache.pool.insert(name);
@@ -311,7 +323,10 @@ void NativeManager::addNative(
         native->script = script;
         native->paramSlotCount = paramSlotCount;
         native->returnSlotCount = returnSlotCount;
-        _reflections.erase(handle);
+        if (const auto reflection = _reflections.find(handle); reflection != _reflections.end()) {
+            _reflectionBytes -= reflection->second->memoryBytes();
+            _reflections.erase(reflection);
+        }
     } else {
         auto __ = _natives.emplace(str, str, script, nullptr, nullptr, nullptr, paramSlotCount, returnSlotCount);
     }
@@ -335,6 +350,28 @@ const vm_reflect_func_t* NativeManager::FuncReflect::fill() noexcept {
     return_slot_count = reflectedReturnSlotCount;
     param_count = static_cast<vm_uint16_t>(linearParams.size());
     return this;
+}
+
+vm_uint64_t NativeManager::FuncReflect::memoryBytes() const noexcept {
+    vm_uint64_t bytes = sizeof(FuncReflect) + nameFunc.size() + 1;
+    bytes += static_cast<vm_uint64_t>(structures.capacity()) * sizeof(StructReflect);
+    bytes += static_cast<vm_uint64_t>(collections.capacity()) * sizeof(std::unique_ptr<CollectionReflect>);
+    bytes += static_cast<vm_uint64_t>(collections.size()) * sizeof(CollectionReflect);
+    bytes += static_cast<vm_uint64_t>(linearParamNames.capacity()) * sizeof(std::string);
+    bytes += static_cast<vm_uint64_t>(linearParams.capacity()) * sizeof(vm_reflect_param_t);
+    for (const auto& name : linearParamNames) {
+        bytes += name.size() + 1;
+    }
+    for (const auto& structure : structures) {
+        bytes += structure.name.size() + 1;
+        bytes += static_cast<vm_uint64_t>(structure.fieldNames.capacity()) * sizeof(std::string);
+        bytes += static_cast<vm_uint64_t>(structure.fields.capacity()) * sizeof(vm_reflect_field_t);
+        bytes += static_cast<vm_uint64_t>(structure.fieldTypes.capacity()) * sizeof(vm_uint32_t);
+        for (const auto& name : structure.fieldNames) {
+            bytes += name.size() + 1;
+        }
+    }
+    return bytes;
 }
 
 } // namespace vm

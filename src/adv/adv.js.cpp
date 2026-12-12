@@ -11,8 +11,6 @@ EMSCRIPTEN_DECLARE_VAL_TYPE(WriteCallback);
 EMSCRIPTEN_DECLARE_VAL_TYPE(ArrMessage);
 EMSCRIPTEN_DECLARE_VAL_TYPE(ArrSource);
 
-[[noreturn]] static void throwReadOnly() { throwError("TypeError", "Property is read-only"); }
-
 static void check(adv_result_t result) {
     if (result != ADV_RESULT_SUCCESS) {
         const auto message = adv_result_to_string(result);

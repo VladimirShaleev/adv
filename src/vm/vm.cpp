@@ -391,6 +391,31 @@ public:
 
     [[nodiscard]] bool isGcMultithreaded() const noexcept { return _garbageCollector.multithreaded(); }
 
+    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+        statistics.thread_capacity = _threads.capacity();
+        statistics.thread_live_count = 0;
+        statistics.stack_reserved_bytes =
+            static_cast<vm_uint64_t>(_threads.capacity()) * StackSize * sizeof(vm_value_t);
+        statistics.stack_used_bytes = 0;
+        for (const auto handle : _threadHandles) {
+            const auto thread = _threads.access(handle);
+            if (thread->state == VM_THREAD_STATE_RUNNING || thread->state == VM_THREAD_STATE_WAITING) {
+                ++statistics.thread_live_count;
+                statistics.stack_used_bytes += static_cast<vm_uint64_t>(thread->stackPos);
+            }
+        }
+        statistics.stack_used_bytes *= sizeof(vm_value_t);
+    }
+
+    void getMemoryStatistics(vm_memory_statistics_t& statistics) const noexcept {
+        statistics = {};
+        fetchStatistics(statistics);
+        _garbageCollector.fetchStatistics(statistics);
+        _moduleManager.fetchStatistics(statistics);
+        _globalManager.fetchStatistics(statistics);
+        _nativeManager.fetchStatistics(statistics);
+    }
+
     void setGcMultithreaded(bool enabled) noexcept {
         if (!_garbageCollector.setMultithreaded(enabled)) {
             if (_logger) {
@@ -1593,6 +1618,12 @@ vm_bool_t vm_get_gc_multithreaded(vm_t vm) { return vm && vm->as<vm::VM>()->isGc
 void vm_set_gc_multithreaded(vm_t vm, vm_bool_t enabled) {
     if (vm) {
         vm->as<vm::VM>()->setGcMultithreaded(enabled != 0);
+    }
+}
+
+void vm_get_memory_statistics(vm_t vm, vm_memory_statistics_t* statistics) {
+    if (vm && statistics) {
+        vm->as<vm::VM>()->getMemoryStatistics(*statistics);
     }
 }
 
