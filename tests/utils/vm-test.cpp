@@ -257,12 +257,18 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
                           static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = array};
 
-    vm_memory_statistics_t statistics{};
+    vm_statistics_t statistics{};
+    statistics.gc_mark_time_ns = 1;
+    statistics.gc_sweep_time_ns = 1;
     collector.fetchStatistics(statistics);
     EXPECT_FALSE(statistics.gc_heap_has_statistics);
+    EXPECT_EQ(statistics.gc_mark_time_ns, 0);
+    EXPECT_EQ(statistics.gc_sweep_time_ns, 0);
     ASSERT_TRUE(collector.run());
     collector.fetchStatistics(statistics);
     EXPECT_FALSE(statistics.gc_heap_has_statistics);
+    EXPECT_EQ(statistics.gc_mark_time_ns, 0);
+    EXPECT_EQ(statistics.gc_sweep_time_ns, 0);
     const auto createdBetweenPhases = collections.newArray(1);
     auto& newVector =
         std::get<vm::Collection::Vector>(collections.collections().access({createdBetweenPhases.handle})->data);
@@ -277,16 +283,59 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_TRUE(collections.isValidHandle({createdBetweenPhases.handle}));
 
     ASSERT_TRUE(collector.run());
-    vm_memory_statistics_t previous{};
+    vm_statistics_t previous{};
     collector.fetchStatistics(previous);
     ASSERT_TRUE(previous.gc_heap_has_statistics);
     EXPECT_EQ(previous.gc_heap_used_bytes, statistics.gc_heap_used_bytes);
     EXPECT_EQ(previous.gc_heap_freed_bytes, statistics.gc_heap_freed_bytes);
+    EXPECT_EQ(previous.gc_mark_time_ns, statistics.gc_mark_time_ns);
+    EXPECT_EQ(previous.gc_sweep_time_ns, statistics.gc_sweep_time_ns);
     ASSERT_TRUE(collector.run());
     collector.fetchStatistics(statistics);
     ASSERT_TRUE(statistics.gc_heap_has_statistics);
     EXPECT_EQ(statistics.gc_heap_used_bytes, arrayBytes);
     EXPECT_EQ(statistics.gc_heap_freed_bytes, newArrayBytes);
+}
+
+TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
+    vm::Cache cache;
+    vm::CollectionManager collections(cache);
+    vm::GlobalManager globals(cache);
+    vm::ScriptThreadPool threads;
+    const auto [threadHandle, thread] = threads.obtainAndAccess();
+    thread->state = VM_THREAD_STATE_WAITING;
+    thread->stackPos = 1;
+    const std::vector handles{threadHandle};
+    vm::GarbageCollector collector(globals, collections, threads, handles);
+    collector.setMultithreaded(false);
+    collector.setInterval(0);
+
+    const auto root = collections.newArray(1);
+    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = root};
+    auto& values = std::get<vm::Collection::Vector>(collections.collections().access({root.handle})->data);
+    values.resize(100000, thread->stack[0]);
+    for (int i = 0; i < 10000; ++i) {
+        ASSERT_NE(collections.newArray(1).handle, 0);
+    }
+
+    const auto markStart = std::chrono::steady_clock::now();
+    ASSERT_TRUE(collector.run());
+    const auto markElapsed = std::chrono::steady_clock::now() - markStart;
+    vm_statistics_t statistics{};
+    collector.fetchStatistics(statistics);
+    EXPECT_FALSE(statistics.gc_heap_has_statistics);
+    EXPECT_EQ(statistics.gc_mark_time_ns, 0);
+    EXPECT_EQ(statistics.gc_sweep_time_ns, 0);
+
+    const auto sweepStart = std::chrono::steady_clock::now();
+    ASSERT_TRUE(collector.run());
+    const auto sweepElapsed = std::chrono::steady_clock::now() - sweepStart;
+    collector.fetchStatistics(statistics);
+    ASSERT_TRUE(statistics.gc_heap_has_statistics);
+    EXPECT_GT(statistics.gc_mark_time_ns, 0);
+    EXPECT_GT(statistics.gc_sweep_time_ns, 0);
+    EXPECT_LE(statistics.gc_mark_time_ns, std::chrono::duration_cast<std::chrono::nanoseconds>(markElapsed).count());
+    EXPECT_LE(statistics.gc_sweep_time_ns, std::chrono::duration_cast<std::chrono::nanoseconds>(sweepElapsed).count());
 }
 
 #ifdef ADV_GC_MULTITHREADED
@@ -303,7 +352,7 @@ TEST(GarbageCollector, ReadsStatisticsWithoutWaitingForGcLock) {
     ASSERT_TRUE(collector.run());
 
     std::atomic<bool> finished{};
-    vm_memory_statistics_t statistics{};
+    vm_statistics_t statistics{};
     bool finishedWhileLocked = false;
     std::thread reader;
     {
@@ -329,12 +378,12 @@ TEST(VM, MemoryStatistics) {
     vm_t vm{};
     ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
     deferred(vm_destroy(vm));
-    vm_memory_statistics_t statistics{};
+    vm_statistics_t statistics{};
     statistics.gc_heap_used_bytes = 123;
-    vm_get_memory_statistics(nullptr, &statistics);
-    vm_get_memory_statistics(vm, nullptr);
+    vm_get_statistics(nullptr, &statistics);
+    vm_get_statistics(vm, nullptr);
     EXPECT_EQ(statistics.gc_heap_used_bytes, 123);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_FALSE(statistics.gc_heap_has_statistics);
     EXPECT_EQ(statistics.gc_heap_used_bytes, 0);
 
@@ -345,10 +394,10 @@ TEST(VM, MemoryStatistics) {
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(vm, script).handle, 0);
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_FALSE(statistics.gc_heap_has_statistics);
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     ASSERT_TRUE(statistics.gc_heap_has_statistics);
     EXPECT_GT(statistics.gc_heap_reserved_bytes, 0);
     EXPECT_EQ(statistics.gc_heap_used_bytes, 0);
@@ -360,9 +409,9 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
     deferred(vm_destroy(vm));
 
-    vm_memory_statistics_t statistics{};
+    vm_statistics_t statistics{};
     const auto reflectionBytes = [&] {
-        vm_get_memory_statistics(vm, &statistics);
+        vm_get_statistics(vm, &statistics);
         return statistics.reflection_bytes;
     };
     const auto emptyBytes = reflectionBytes();
@@ -395,8 +444,8 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     ASSERT_NE(
         vm_load_script_from_memory(comparisonVm, source.data(), static_cast<vm_uint32_t>(source.size())).handle, 0);
     ASSERT_NE(vm_reflect_native_func(comparisonVm, comparisonNative), nullptr);
-    vm_memory_statistics_t comparisonStatistics{};
-    vm_get_memory_statistics(comparisonVm, &comparisonStatistics);
+    vm_statistics_t comparisonStatistics{};
+    vm_get_statistics(comparisonVm, &comparisonStatistics);
     EXPECT_GE(
         comparisonStatistics.reflection_bytes,
         simpleBytes + 4 * (sizeof(vm_reflect_collection_t) + sizeof(vm_reflect_type_t)));
@@ -429,8 +478,8 @@ TEST(VM, MemoryStatisticsTrackLoadedModuleBytecode) {
     ASSERT_EQ(vm_create(&vm), VM_RESULT_SUCCESS);
     deferred(vm_destroy(vm));
 
-    vm_memory_statistics_t statistics{};
-    vm_get_memory_statistics(vm, &statistics);
+    vm_statistics_t statistics{};
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.module_count, 0);
     EXPECT_EQ(statistics.module_bytecode_bytes, 0);
 
@@ -455,19 +504,19 @@ TEST(VM, MemoryStatisticsTrackLoadedModuleBytecode) {
 
     const auto firstHandle = load(first);
     ASSERT_NE(firstHandle.handle, 0);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_FALSE(statistics.gc_heap_has_statistics);
     EXPECT_EQ(statistics.module_count, 1);
     EXPECT_EQ(statistics.module_bytecode_bytes, first.size());
 
     EXPECT_EQ(load(first).handle, firstHandle.handle);
     ASSERT_NE(load(second).handle, 0);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.module_count, 2);
     EXPECT_EQ(statistics.module_bytecode_bytes, first.size() + second.size());
 
     EXPECT_EQ(load(replacement).handle, firstHandle.handle);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.module_count, 2);
     EXPECT_EQ(statistics.module_bytecode_bytes, replacement.size() + second.size());
 }
@@ -479,8 +528,8 @@ TEST(VM, MemoryStatisticsTrackLiveThreadsAndStackSlots) {
     vm_set_gc_multithreaded(vm, false);
     vm_set_max_iterations_per_step(vm, 1);
 
-    vm_memory_statistics_t statistics{};
-    vm_get_memory_statistics(vm, &statistics);
+    vm_statistics_t statistics{};
+    vm_get_statistics(vm, &statistics);
     const auto initialCapacity = statistics.thread_capacity;
     EXPECT_GT(initialCapacity, 0);
     EXPECT_EQ(statistics.thread_live_count, 0);
@@ -492,34 +541,34 @@ TEST(VM, MemoryStatisticsTrackLiveThreadsAndStackSlots) {
     const auto waiting = vm_run_thread(vm, script);
     ASSERT_NE(waiting.handle, 0);
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.thread_live_count, 1);
     EXPECT_EQ(statistics.stack_used_bytes, sizeof(vm_value_t));
 
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.stack_used_bytes, 2 * sizeof(vm_value_t));
     ASSERT_TRUE(vm_tick(vm, 0));
     EXPECT_EQ(vm_get_thread_state(vm, waiting), VM_THREAD_STATE_WAITING);
     const auto running = vm_run_thread(vm, script);
     ASSERT_NE(running.handle, 0);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.thread_live_count, 2);
     EXPECT_EQ(statistics.stack_used_bytes, sizeof(vm_value_t));
 
     vm_shutdown_thread(vm, waiting);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.thread_live_count, 1);
     EXPECT_EQ(statistics.stack_used_bytes, 0);
     vm_shutdown_thread(vm, running);
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.thread_live_count, 0);
     EXPECT_EQ(statistics.stack_used_bytes, 0);
 
     for (vm_uint64_t i = 0; i < initialCapacity; ++i) {
         ASSERT_NE(vm_run_thread(vm, script).handle, 0);
     }
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.thread_live_count, initialCapacity);
     EXPECT_GT(statistics.thread_capacity, initialCapacity);
     EXPECT_EQ(statistics.stack_reserved_bytes, statistics.thread_capacity * vm::StackSize * sizeof(vm_value_t));
@@ -545,17 +594,17 @@ TEST(VM, MemoryStatisticsTrackMaterializedGlobalSlots) {
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(vm, script).handle, 0);
 
-    vm_memory_statistics_t statistics{};
-    vm_get_memory_statistics(vm, &statistics);
+    vm_statistics_t statistics{};
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.globals_bytes, 0);
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.globals_bytes, sizeof(vm_value_t));
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.globals_bytes, 3 * sizeof(vm_value_t));
     ASSERT_TRUE(vm_tick(vm, 0));
-    vm_get_memory_statistics(vm, &statistics);
+    vm_get_statistics(vm, &statistics);
     EXPECT_EQ(statistics.globals_bytes, 3 * sizeof(vm_value_t));
 }
 
@@ -653,8 +702,8 @@ TEST(VM, GarbageCollectionRunsBetweenTicksWithNativeCallbacks) {
     }
     EXPECT_EQ(result.calls, 100);
     EXPECT_TRUE(result.reused);
-    vm_memory_statistics_t statistics{};
-    vm_get_memory_statistics(vm, &statistics);
+    vm_statistics_t statistics{};
+    vm_get_statistics(vm, &statistics);
     ASSERT_TRUE(statistics.gc_heap_has_statistics);
     EXPECT_GT(statistics.gc_heap_reserved_bytes, 0);
 }

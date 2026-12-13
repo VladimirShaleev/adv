@@ -118,9 +118,9 @@ public:
 
     void setGcMultithreaded(bool enabled) noexcept { vm_set_gc_multithreaded(_vm, enabled); }
 
-    [[nodiscard]] vm_memory_statistics_t getMemoryStatistics() const noexcept {
-        vm_memory_statistics_t statistics{};
-        vm_get_memory_statistics(_vm, &statistics);
+    [[nodiscard]] vm_statistics_t getStatistics() const noexcept {
+        vm_statistics_t statistics{};
+        vm_get_statistics(_vm, &statistics);
         return statistics;
     }
 
@@ -501,55 +501,63 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
     value_object<vm_script_h>("Script").field("handle", &vm_script_h::handle);
     value_object<vm_thread_h>("Thread").field("handle", &vm_thread_h::handle);
     value_object<vm_native_h>("Native").field("handle", &vm_native_h::handle);
-    value_object<vm_memory_statistics_t>("MemoryStatistics")
+    value_object<vm_statistics_t>("Statistics")
         .field(
             "gcHeapHasStatistics",
-            +[](const vm_memory_statistics_t& s) { return s.gc_heap_has_statistics != 0; },
-            +[](vm_memory_statistics_t&, bool) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.gc_heap_has_statistics != 0; },
+            +[](vm_statistics_t&, bool) { throwReadOnly(); })
         .field(
             "gcHeapReservedBytes",
-            +[](const vm_memory_statistics_t& s) { return s.gc_heap_reserved_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.gc_heap_reserved_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "gcHeapUsedBytes",
-            +[](const vm_memory_statistics_t& s) { return s.gc_heap_used_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.gc_heap_used_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "gcHeapFreedBytes",
-            +[](const vm_memory_statistics_t& s) { return s.gc_heap_freed_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.gc_heap_freed_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+        .field(
+            "gcMarkTimeNs",
+            +[](const vm_statistics_t& s) { return s.gc_mark_time_ns; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+        .field(
+            "gcSweepTimeNs",
+            +[](const vm_statistics_t& s) { return s.gc_sweep_time_ns; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "moduleCount",
-            +[](const vm_memory_statistics_t& s) { return s.module_count; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.module_count; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "moduleBytecodeBytes",
-            +[](const vm_memory_statistics_t& s) { return s.module_bytecode_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.module_bytecode_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "threadCapacity",
-            +[](const vm_memory_statistics_t& s) { return s.thread_capacity; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.thread_capacity; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "threadLiveCount",
-            +[](const vm_memory_statistics_t& s) { return s.thread_live_count; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.thread_live_count; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "stackReservedBytes",
-            +[](const vm_memory_statistics_t& s) { return s.stack_reserved_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.stack_reserved_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "stackUsedBytes",
-            +[](const vm_memory_statistics_t& s) { return s.stack_used_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.stack_used_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "globalsBytes",
-            +[](const vm_memory_statistics_t& s) { return s.globals_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); })
+            +[](const vm_statistics_t& s) { return s.globals_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
         .field(
             "reflectionBytes",
-            +[](const vm_memory_statistics_t& s) { return s.reflection_bytes; },
-            +[](vm_memory_statistics_t&, vm_uint64_t) { throwReadOnly(); });
+            +[](const vm_statistics_t& s) { return s.reflection_bytes; },
+            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); });
 
     class_<VM>("VM")
         .constructor<>()
@@ -564,6 +572,6 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
         .property("maxIterationsPerStep", &VM::getMaxIterationsPerStep, &VM::setMaxIterationsPerStep)
         .property("gcInterval", &VM::getGcInterval, &VM::setGcInterval)
         .property("gcMultithreaded", &VM::getGcMultithreaded, &VM::setGcMultithreaded)
-        .property("memoryStatistics", &VM::getMemoryStatistics)
+        .property("statistics", &VM::getStatistics)
         .property("logger", &VM::getLogger, &VM::setLogger);
 }

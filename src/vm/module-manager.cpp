@@ -67,7 +67,7 @@ Module* ModuleManager::getModule(vm_script_h script) noexcept { return _modules.
 
 const Module* ModuleManager::getModule(vm_script_h script) const noexcept { return _modules.get(script); }
 
-void ModuleManager::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+void ModuleManager::fetchStatistics(vm_statistics_t& statistics) const noexcept {
     const auto modules = _modules.values();
     statistics.module_count = modules.size();
     statistics.module_bytecode_bytes = 0;

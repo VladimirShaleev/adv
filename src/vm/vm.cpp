@@ -391,7 +391,7 @@ public:
 
     [[nodiscard]] bool isGcMultithreaded() const noexcept { return _garbageCollector.multithreaded(); }
 
-    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    void fetchStatistics(vm_statistics_t& statistics) const noexcept {
         statistics.thread_capacity = _threads.capacity();
         statistics.thread_live_count = 0;
         statistics.stack_reserved_bytes =
@@ -407,7 +407,7 @@ public:
         statistics.stack_used_bytes *= sizeof(vm_value_t);
     }
 
-    void getMemoryStatistics(vm_memory_statistics_t& statistics) const noexcept {
+    void getStatistics(vm_statistics_t& statistics) const noexcept {
         statistics = {};
         fetchStatistics(statistics);
         _garbageCollector.fetchStatistics(statistics);
@@ -1618,9 +1618,9 @@ void vm_set_gc_multithreaded(vm_t vm, vm_bool_t enabled) {
     }
 }
 
-void vm_get_memory_statistics(vm_t vm, vm_memory_statistics_t* statistics) {
+void vm_get_statistics(vm_t vm, vm_statistics_t* statistics) {
     if (vm && statistics) {
-        vm->as<vm::VM>()->getMemoryStatistics(*statistics);
+        vm->as<vm::VM>()->getStatistics(*statistics);
     }
 }
 

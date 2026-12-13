@@ -87,17 +87,21 @@ void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_da
     }
 }
 
-void GarbageCollector::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+void GarbageCollector::fetchStatistics(vm_statistics_t& statistics) const noexcept {
     statistics.gc_heap_has_statistics = _hasStatistics.load(std::memory_order_acquire);
     if (!statistics.gc_heap_has_statistics) {
         statistics.gc_heap_reserved_bytes = 0;
         statistics.gc_heap_used_bytes = 0;
         statistics.gc_heap_freed_bytes = 0;
+        statistics.gc_mark_time_ns = 0;
+        statistics.gc_sweep_time_ns = 0;
         return;
     }
     statistics.gc_heap_reserved_bytes = _heapReservedBytes.load(std::memory_order_relaxed);
     statistics.gc_heap_used_bytes = _heapUsedBytes.load(std::memory_order_relaxed);
     statistics.gc_heap_freed_bytes = _heapFreedBytes.load(std::memory_order_relaxed);
+    statistics.gc_mark_time_ns = _markTimeNs.load(std::memory_order_relaxed);
+    statistics.gc_sweep_time_ns = _sweepTimeNs.load(std::memory_order_relaxed);
 }
 
 const vm_uint8_t& GarbageCollector::iteration() const noexcept { return _iteration; }
@@ -164,6 +168,7 @@ bool GarbageCollector::mark() noexcept {
 }
 
 void GarbageCollector::sweep() noexcept {
+    const auto start = std::chrono::steady_clock::now();
     const auto reservedBytes = static_cast<vm_uint64_t>(_collections.capacity()) * sizeof(Collection);
     vm_uint64_t usedBytes{};
     vm_uint64_t freedBytes{};
@@ -176,9 +181,14 @@ void GarbageCollector::sweep() noexcept {
             usedBytes += bytes;
         }
     });
+    const auto elapsed = std::chrono::steady_clock::now() - start;
     _heapReservedBytes.store(reservedBytes, std::memory_order_relaxed);
     _heapUsedBytes.store(usedBytes, std::memory_order_relaxed);
     _heapFreedBytes.store(freedBytes, std::memory_order_relaxed);
+    _markTimeNs.store(_pendingMarkTimeNs, std::memory_order_relaxed);
+    _sweepTimeNs.store(
+        static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count()),
+        std::memory_order_relaxed);
     _hasStatistics.store(true, std::memory_order_release);
     _lastGc = std::chrono::steady_clock::now();
     _state = State::Idle;
@@ -187,10 +197,16 @@ void GarbageCollector::sweep() noexcept {
 void GarbageCollector::advance() {
     if (_state == State::Sweep) {
         sweep();
-    } else if (mark()) {
-        _state = State::Sweep;
     } else {
-        _failed = true;
+        const auto start = std::chrono::steady_clock::now();
+        if (mark()) {
+            const auto elapsed = std::chrono::steady_clock::now() - start;
+            _pendingMarkTimeNs =
+                static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+            _state = State::Sweep;
+        } else {
+            _failed = true;
+        }
     }
 }
 

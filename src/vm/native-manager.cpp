@@ -308,7 +308,7 @@ void NativeManager::unregisterFunc(vm_native_h native) noexcept {
     }
 }
 
-void NativeManager::fetchStatistics(vm_memory_statistics_t& statistics) const noexcept {
+void NativeManager::fetchStatistics(vm_statistics_t& statistics) const noexcept {
     statistics.reflection_bytes = _reflectionBytes + static_cast<vm_uint64_t>(_reflections.size()) *
                                                          (sizeof(decltype(_reflections)::value_type) + sizeof(void*));
     if (_reflections.bucket_count() > 1) {

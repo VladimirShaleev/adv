@@ -44,7 +44,7 @@ public:
     [[nodiscard]] bool failed() const noexcept;
     void reportFailure(vm_t vm, vm_logger_callback_t logger, vm_data_t data);
 
-    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
+    void fetchStatistics(vm_statistics_t& statistics) const noexcept;
 
     [[nodiscard]] const vm_uint8_t& iteration() const noexcept;
 
@@ -79,9 +79,12 @@ private:
     bool _failureReported{};
     vm_uint8_t _iteration{};
     std::vector<Collection::Handle> _queue;
+    vm_uint64_t _pendingMarkTimeNs{};
     std::atomic<vm_uint64_t> _heapReservedBytes{};
     std::atomic<vm_uint64_t> _heapUsedBytes{};
     std::atomic<vm_uint64_t> _heapFreedBytes{};
+    std::atomic<vm_uint64_t> _markTimeNs{};
+    std::atomic<vm_uint64_t> _sweepTimeNs{};
     std::atomic<bool> _hasStatistics{};
 
 #ifdef ADV_GC_MULTITHREADED

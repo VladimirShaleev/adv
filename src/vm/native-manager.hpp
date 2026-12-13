@@ -40,7 +40,7 @@ public:
 
     void unregisterFunc(vm_native_h native) noexcept;
 
-    void fetchStatistics(vm_memory_statistics_t& statistics) const noexcept;
+    void fetchStatistics(vm_statistics_t& statistics) const noexcept;
 
 private:
     void addNative(vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount);

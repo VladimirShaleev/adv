@@ -198,10 +198,12 @@ typedef struct
 } vm_reflect_func_t;
 
 /**
- * @brief   VM memory and thread statistics.
+ * @brief   VM statistics.
  * @details Byte counts are approximate. GC heap statistics are measured during
- *          sweep; used bytes describe objects remaining after it. When a read
- *          overlaps publication, GC heap fields may come from different cycles.
+ *          sweep; used bytes describe objects remaining after it. GC phase times
+ *          measure execution without lock waits or the gap between phases;
+ *          their resolution depends on the system clock.
+ *          When a read overlaps publication, GC fields may come from different cycles.
  *          Module, thread, stack, global and reflection statistics reflect the
  *          current VM state.
  * @ingroup vm_structs
@@ -212,6 +214,8 @@ typedef struct
     vm_uint64_t gc_heap_reserved_bytes; /**< Bytes reserved for heap object storage. */
     vm_uint64_t gc_heap_used_bytes;     /**< Estimated bytes allocated for remaining heap object contents. */
     vm_uint64_t gc_heap_freed_bytes;    /**< Estimated object content bytes freed by the last sweep. */
+    vm_uint64_t gc_mark_time_ns;        /**< Mark duration in nanoseconds for the last completed GC cycle. */
+    vm_uint64_t gc_sweep_time_ns;       /**< Sweep duration in nanoseconds for the last completed GC cycle. */
     vm_uint64_t module_count;           /**< Number of loaded modules. */
     vm_uint64_t module_bytecode_bytes;  /**< Total bytes of bytecode in loaded modules. */
     vm_uint64_t thread_capacity;        /**< Number of thread slots reserved in the pool. */
@@ -220,7 +224,7 @@ typedef struct
     vm_uint64_t stack_used_bytes;       /**< Bytes occupied by live threads' active stack slots. */
     vm_uint64_t globals_bytes;          /**< Bytes occupied by materialized global value slots. */
     vm_uint64_t reflection_bytes;       /**< Estimated native reflection metadata and cache bytes. */
-} vm_memory_statistics_t;
+} vm_statistics_t;
 
 /**
  * @brief     Native callback invoked by the VM.
@@ -1004,16 +1008,16 @@ vm_set_gc_multithreaded(vm_t vm,
                         vm_bool_t enabled);
 
 /**
- * @brief      Gets VM memory statistics.
- * @details    GC heap statistics become available after the first sweep. If
+ * @brief      Gets VM statistics.
+ * @details    GC statistics become available after the first sweep. If
  *             either argument is `NULL`, @p statistics is unchanged.
  * @param[in]  vm VM instance to query.
  * @param[out] statistics Receives the statistics snapshot.
  * @ingroup    vm_functions
  */
 VM_API void
-vm_get_memory_statistics(vm_t vm,
-                         vm_memory_statistics_t* statistics);
+vm_get_statistics(vm_t vm,
+                  vm_statistics_t* statistics);
 
 /**
  * @brief      Retrieves the VM logging callback.
