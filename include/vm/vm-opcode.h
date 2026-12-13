@@ -95,16 +95,21 @@ typedef enum
     VM_OPCODE_CALL                   = 53, /**< Calls a subroutine identified by its operand. */
     VM_OPCODE_RETURN                 = 54, /**< Returns from the current subroutine. */
 
+    /* Coroutines */
+    VM_OPCODE_SPAWN_BY_NAME          = 55, /**< Starts a coroutine for a subroutine identified by name and pushes its future. */
+    VM_OPCODE_SPAWN                  = 56, /**< Starts a coroutine for a subroutine identified by its operand and pushes its future. */
+    VM_OPCODE_AWAIT                  = 57, /**< Pops a future and waits for its coroutine, then pushes the result slots. */
+
     /* Jumps & Control Flow */
-    VM_OPCODE_JUMP                   = 55, /**< Unconditionally jumps to the target identified by its operand. */
-    VM_OPCODE_JUMP_IF_FALSE          = 56, /**< Jumps to the target if the stack-top condition is false. */
+    VM_OPCODE_JUMP                   = 58, /**< Unconditionally jumps to the target identified by its operand. */
+    VM_OPCODE_JUMP_IF_FALSE          = 59, /**< Jumps to the target if the stack-top condition is false. */
 
     /* Concurrency & VM Lifecycle */
-    VM_OPCODE_YIELD                  = 57, /**< Yields execution so another VM thread can run. */
-    VM_OPCODE_WAIT                   = 58, /**< Suspends the current execution until its wait condition is met. */
-    VM_OPCODE_HALT                   = 59, /**< Halts the current VM execution. */
+    VM_OPCODE_YIELD                  = 60, /**< Yields execution so another VM thread can run. */
+    VM_OPCODE_WAIT                   = 61, /**< Suspends the current execution until its wait condition is met. */
+    VM_OPCODE_HALT                   = 62, /**< Halts the current VM execution. */
 
-    VM_OPCODE_COUNT_ENUMS            = 60, /**< Count of constants in the enumeration. */
+    VM_OPCODE_COUNT_ENUMS            = 63, /**< Count of constants in the enumeration. */
     VM_OPCODE_MAX_ENUM               = 0x7FFFFFFF /**< Max value of enum (not used). */
 } vm_opcode_t;
 

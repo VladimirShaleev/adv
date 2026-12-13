@@ -107,6 +107,28 @@ TEST(Translator, ParsesFunctionProloguesAsLabels) {
     EXPECT_EQ(utils::read<vm_script_export_func_t>(bytecode, 0).text_offset, 6);
 }
 
+TEST(Translator, TranslatesSpawnAndAwait) {
+    const std::string source =
+        ".header\n"
+        "    format: ADVT\n"
+        "    version: 0.3.0\n"
+        ".export\n"
+        "    module test 0\n"
+        "    function func(): bool\n"
+        ".text\n"
+        "    spawn func\n"
+        "    await\n"
+        "    halt\n"
+        ".function func (rets: 0, depth: 0, slots: 1, params: 0):\n"
+        "    ret\n";
+
+    utils::TranslateResult result{};
+    const auto bytecode = utils::translateTextToBinary(source, result);
+
+    EXPECT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
+    EXPECT_EQ(utils::read<vm_script_export_func_t>(bytecode, 0).text_offset, 7);
+}
+
 TEST(Translator, RejectsNegativeFunctionPrologueValues) {
     const std::string source =
         ".header\n"

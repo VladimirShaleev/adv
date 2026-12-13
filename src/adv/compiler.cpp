@@ -203,6 +203,8 @@ private:
                 case VM_OPCODE_CALL_NATIVE:
                 case VM_OPCODE_CALL_BY_NAME:
                 case VM_OPCODE_CALL:
+                case VM_OPCODE_SPAWN_BY_NAME:
+                case VM_OPCODE_SPAWN:
                 case VM_OPCODE_JUMP:
                 case VM_OPCODE_JUMP_IF_FALSE:
                     ip += 4;

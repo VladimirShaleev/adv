@@ -834,6 +834,7 @@ private:
             break;
         case VM_OPCODE_CALL_NATIVE_BY_NAME:
         case VM_OPCODE_CALL_BY_NAME:
+        case VM_OPCODE_SPAWN_BY_NAME:
             result.calls.emplace_back(operand, pollOffset(result.textSection), instruction.line);
             pushUint32(emplaceData(result, operand), result.textSection);
             break;
@@ -894,9 +895,12 @@ private:
             const auto opcode = result.textSection[offsetText - 1];
             if (!result.symbolMap.contains(id)) {
                 if (auto it = result.labelMap.find(id); it != result.labelMap.end()) {
-                    result.textSection[offsetText - 1] = VM_OPCODE_CALL;
+                    result.textSection[offsetText - 1] =
+                        opcode == VM_OPCODE_SPAWN_BY_NAME ? VM_OPCODE_SPAWN : VM_OPCODE_CALL;
                     patchUint32(offsetText, it->second, result.textSection);
-                } else if (opcode != VM_OPCODE_CALL_BY_NAME && opcode != VM_OPCODE_CALL_NATIVE_BY_NAME) {
+                } else if (
+                    opcode != VM_OPCODE_CALL_BY_NAME && opcode != VM_OPCODE_CALL_NATIVE_BY_NAME &&
+                    opcode != VM_OPCODE_SPAWN_BY_NAME) {
                     error(
                         fmt::format("Identifier '{}' not found", id), TranslateResult::UnknownIdentifier, false, line);
                 }
@@ -1190,6 +1194,12 @@ private:
         }
         if (equals(str, "call_native"sv)) {
             return {VM_OPCODE_CALL_NATIVE_BY_NAME, 1};
+        }
+        if (equals(str, "spawn"sv)) {
+            return {VM_OPCODE_SPAWN_BY_NAME, 1};
+        }
+        if (equals(str, "await"sv)) {
+            return {VM_OPCODE_AWAIT, 0};
         }
         if (equals(str, "ret"sv)) {
             return {VM_OPCODE_RETURN, 0};

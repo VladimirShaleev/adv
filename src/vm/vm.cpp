@@ -891,6 +891,12 @@ private:
                 data = module->data();
                 break;
             }
+            case VM_OPCODE_SPAWN_BY_NAME:
+            case VM_OPCODE_SPAWN:
+            case VM_OPCODE_AWAIT:
+                log("Coroutine opcodes are not implemented yet");
+                thread->state = VM_THREAD_STATE_DEAD;
+                return result;
             case VM_OPCODE_JUMP:
                 thread->instructionPos = utils::readUint32(text, thread->instructionPos);
                 break;

@@ -1368,14 +1368,18 @@ adv_result_t Generator::text() {
             case VM_OPCODE_CALL_NATIVE:
                 return ADV_RESULT_ERROR_INVALID_ARG;
             case VM_OPCODE_CALL_NATIVE_BY_NAME:
-            case VM_OPCODE_CALL_BY_NAME: {
-                op = opcode == VM_OPCODE_CALL_NATIVE_BY_NAME ? "call_native"sv : "call"sv;
+            case VM_OPCODE_CALL_BY_NAME:
+            case VM_OPCODE_SPAWN_BY_NAME: {
+                op = opcode == VM_OPCODE_CALL_NATIVE_BY_NAME
+                         ? "call_native"sv
+                         : (opcode == VM_OPCODE_CALL_BY_NAME ? "call"sv : "spawn"sv);
                 const auto name = utils::readString(text, ip, data);
                 val = Id{name};
                 break;
             }
-            case VM_OPCODE_CALL: {
-                op = "call"sv;
+            case VM_OPCODE_CALL:
+            case VM_OPCODE_SPAWN: {
+                op = opcode == VM_OPCODE_CALL ? "call"sv : "spawn"sv;
                 const auto address = utils::readUint32(text, ip);
                 if (auto it = labels.find(address); it != labels.end()) {
                     val = Id{it->second.name};
@@ -1386,6 +1390,9 @@ adv_result_t Generator::text() {
                 }
                 break;
             }
+            case VM_OPCODE_AWAIT:
+                op = "await"sv;
+                break;
             case VM_OPCODE_RETURN:
                 op = "ret"sv;
                 break;

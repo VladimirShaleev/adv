@@ -41,6 +41,9 @@ void Module::modifyOpcode(vm_uint32_t instructionPos, vm_opcode_t newOpcode, vm_
     case VM_OPCODE_CALL_BY_NAME:
         assert(newOpcode == VM_OPCODE_CALL);
         break;
+    case VM_OPCODE_SPAWN_BY_NAME:
+        assert(newOpcode == VM_OPCODE_SPAWN);
+        break;
     default:
         assert(!"unreachable code");
         break;
