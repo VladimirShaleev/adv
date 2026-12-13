@@ -44,6 +44,7 @@ public:
     [[nodiscard]] std::pair<adv_symbol_h, Symbol*>
     lookup(const Options& options, Context& ctx, const adv_location_t& loc, vm_string_h name) noexcept;
     Symbol* addSymbol(const Options& options, Context& ctx, adv_node_t* node);
+    adv_symbol_h addFuture(Context& ctx, adv_scope_h scope, adv_symbol_h resultType);
     adv_symbol_h addArray(Context& ctx, adv_scope_h scope, adv_symbol_h baseType);
     adv_symbol_h addMap(Context& ctx, adv_scope_h scope, adv_symbol_h keyType, adv_symbol_h valueType);
     void getVisibleSymbolsAt(const adv_location_t& loc, adv_symbol_h* symbols, adv_uint32_t& symbolCount) noexcept;
@@ -59,6 +60,7 @@ private:
     std::vector<Symbol> _symbolPool;
     std::array<adv_symbol_h, utils::PrimitiveCount> _primitives;
     adv_symbol_h _void;
+    std::map<adv_symbol_h, adv_symbol_h> _futureTypes;
     std::map<adv_symbol_h, adv_symbol_h> _arrayTypes;
     std::map<std::pair<adv_symbol_h, adv_symbol_h>, adv_symbol_h> _mapTypes;
 };

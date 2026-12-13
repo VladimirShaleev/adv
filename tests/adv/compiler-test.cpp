@@ -301,9 +301,11 @@ TEST(Compiler, GeneratesCollectionLengthWithHighPrecedence) {
     ASSERT_NE(thirdLengthCall, std::string::npos);
     ASSERT_NE(fourthLengthCall, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_length", fourthLengthCall + 1), std::string::npos);
-    EXPECT_NE(output.find("push_global index\n    push_global items\n    call_native __builtin_collection_length\n"
-                          "    less"),
-              std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "push_global index\n    push_global items\n    call_native __builtin_collection_length\n"
+            "    less"),
+        std::string::npos);
 }
 
 TEST(Compiler, RejectsLengthOnNonCollection) {
@@ -339,21 +341,20 @@ TEST(Compiler, RejectsLengthOnNonCollection) {
 }
 
 TEST(Compiler, GeneratesMapKeysAndValuesWithResolvedArrayTypes) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; }\n"
-        "var dict: map string of Point;\n"
-        "var nested: map int of array Point;\n"
-        "var flags: map bool of float;\n"
-        "var key_list: array string = dict keys;\n"
-        "var point_list: array Point = dict values;\n"
-        "var nested_list: array array Point = nested values;\n"
-        "var bool_keys: array bool = flags keys;\n"
-        "var float_items: array float = flags values;\n"
-        "var inferred = dict keys;\n"
-        "var first_key: string = inferred get 0;\n"
-        "var first_point: Point = dict values get 0;\n"
-        "var count: int = dict keys length + 1;\n"
-        "{ var local_keys: array int = nested keys; }\n";
+    constexpr char sourceText[] = "struct Point { x: int; }\n"
+                                  "var dict: map string of Point;\n"
+                                  "var nested: map int of array Point;\n"
+                                  "var flags: map bool of float;\n"
+                                  "var key_list: array string = dict keys;\n"
+                                  "var point_list: array Point = dict values;\n"
+                                  "var nested_list: array array Point = nested values;\n"
+                                  "var bool_keys: array bool = flags keys;\n"
+                                  "var float_items: array float = flags values;\n"
+                                  "var inferred = dict keys;\n"
+                                  "var first_key: string = inferred get 0;\n"
+                                  "var first_point: Point = dict values get 0;\n"
+                                  "var count: int = dict keys length + 1;\n"
+                                  "{ var local_keys: array int = nested keys; }\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -369,18 +370,19 @@ TEST(Compiler, GeneratesMapKeysAndValuesWithResolvedArrayTypes) {
     ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
     EXPECT_NE(output.find("call_native __builtin_map_keys"), std::string::npos);
     EXPECT_NE(output.find("call_native __builtin_map_values"), std::string::npos);
-    EXPECT_NE(output.find("call_native __builtin_map_keys\n    call_native __builtin_collection_length"),
-              std::string::npos);
-    EXPECT_NE(output.find("call_native __builtin_map_values\n    push 0\n"
-                          "    call_native __builtin_collection_get"),
-              std::string::npos);
+    EXPECT_NE(
+        output.find("call_native __builtin_map_keys\n    call_native __builtin_collection_length"), std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "call_native __builtin_map_values\n    push 0\n"
+            "    call_native __builtin_collection_get"),
+        std::string::npos);
 }
 
 TEST(Compiler, ResolvesMapFieldValuesAcrossScopes) {
-    constexpr char sourceText[] =
-        "struct Holder { data: map string of int; }\n"
-        "var holder: Holder;\n"
-        "var result: array int = holder.data values;\n";
+    constexpr char sourceText[] = "struct Holder { data: map string of int; }\n"
+                                  "var holder: Holder;\n"
+                                  "var result: array int = holder.data values;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -407,18 +409,17 @@ TEST(Compiler, ResolvesMapFieldValuesAcrossScopes) {
 }
 
 TEST(Compiler, CanonicalizesCompositeTypesAcrossScopes) {
-    constexpr char sourceText[] =
-        "struct S { x: int; }\n"
-        "struct Holder { data: map string of array S; }\n"
-        "var holder: Holder;\n"
-        "var global: array map string of array S;\n"
-        "function use(value: array map string of array S) {}\n"
-        "function test() {\n"
-        "    var local: array map string of array S = global;\n"
-        "    var item_values: array array S = holder.data values;\n"
-        "    { var nested: array map string of array S = local; use(nested); }\n"
-        "    global = local;\n"
-        "}\n";
+    constexpr char sourceText[] = "struct S { x: int; }\n"
+                                  "struct Holder { data: map string of array S; }\n"
+                                  "var holder: Holder;\n"
+                                  "var global: array map string of array S;\n"
+                                  "function use(value: array map string of array S) {}\n"
+                                  "function test() {\n"
+                                  "    var local: array map string of array S = global;\n"
+                                  "    var item_values: array array S = holder.data values;\n"
+                                  "    { var nested: array map string of array S = local; use(nested); }\n"
+                                  "    global = local;\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -442,21 +443,20 @@ TEST(Compiler, CanonicalizesCompositeTypesAcrossScopes) {
 }
 
 TEST(Compiler, DistinguishesCompositeTypesWithShadowedStructureNames) {
-    constexpr char sourceText[] =
-        "struct S { x: int; }\n"
-        "var outer: array S;\n"
-        "var outer_map: map string of array S;\n"
-        "function test() {\n"
-        "    struct S { x: int; }\n"
-        "    var inner: array S;\n"
-        "    var inner_map: map string of array S;\n"
-        "    var same: array S = inner;\n"
-        "    var element: S;\n"
-        "    inner set 0 of element;\n"
-        "    inner_map set \"key\" of inner;\n"
-        "    inner = outer;\n"
-        "    inner_map = outer_map;\n"
-        "}\n";
+    constexpr char sourceText[] = "struct S { x: int; }\n"
+                                  "var outer: array S;\n"
+                                  "var outer_map: map string of array S;\n"
+                                  "function test() {\n"
+                                  "    struct S { x: int; }\n"
+                                  "    var inner: array S;\n"
+                                  "    var inner_map: map string of array S;\n"
+                                  "    var same: array S = inner;\n"
+                                  "    var element: S;\n"
+                                  "    inner set 0 of element;\n"
+                                  "    inner_map set \"key\" of inner;\n"
+                                  "    inner = outer;\n"
+                                  "    inner_map = outer_map;\n"
+                                  "}\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -473,12 +473,11 @@ TEST(Compiler, DistinguishesCompositeTypesWithShadowedStructureNames) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3024;
-    }), 2);
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.is_error;
-    }), 2);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3024; }),
+        2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.is_error; }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -505,12 +504,11 @@ TEST(Compiler, CanonicalizesCompositeTypesImportedFromBinary) {
     adv_options_set_output_format(options, ADV_FORMAT_BINARY);
     adv_options_set_writer(options, captureOutput, &binary);
     ASSERT_EQ(adv_compiler_compile(compiler, nullptr, 1, &dependency, options, nullptr), ADV_RESULT_SUCCESS);
-    constexpr char sourceText[] =
-        "import \"dependency.adb\";\n"
-        "var holder: Holder;\n"
-        "var items: array map string of array S = exported;\n"
-        "var item_values: array array S = holder.data values;\n"
-        "items = echo(items);\n";
+    constexpr char sourceText[] = "import \"dependency.adb\";\n"
+                                  "var holder: Holder;\n"
+                                  "var items: array map string of array S = exported;\n"
+                                  "var item_values: array array S = holder.data values;\n"
+                                  "items = echo(items);\n";
     adv_source_t sources[] = {
         {"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)},
         {"dependency.adb", binary.data(), static_cast<adv_uint32_t>(binary.size())}};
@@ -524,10 +522,9 @@ TEST(Compiler, CanonicalizesCompositeTypesImportedFromBinary) {
 }
 
 TEST(Compiler, RejectsKeysAndValuesOnNonMaps) {
-    constexpr char sourceText[] =
-        "var arr: array int;\n"
-        "var invalid_keys = arr keys;\n"
-        "var invalid_values = 1 values;\n";
+    constexpr char sourceText[] = "var arr: array int;\n"
+                                  "var invalid_keys = arr keys;\n"
+                                  "var invalid_values = 1 values;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -544,17 +541,17 @@ TEST(Compiler, RejectsKeysAndValuesOnNonMaps) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3060;
-    }), 2);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3060; }),
+        2);
     adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, RejectsMapKeysAndValuesWithMismatchedArrayTypes) {
-    constexpr char sourceText[] =
-        "var dict: map string of int;\n"
-        "var bad_keys: array int = dict keys;\n"
-        "var bad_values: array string = dict values;\n";
+    constexpr char sourceText[] = "var dict: map string of int;\n"
+                                  "var bad_keys: array int = dict keys;\n"
+                                  "var bad_values: array string = dict values;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -571,9 +568,10 @@ TEST(Compiler, RejectsMapKeysAndValuesWithMismatchedArrayTypes) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3027;
-    }), 2);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3027; }),
+        2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -618,8 +616,9 @@ TEST(Compiler, GeneratesCollectionCopyWithHighPrecedenceAndResolvedType) {
     ASSERT_NE(fourthCopy, std::string::npos);
     ASSERT_NE(fifthCopy, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_copy", fifthCopy + 1), std::string::npos);
-    EXPECT_NE(output.find("call_native __builtin_collection_copy\n    call_native __builtin_collection_length"),
-              std::string::npos);
+    EXPECT_NE(
+        output.find("call_native __builtin_collection_copy\n    call_native __builtin_collection_length"),
+        std::string::npos);
 }
 
 TEST(Compiler, RejectsCopyOnNonCollection) {
@@ -756,32 +755,31 @@ TEST(Compiler, RejectsClearOnNonCollection) {
 }
 
 TEST(Compiler, GeneratesArraySortAndBounds) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; y: int; }\n"
-        "struct Holder { point: Point; }\n"
-        "var numbers: array int;\n"
-        "var floats: array float;\n"
-        "var points: array Point;\n"
-        "var bools: array bool;\n"
-        "struct WithBool { flag: bool; }\n"
-        "var bool_structs: array WithBool;\n"
-        "var bool_item: WithBool;\n"
-        "var holder: Holder;\n"
-        "function get_points(): array Point { return points; }\n"
-        "function make_point(): Point { var point: Point; return point; }\n"
-        "numbers sort;\n"
-        "numbers reverse;\n"
-        "bools sort; bool_structs sort;\n"
-        "var bool_low = bools lowerbound true;\n"
-        "var bool_high = bool_structs upperbound bool_item;\n"
-        "var low: int = numbers lowerbound 2 + 3;\n"
-        "var high: int = (numbers upperbound 3) + 1;\n"
-        "var converted: int = floats lowerbound 2;\n"
-        "var narrowed: int = numbers upperbound 1.5;\n"
-        "var point_low: int = points lowerbound holder.point;\n"
-        "var point_high: int = points upperbound (points get 0);\n"
-        "var from_functions = get_points() lowerbound make_point();\n"
-        "(points lowerbound holder.point);\n";
+    constexpr char sourceText[] = "struct Point { x: int; y: int; }\n"
+                                  "struct Holder { point: Point; }\n"
+                                  "var numbers: array int;\n"
+                                  "var floats: array float;\n"
+                                  "var points: array Point;\n"
+                                  "var bools: array bool;\n"
+                                  "struct WithBool { flag: bool; }\n"
+                                  "var bool_structs: array WithBool;\n"
+                                  "var bool_item: WithBool;\n"
+                                  "var holder: Holder;\n"
+                                  "function get_points(): array Point { return points; }\n"
+                                  "function make_point(): Point { var point: Point; return point; }\n"
+                                  "numbers sort;\n"
+                                  "numbers reverse;\n"
+                                  "bools sort; bool_structs sort;\n"
+                                  "var bool_low = bools lowerbound true;\n"
+                                  "var bool_high = bool_structs upperbound bool_item;\n"
+                                  "var low: int = numbers lowerbound 2 + 3;\n"
+                                  "var high: int = (numbers upperbound 3) + 1;\n"
+                                  "var converted: int = floats lowerbound 2;\n"
+                                  "var narrowed: int = numbers upperbound 1.5;\n"
+                                  "var point_low: int = points lowerbound holder.point;\n"
+                                  "var point_high: int = points upperbound (points get 0);\n"
+                                  "var from_functions = get_points() lowerbound make_point();\n"
+                                  "(points lowerbound holder.point);\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -807,56 +805,67 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_W2007;
-    }), 1);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_W2007; }),
+        1);
     adv_compilation_result_destroy(compilationResult);
 
     EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_reverse"), std::string::npos);
     EXPECT_NE(output.find("push_global bools\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push_global bool_structs\n    call_native __builtin_array_sort"), std::string::npos);
-    EXPECT_NE(output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("push 2\n    push 3\n    add\n    push_global numbers\n"
-                          "    call_native __builtin_array_lowerbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("push 3\n    push_global numbers\n    call_native __builtin_array_upperbound\n"
-                          "    push 1\n    add"),
-              std::string::npos);
-    EXPECT_NE(output.find("push 2\n    itof\n    push_global floats\n    call_native __builtin_array_lowerbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("push 1.5\n    ftoi\n    push_global numbers\n    call_native __builtin_array_upperbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("push_global holder.point.x\n    push_global holder.point.y\n    push_global points\n"
-                          "    call_native __builtin_array_lowerbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("push_global points\n    push 0\n    call_native __builtin_collection_get\n"
-                          "    push_global points\n    call_native __builtin_array_upperbound"),
-              std::string::npos);
-    EXPECT_NE(output.find("call make_point\n    call get_points\n    call_native __builtin_array_lowerbound"),
-              std::string::npos);
+    EXPECT_NE(
+        output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"), std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "push 2\n    push 3\n    add\n    push_global numbers\n"
+            "    call_native __builtin_array_lowerbound"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "push 3\n    push_global numbers\n    call_native __builtin_array_upperbound\n"
+            "    push 1\n    add"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find("push 2\n    itof\n    push_global floats\n    call_native __builtin_array_lowerbound"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find("push 1.5\n    ftoi\n    push_global numbers\n    call_native __builtin_array_upperbound"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "push_global holder.point.x\n    push_global holder.point.y\n    push_global points\n"
+            "    call_native __builtin_array_lowerbound"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find(
+            "push_global points\n    push 0\n    call_native __builtin_collection_get\n"
+            "    push_global points\n    call_native __builtin_array_upperbound"),
+        std::string::npos);
+    EXPECT_NE(
+        output.find("call make_point\n    call get_points\n    call_native __builtin_array_lowerbound"),
+        std::string::npos);
     EXPECT_NE(output.find("call_native __builtin_array_lowerbound\n    pop\n"), std::string::npos);
 }
 
 TEST(Compiler, RejectsInvalidArraySortAndBounds) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; }\n"
-        "struct Other { x: int; }\n"
-        "var numbers: array int;\n"
-        "var points: array Point;\n"
-        "var other: Other;\n"
-        "var dict: map string of int;\n"
-        "dict sort;\n"
-        "1 sort;\n"
-        "dict reverse;\n"
-        "1 reverse;\n"
-        "var a = dict lowerbound 1;\n"
-        "var b = 1 upperbound 1;\n"
-        "var c = numbers lowerbound \"invalid\";\n"
-        "var d = points upperbound other;\n"
-        "var e = numbers sort;\n"
-        "var f = numbers reverse;\n";
+    constexpr char sourceText[] = "struct Point { x: int; }\n"
+                                  "struct Other { x: int; }\n"
+                                  "var numbers: array int;\n"
+                                  "var points: array Point;\n"
+                                  "var other: Other;\n"
+                                  "var dict: map string of int;\n"
+                                  "dict sort;\n"
+                                  "1 sort;\n"
+                                  "dict reverse;\n"
+                                  "1 reverse;\n"
+                                  "var a = dict lowerbound 1;\n"
+                                  "var b = 1 upperbound 1;\n"
+                                  "var c = numbers lowerbound \"invalid\";\n"
+                                  "var d = points upperbound other;\n"
+                                  "var e = numbers sort;\n"
+                                  "var f = numbers reverse;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -873,33 +882,35 @@ TEST(Compiler, RejectsInvalidArraySortAndBounds) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3061;
-    }), 6);
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3062;
-    }), 2);
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3063;
-    }), 2);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3061; }),
+        6);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3062; }),
+        2);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3063; }),
+        2);
     adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, RejectsNonOrderableArrayElementTypes) {
-    constexpr char sourceText[] =
-        "struct Inner { entries: map string of int; }\n"
-        "struct Nested { inner: Inner; }\n"
-        "var nested: array Nested;\n"
-        "var arrays: array array int;\n"
-        "var maps: array map string of int;\n"
-        "var item: Nested;\n"
-        "nested reverse;\n"
-        "arrays reverse;\n"
-        "maps reverse;\n"
-        "nested sort;\n"
-        "arrays sort;\n"
-        "maps sort;\n"
-        "var high: int = nested upperbound item;\n";
+    constexpr char sourceText[] = "struct Inner { entries: map string of int; }\n"
+                                  "struct Nested { inner: Inner; }\n"
+                                  "var nested: array Nested;\n"
+                                  "var arrays: array array int;\n"
+                                  "var maps: array map string of int;\n"
+                                  "var item: Nested;\n"
+                                  "nested reverse;\n"
+                                  "arrays reverse;\n"
+                                  "maps reverse;\n"
+                                  "nested sort;\n"
+                                  "arrays sort;\n"
+                                  "maps sort;\n"
+                                  "var high: int = nested upperbound item;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -916,9 +927,10 @@ TEST(Compiler, RejectsNonOrderableArrayElementTypes) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3065;
-    }), 4);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3065; }),
+        4);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1057,14 +1069,14 @@ TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
     ASSERT_NE(thirdRemove, std::string::npos);
     ASSERT_NE(fourthRemove, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_remove", fourthRemove + 1), std::string::npos);
-    EXPECT_NE(output.find("push_global items\n    push 0\n    call_native __builtin_collection_remove"),
-              std::string::npos);
-    EXPECT_NE(output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"),
-              std::string::npos);
+    EXPECT_NE(
+        output.find("push_global items\n    push 0\n    call_native __builtin_collection_remove"), std::string::npos);
+    EXPECT_NE(
+        output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"),
+        std::string::npos);
 
     const auto firstDiscard = output.find("call_native __builtin_collection_remove\n    pop");
-    const auto secondDiscard =
-        output.find("call_native __builtin_collection_remove\n    pop", firstDiscard + 1);
+    const auto secondDiscard = output.find("call_native __builtin_collection_remove\n    pop", firstDiscard + 1);
     ASSERT_NE(firstDiscard, std::string::npos);
     EXPECT_NE(secondDiscard, std::string::npos);
 }
@@ -1586,7 +1598,8 @@ TEST(Compiler, ComparesEmptyAndBooleanStructures) {
         "if (a == b and a <= b and a >= b) { result = result + 1; }\n"
         "if (a != b or a < b or a > b) { result = result + 100; }\n"
         "if (x.flag == y.flag) { result = result + 2; }\n"
-        "if (x.flag <= y.flag and x.flag >= y.flag and not (x.flag < y.flag) and not (x.flag > y.flag)) { result = result + 16; }\n"
+        "if (x.flag <= y.flag and x.flag >= y.flag and not (x.flag < y.flag) and not (x.flag > y.flag)) { result = "
+        "result + 16; }\n"
         "y.flag.value = true;\n"
         "if (x.flag != y.flag) { result = result + 4; }\n"
         "if (x.flag < y.flag and x.flag <= y.flag and y.flag > x.flag and y.flag >= x.flag) { result = result + 32; }\n"
@@ -1623,17 +1636,16 @@ TEST(Compiler, ComparesEmptyAndBooleanStructures) {
 }
 
 TEST(Compiler, RejectsUnsupportedStructureComparisons) {
-    constexpr char sourceText[] =
-        "struct S { x: int; }\n"
-        "struct Other { x: int; }\n"
-        "struct WithArray { items: array int; }\n"
-        "var a: S; var b: Other;\n"
-        "var c: WithArray; var d: WithArray;\n"
-        "function make(): S { return a; }\n"
-        "var badTypes = a == b;\n"
-        "var badOperator = a + a;\n"
-        "var badArray = c == d;\n"
-        "var badOperand = make() == a;\n";
+    constexpr char sourceText[] = "struct S { x: int; }\n"
+                                  "struct Other { x: int; }\n"
+                                  "struct WithArray { items: array int; }\n"
+                                  "var a: S; var b: Other;\n"
+                                  "var c: WithArray; var d: WithArray;\n"
+                                  "function make(): S { return a; }\n"
+                                  "var badTypes = a == b;\n"
+                                  "var badOperator = a + a;\n"
+                                  "var badArray = c == d;\n"
+                                  "var badOperand = make() == a;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -1650,20 +1662,21 @@ TEST(Compiler, RejectsUnsupportedStructureComparisons) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3064;
-    }), 3);
-    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3019;
-    }), 1);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3064; }),
+        3);
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3019; }),
+        1);
     adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, RejectsRecursiveStructureComparison) {
-    constexpr char sourceText[] =
-        "struct Recursive { child: Recursive; }\n"
-        "var a: Recursive; var b: Recursive;\n"
-        "var result = a == b;\n";
+    constexpr char sourceText[] = "struct Recursive { child: Recursive; }\n"
+                                  "var a: Recursive; var b: Recursive;\n"
+                                  "var result = a == b;\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -1763,6 +1776,106 @@ TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
     EXPECT_EQ(result.firstValue.i32, 9);
     EXPECT_EQ(result.value.type, VM_VALUE_TYPE_INT);
     EXPECT_EQ(result.value.i32, 3);
+}
+
+TEST(Compiler, CompilesCoroutinesAndFutures) {
+    constexpr char sourceText[] = "function work(a: int): int { return a; }\n"
+                                  "function idle() { }\n"
+                                  "var fut: future int = work[1];\n"
+                                  "var bare: future = idle[];\n"
+                                  "var futs: array future int;\n"
+                                  "var r: int = await fut;\n"
+                                  "await bare;\n"
+                                  "work[2];\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    EXPECT_EQ(result, ADV_RESULT_SUCCESS);
+    adv_compilation_result_destroy(compilationResult);
+}
+
+TEST(Compiler, CompilesAwaitOfStructure) {
+    constexpr char sourceText[] = "struct Point { x: float; y: float; }\n"
+                                  "struct Shape { point: Point; }\n"
+                                  "function make(arg: Point): Point { return arg; }\n"
+                                  "function use(arg: Point) { }\n"
+                                  "function waitPoint(f: future Point): Point { return await f; }\n"
+                                  "var point: Point;\n"
+                                  "var result1 = make(point);\n"
+                                  "var future2 = make[point];\n"
+                                  "var result2 = await future2;\n"
+                                  "result2 = await future2;\n"
+                                  "use(await future2);\n"
+                                  "var x = (await future2).x;\n"
+                                  "var shape: future Shape;\n"
+                                  "var nested = (await shape).point;\n"
+                                  "function local(f: future Point): float { return (await f).y; }\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
+    vm_script_export_t scriptExport{};
+    ASSERT_NE(
+        vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
+    EXPECT_EQ(scriptExport.root_frame_slots, 2);
+
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_TEXT);
+    std::string output;
+    adv_options_set_writer(options, captureOutput, &output);
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto textResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(textResult, ADV_RESULT_SUCCESS) << adv_result_to_string(textResult);
+    const auto futureLoad = output.find("push_global future2");
+    ASSERT_NE(futureLoad, std::string::npos);
+    const auto await = output.find("await", futureLoad);
+    ASSERT_NE(await, std::string::npos);
+    const auto storeY = output.find("pop_global result2.y", await);
+    ASSERT_NE(storeY, std::string::npos);
+    EXPECT_NE(output.find("pop_global result2.x", storeY), std::string::npos);
+}
+
+TEST(Compiler, RejectsAwaitOnNonFuture) {
+    constexpr char sourceText[] = "var x: int = 1;\n"
+                                  "var y: int = await x;\n";
+    adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    adv_compilation_result_t compilationResult{};
+    const auto result = adv_compiler_compile(compiler, nullptr, 1, &source, options, &compilationResult);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(result, ADV_RESULT_COMPILATION_FAILED);
+    adv_uint32_t count = 0;
+    adv_compilation_result_get_messages(compilationResult, &count, nullptr);
+    std::vector<adv_message_t> messages(count);
+    adv_compilation_result_get_messages(compilationResult, &count, messages.data());
+    EXPECT_EQ(
+        std::count_if(
+            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3067; }),
+        1);
+    adv_compilation_result_destroy(compilationResult);
 }
 
 } // namespace

@@ -173,6 +173,10 @@ inline std::string err(Args&&... args) {
         str = fmt::format("The '{}' operator requires orderable array elements, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3066) {
         str = fmt::format("The unary operation is supported only for primitive types, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3067) {
+        str = fmt::format("The 'await' operator requires a future value, got '{}'", args...);
+    } else if constexpr (Status == ADV_STATUS_E3068) {
+        str = fmt::format("Native function '{}' cannot be started as a coroutine", args...);
     } else {
         assert(!"Unknown status code");
     }

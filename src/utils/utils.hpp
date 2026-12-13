@@ -101,6 +101,8 @@ UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs)
         return lhs.f32 == rhs.f32;
     case VM_VALUE_TYPE_STRING:
         return lhs.str == rhs.str;
+    case VM_VALUE_TYPE_FUTURE:
+        return lhs.fut == rhs.fut;
     case VM_VALUE_TYPE_ARRAY:
         return lhs.arr == rhs.arr;
     case VM_VALUE_TYPE_MAP:
@@ -131,6 +133,8 @@ struct hash<vm_value_t> {
             return std::hash<decltype(value.f32)>{}(value.f32);
         case VM_VALUE_TYPE_STRING:
             return std::hash<decltype(value.str)>{}(value.str);
+        case VM_VALUE_TYPE_FUTURE:
+            return std::hash<decltype(value.fut)>{}(value.fut);
         case VM_VALUE_TYPE_ARRAY:
             return std::hash<decltype(value.arr)>{}(value.arr);
         case VM_VALUE_TYPE_MAP:
@@ -146,7 +150,8 @@ struct hash<vm_value_t> {
 namespace utils {
 
 inline constexpr vm_uint32_t PrimitiveCount = VM_VALUE_TYPE_ARRAY;
-inline constexpr vm_uint32_t ExportTypeBaseMask = 0x7;
+inline constexpr vm_uint32_t ExportTypeBits = 4;
+inline constexpr vm_uint32_t ExportTypeBaseMask = (1u << ExportTypeBits) - 1;
 inline constexpr vm_uint32_t ExportTypeStructure = VM_VALUE_TYPE_COUNT_ENUMS;
 
 inline constexpr std::string_view BuiltinCollectionContains = "__builtin_collection_contains";
@@ -167,18 +172,22 @@ inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
 [[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept { return type & ExportTypeBaseMask; }
 
-[[nodiscard]] constexpr vm_uint32_t exportTypeDataOffset(vm_uint32_t type) noexcept { return type >> 3; }
+[[nodiscard]] constexpr vm_uint32_t exportTypeDataOffset(vm_uint32_t type) noexcept { return type >> ExportTypeBits; }
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportStructureType(vm_uint32_t dataOffset) noexcept {
-    return (dataOffset << 3) | ExportTypeStructure;
+    return (dataOffset << ExportTypeBits) | ExportTypeStructure;
+}
+
+[[nodiscard]] constexpr vm_uint32_t encodeExportFutureType(vm_uint32_t dataOffset) noexcept {
+    return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_FUTURE;
 }
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportArrayType(vm_uint32_t dataOffset) noexcept {
-    return (dataOffset << 3) | VM_VALUE_TYPE_ARRAY;
+    return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_ARRAY;
 }
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportMapType(vm_uint32_t dataOffset) noexcept {
-    return (dataOffset << 3) | VM_VALUE_TYPE_MAP;
+    return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_MAP;
 }
 
 UTILS_FORCE_INLINE void trim(std::string& s, char ch) {

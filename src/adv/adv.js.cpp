@@ -313,7 +313,9 @@ EMSCRIPTEN_BINDINGS(adv) {
         .value("E3063", ADV_STATUS_E3063)
         .value("E3064", ADV_STATUS_E3064)
         .value("E3065", ADV_STATUS_E3065)
-        .value("E3066", ADV_STATUS_E3066);
+        .value("E3066", ADV_STATUS_E3066)
+        .value("E3067", ADV_STATUS_E3067)
+        .value("E3068", ADV_STATUS_E3068);
 
     enum_<adv_format_t>("Format").value("BINARY", ADV_FORMAT_BINARY).value("TEXT", ADV_FORMAT_TEXT);
 

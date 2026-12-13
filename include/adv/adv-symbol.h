@@ -30,16 +30,18 @@ typedef enum
     ADV_SYMBOL_KIND_FUNCTION    = 5, /**< Function symbol. */
     ADV_SYMBOL_KIND_FIELD       = 6, /**< Field symbol. */
     ADV_SYMBOL_KIND_STRUCTURE   = 7, /**< Struct symbol. */
-    ADV_SYMBOL_KIND_ARRAY       = 8, /**< Array symbol. */
-    ADV_SYMBOL_KIND_MAP         = 9, /**< Map symbol. */
-    ADV_SYMBOL_KIND_COUNT_ENUMS = 10, /**< Count of constants in the enumeration. */
+    ADV_SYMBOL_KIND_FUTURE      = 8, /**< Future symbol. */
+    ADV_SYMBOL_KIND_ARRAY       = 9, /**< Array symbol. */
+    ADV_SYMBOL_KIND_MAP         = 10, /**< Map symbol. */
+    ADV_SYMBOL_KIND_COUNT_ENUMS = 11, /**< Count of constants in the enumeration. */
     ADV_SYMBOL_KIND_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used). */
 } adv_symbol_kind_t;
 
 /**
  * @brief   Symbol table entry.
  * @details Represents a symbol in the symbol table with its name, kind, type, and other attributes.
- *          Array and map type symbols are shared when their component type symbols are identical.
+ *          Array, map and future type symbols are shared when their component type symbols are identical.
+ *          A future without a result type refers to the void symbol as its result type.
  *          Their scope is the scope where the canonical symbol was first created.
  * @ingroup adv_structs
  */

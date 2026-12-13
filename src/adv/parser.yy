@@ -63,7 +63,7 @@ using namespace std::literals;
 }
 
 /* Keywords */
-%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP OF GET SET LENGTH COPY KEYS VALUES CLEAR SORT REVERSE LOWERBOUND UPPERBOUND CONTAINS REMOVE AS IF ELSE WHILE YIELD WAIT RETURN
+%token IMPORT NATIVE FUNCTION STRUCT VAR ARRAY MAP FUTURE OF GET SET LENGTH COPY KEYS VALUES CLEAR SORT REVERSE LOWERBOUND UPPERBOUND CONTAINS REMOVE AS IF ELSE WHILE YIELD WAIT AWAIT RETURN
 
 /* Operators */
 %token EQ NE LE GE AND OR NOT SHL ASHR LSHR UNARY
@@ -115,7 +115,7 @@ using namespace std::literals;
 %left '+' '-'
 %left '*' '/' '%'
 %left AS
-%right UNARY NOT
+%right UNARY NOT AWAIT
 %left '.' '[' ']' '(' ')' LENGTH COPY KEYS VALUES CLEAR SORT REVERSE
 
 %start program
@@ -174,6 +174,13 @@ type
     | ARRAY type { 
         auto type = std::string(scanner.context().getString($2)); 
         $$ = intern("array " + type);
+    }
+    | FUTURE type {
+        auto type = std::string(scanner.context().getString($2));
+        $$ = intern("future " + type);
+    }
+    | FUTURE {
+        $$ = intern("future"s);
     }
     | MAP type OF type { 
         auto key = std::string(scanner.context().getString($2)); 
@@ -535,6 +542,12 @@ expr
     | NOT expr {
         auto node = alloc_node(@$, UNARY_EXPR);
         node->unary_expr.op = token::NOT;
+        node->unary_expr.operand = $2;
+        $$ = node;
+    }
+    | AWAIT expr {
+        auto node = alloc_node(@$, UNARY_EXPR);
+        node->unary_expr.op = token::AWAIT;
         node->unary_expr.operand = $2;
         $$ = node;
     }

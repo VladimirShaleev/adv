@@ -141,6 +141,34 @@ Symbol* SymbolTable::addSymbol(const Options& options, Context& ctx, adv_node_t*
     return sym;
 }
 
+adv_symbol_h SymbolTable::addFuture(Context& ctx, adv_scope_h scope, adv_symbol_h resultType) {
+    if (auto it = _futureTypes.find(resultType); it != _futureTypes.end()) {
+        getScope(scope)->symbolMap.emplace(getSymbol(it->second)->name, it->second);
+        return it->second;
+    }
+
+    const auto resultSymbol = getSymbol(resultType);
+    const auto type = resultSymbol->kind == ADV_SYMBOL_KIND_VOID
+                          ? ctx.intern("future"sv)
+                          : ctx.intern("future " + std::string(ctx.getString(resultSymbol->name)));
+    const auto prevScope = _scope;
+    _scope = scope;
+
+    adv_node_t node{ADV_NODE_VAR_DECL};
+    node.var_decl.name = type;
+    const auto handle = allocSymbol(&node);
+    auto symbol = getSymbol(handle);
+    symbol->kind = ADV_SYMBOL_KIND_FUTURE;
+    symbol->type = resultType;
+    symbol->slot_count = 1;
+    getScope(scope)->linearSymbols.push_back(handle);
+    getScope(scope)->symbolMap.emplace(type, handle);
+    _futureTypes.emplace(resultType, handle);
+
+    _scope = prevScope;
+    return handle;
+}
+
 adv_symbol_h SymbolTable::addArray(Context& ctx, adv_scope_h scope, adv_symbol_h baseType) {
     if (auto it = _arrayTypes.find(baseType); it != _arrayTypes.end()) {
         getScope(scope)->symbolMap.emplace(getSymbol(it->second)->name, it->second);

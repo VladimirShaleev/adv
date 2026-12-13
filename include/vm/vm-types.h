@@ -68,6 +68,15 @@ VM_HANDLE(vm_thread)
 VM_HANDLE(vm_native)
 
 /**
+ * @struct  vm_future_h
+ * @brief   Handle of a future.
+ * @details Handle to a future managed by the VM.
+ * @var     vm_future_h::handle
+ * Future object descriptor on the heap.
+ */
+VM_HANDLE(vm_future)
+
+/**
  * @struct  vm_array_h
  * @brief   Handle of an array.
  * @details Handle to an array managed by the VM.

@@ -43,6 +43,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "var"            { return token::VAR; }
 "array"          { return token::ARRAY; }
 "map"            { return token::MAP; }
+"future"         { return token::FUTURE; }
 "of"             { return token::OF; }
 "get"            { return token::GET; }
 "set"            { return token::SET; }
@@ -66,6 +67,7 @@ ID    [a-zA-Z_][a-zA-Z0-9_]*
 "while"          { return token::WHILE; }
 "yield"          { return token::YIELD; }
 "wait"           { return token::WAIT; }
+"await"          { return token::AWAIT; }
 "return"         { return token::RETURN; }
 
 {BOOL}           { yylval->emplace<bool>(yy_text_view[0] == 't'); return token::BOOL_LITERAL; }

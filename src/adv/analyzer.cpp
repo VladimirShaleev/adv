@@ -646,6 +646,13 @@ void Analyzer::resolveTypes() {
                 return;
             }
             node->resolved_type = sym->type;
+            if (node->call_expr.is_async) {
+                if (sym->kind == ADV_SYMBOL_KIND_NATIVE) {
+                    ctx.log<ADV_STATUS_E3068>(options, node->location, node->call_expr.name);
+                    return;
+                }
+                node->resolved_type = symbolTable.addFuture(ctx, sym->scope, sym->type);
+            }
 
             adv_node_t** argPtr = &node->call_expr.first_arg;
             const auto paramCount = sym->linearChildren.size();
@@ -684,6 +691,14 @@ void Analyzer::resolveTypes() {
             }
             auto typeSymbol = symbolTable.getSymbol(typeHandle);
             assert(typeSymbol);
+            if (node->unary_expr.op == Parser::token::AWAIT) {
+                if (typeSymbol->kind != ADV_SYMBOL_KIND_FUTURE) {
+                    ctx.log<ADV_STATUS_E3067>(options, node->location, typeSymbol->name);
+                    return;
+                }
+                node->resolved_type = typeSymbol->type;
+                return;
+            }
             if (node->unary_expr.op == Parser::token::LENGTH) {
                 if (typeSymbol->kind != ADV_SYMBOL_KIND_ARRAY && typeSymbol->kind != ADV_SYMBOL_KIND_MAP) {
                     ctx.log<ADV_STATUS_E3054>(options, node->location, typeSymbol->name);
@@ -1064,7 +1079,8 @@ void Analyzer::resolveSlots() {
                 while (root->type == ADV_NODE_MEMBER_ACCESS) {
                     root = root->member_access.target;
                 }
-                if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR) {
+                if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR ||
+                    (root->type == ADV_NODE_UNARY_EXPR && root->unary_expr.op == Parser::token::AWAIT)) {
                     auto type = symbolTable.getSymbol(root->resolved_type);
                     if (type && type->kind == ADV_SYMBOL_KIND_STRUCTURE && calculateStructureSlots(type, nullptr)) {
                         auto& frame = analyzer.currFrame();
@@ -1112,7 +1128,7 @@ void Analyzer::resolveSlots() {
                 return false;
             }
             if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
-                type->kind == ADV_SYMBOL_KIND_MAP) {
+                type->kind == ADV_SYMBOL_KIND_MAP || type->kind == ADV_SYMBOL_KIND_FUTURE) {
                 sym->slot_count = 1;
                 return true;
             }
@@ -1152,7 +1168,7 @@ void Analyzer::resolveSlots() {
 
                 adv_uint32_t fieldSlotCount = 0;
                 if (fieldType->kind == ADV_SYMBOL_KIND_PRIMITIVE || fieldType->kind == ADV_SYMBOL_KIND_ARRAY ||
-                    fieldType->kind == ADV_SYMBOL_KIND_MAP) {
+                    fieldType->kind == ADV_SYMBOL_KIND_MAP || fieldType->kind == ADV_SYMBOL_KIND_FUTURE) {
                     fieldSlotCount = 1;
                 } else if (fieldType->kind == ADV_SYMBOL_KIND_STRUCTURE) {
                     if (!calculateStructureSlots(fieldType, field)) {
@@ -1335,38 +1351,52 @@ bool Analyzer::isOrderableType(adv_symbol_h type) const {
 
 adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const noexcept {
     struct CompositeType {
-        bool isArray;
+        enum Kind {
+            Future,
+            Array,
+            Map
+        } kind;
         std::string_view key;
     };
     const std::string typeText(_ctx.getString(type));
     std::vector<CompositeType> types;
     std::string_view typeView(typeText);
-    while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv)) {
+    while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv) || typeView.starts_with("future "sv)) {
         if (typeView.starts_with("array "sv)) {
-            types.push_back({true, {}});
+            types.push_back({CompositeType::Array, {}});
             typeView = typeView.substr(6);
+        } else if (typeView.starts_with("future "sv)) {
+            types.push_back({CompositeType::Future, {}});
+            typeView = typeView.substr(7);
         } else {
             typeView = typeView.substr(4);
             const auto pos = typeView.find(" of "sv);
             if (pos == std::string_view::npos) {
                 return Undefined;
             }
-            types.push_back({false, typeView.substr(0, pos)});
+            types.push_back({CompositeType::Map, typeView.substr(0, pos)});
             typeView = typeView.substr(pos + 4);
         }
     }
     auto& symbols = _ctx.symbolTable();
-    auto result = symbols.lookup(scope, _ctx.intern(typeView));
-    if (result == Undefined) {
-        return Undefined;
-    }
-    const auto kind = symbols.getSymbol(result)->kind;
-    if (kind != ADV_SYMBOL_KIND_PRIMITIVE && kind != ADV_SYMBOL_KIND_STRUCTURE) {
-        return Undefined;
+    adv_symbol_h result;
+    if (typeView == "future"sv) {
+        result = symbols.addFuture(_ctx, scope, symbols.lookupVoid());
+    } else {
+        result = symbols.lookup(scope, _ctx.intern(typeView));
+        if (result == Undefined) {
+            return Undefined;
+        }
+        const auto kind = symbols.getSymbol(result)->kind;
+        if (kind != ADV_SYMBOL_KIND_PRIMITIVE && kind != ADV_SYMBOL_KIND_STRUCTURE) {
+            return Undefined;
+        }
     }
 
     for (auto it = types.rbegin(); it != types.rend(); ++it) {
-        if (it->isArray) {
+        if (it->kind == CompositeType::Future) {
+            result = symbols.addFuture(_ctx, scope, result);
+        } else if (it->kind == CompositeType::Array) {
             result = symbols.addArray(_ctx, scope, result);
         } else {
             const auto key = symbols.lookup(scope, _ctx.intern(it->key));

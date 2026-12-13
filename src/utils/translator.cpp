@@ -705,6 +705,13 @@ private:
         if (equals(typeName, "string"sv)) {
             return {VM_VALUE_TYPE_STRING, {}};
         }
+        if (equals(typeName, "future"sv)) {
+            if (_currentToken.type == TokenType::Identifier) {
+                static_cast<void>(parseScriptType());
+            }
+            const auto end = _prevToken.value.data() + _prevToken.value.size();
+            return {VM_VALUE_TYPE_FUTURE, {typeName.data(), static_cast<size_t>(end - typeName.data())}};
+        }
         if (equals(typeName, "array"sv)) {
             static_cast<void>(parseScriptType());
             const auto end = _prevToken.value.data() + _prevToken.value.size();
@@ -938,32 +945,20 @@ private:
         auto encodeType = [&](const SymbolType& type, vm_uint32_t line) {
             if (type.code > VM_VALUE_TYPE_STRING) {
                 const auto dataOffset = emplaceData(result, type.compositeName);
+                if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> utils::ExportTypeBits)) {
+                    error(
+                        "Composite type name offset exceeds export type limit",
+                        TranslateResult::ValueOutOfRange,
+                        false,
+                        line);
+                }
                 if (type.code == utils::ExportTypeStructure) {
-                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 3)) {
-                        error(
-                            "Structure type name offset exceeds export type limit",
-                            TranslateResult::ValueOutOfRange,
-                            false,
-                            line);
-                    }
                     return utils::encodeExportStructureType(dataOffset);
+                } else if (type.code == VM_VALUE_TYPE_FUTURE) {
+                    return utils::encodeExportFutureType(dataOffset);
                 } else if (type.code == VM_VALUE_TYPE_ARRAY) {
-                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 2)) {
-                        error(
-                            "Array type name offset exceeds export type limit",
-                            TranslateResult::ValueOutOfRange,
-                            false,
-                            line);
-                    }
                     return utils::encodeExportArrayType(dataOffset);
                 } else if (type.code == VM_VALUE_TYPE_MAP) {
-                    if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> 2)) {
-                        error(
-                            "Map type name offset exceeds export type limit",
-                            TranslateResult::ValueOutOfRange,
-                            false,
-                            line);
-                    }
                     return utils::encodeExportMapType(dataOffset);
                 } else {
                     error("Unknown composite type code", TranslateResult::SyntaxError, false, line);

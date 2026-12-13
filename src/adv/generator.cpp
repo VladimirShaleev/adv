@@ -39,15 +39,19 @@ public:
             emitUint32(static_cast<adv_uint32_t>(sym->primitive_type));
         } else if (sym->kind == ADV_SYMBOL_KIND_STRUCTURE) {
             const auto dataOffset = pushString(sym->name);
-            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
             emitUint32(utils::encodeExportStructureType(dataOffset));
+        } else if (sym->kind == ADV_SYMBOL_KIND_FUTURE) {
+            const auto dataOffset = pushString(sym->name);
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
+            emitUint32(utils::encodeExportFutureType(dataOffset));
         } else if (sym->kind == ADV_SYMBOL_KIND_ARRAY) {
             const auto dataOffset = pushString(sym->name);
-            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
             emitUint32(utils::encodeExportArrayType(dataOffset));
         } else if (sym->kind == ADV_SYMBOL_KIND_MAP) {
             const auto dataOffset = pushString(sym->name);
-            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> 3));
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
             emitUint32(utils::encodeExportMapType(dataOffset));
         } else {
             assert(!"unsupported exported type");
@@ -194,7 +198,7 @@ struct CodeGenVisitor {
             exportVar.count++;
         }
         if (type && (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
-                     type->kind == ADV_SYMBOL_KIND_MAP)) {
+                     type->kind == ADV_SYMBOL_KIND_MAP || type->kind == ADV_SYMBOL_KIND_FUTURE)) {
             if (sym->is_global) {
                 code.emitByte(VM_OPCODE_POP_GLOBAL_BY_NAME);
                 code.emitString(sym->name);
@@ -536,6 +540,9 @@ struct CodeGenVisitor {
         case Parser::token::NOT:
             code.emitByte(VM_OPCODE_LOGICAL_NOT);
             break;
+        case Parser::token::AWAIT:
+            code.emitByte(VM_OPCODE_AWAIT);
+            break;
         case Parser::token::LENGTH:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern(utils::BuiltinCollectionLength));
@@ -576,13 +583,14 @@ struct CodeGenVisitor {
         }
 
         const auto sym = ctx.symbolTable().getSymbol(node->call_expr.symbol);
+        const bool isAsync = node->call_expr.is_async;
         if (sym->kind == ADV_SYMBOL_KIND_FUNCTION) {
             if (sym->is_global) {
-                code.emitByte(VM_OPCODE_CALL_BY_NAME);
+                code.emitByte(isAsync ? VM_OPCODE_SPAWN_BY_NAME : VM_OPCODE_CALL_BY_NAME);
                 code.emitString(sym->name);
             } else {
                 auto& func = (*exportFunc.functions)[node->call_expr.symbol];
-                code.emitByte(VM_OPCODE_CALL);
+                code.emitByte(isAsync ? VM_OPCODE_SPAWN : VM_OPCODE_CALL);
                 if (func.node) {
                     code.emitUint32(func.entryIp);
                 } else {
@@ -661,6 +669,10 @@ struct CodeGenVisitor {
             acceptNode(node);
             return;
         }
+        if (root->type == ADV_NODE_UNARY_EXPR && root->unary_expr.op == Parser::token::AWAIT) {
+            acceptNode(node);
+            return;
+        }
         if (root->type != ADV_NODE_IDENTIFIER_EXPR) {
             assert(!"unsupported structure argument expression");
             return;
@@ -702,7 +714,8 @@ struct CodeGenVisitor {
             members.push_back(root);
             root = root->member_access.target;
         }
-        if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR) {
+        if (root->type == ADV_NODE_CALL_EXPR || root->type == ADV_NODE_COLLECTION_GET_EXPR ||
+            (root->type == ADV_NODE_UNARY_EXPR && root->unary_expr.op == Parser::token::AWAIT)) {
             std::reverse(members.begin(), members.end());
             emitCallMemberAccess(node, root, members);
             return;
@@ -848,6 +861,11 @@ struct CodeGenVisitor {
                 assert(field);
                 emitDefaultValue(field->type);
             }
+            break;
+        case ADV_SYMBOL_KIND_FUTURE:
+            // there is no null handle opcode: an unassigned future is a plain zero, which AWAIT treats as invalid
+            code.emitByte(VM_OPCODE_PUSH_INT);
+            code.emitInt32(0);
             break;
         case ADV_SYMBOL_KIND_ARRAY: {
             const auto itemType = ctx.symbolTable().getSymbol(type->type);
