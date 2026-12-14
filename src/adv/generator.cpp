@@ -863,9 +863,7 @@ struct CodeGenVisitor {
             }
             break;
         case ADV_SYMBOL_KIND_FUTURE:
-            // there is no null handle opcode: an unassigned future is a plain zero, which AWAIT treats as invalid
-            code.emitByte(VM_OPCODE_PUSH_INT);
-            code.emitInt32(0);
+            code.emitByte(VM_OPCODE_PUSH_EMPTY_FUTURE);
             break;
         case ADV_SYMBOL_KIND_ARRAY: {
             const auto itemType = ctx.symbolTable().getSymbol(type->type);
@@ -1042,6 +1040,7 @@ adv_result_t Generator::text() {
     std::set<std::string> identifiers;
     identifiers.insert("true");
     identifiers.insert("false");
+    identifiers.insert("empty_future");
     auto genIdentifier = [&identifiers](std::string_view str, size_t maxNameLength = 7) -> std::string_view {
         std::string base;
         if (str.empty() || !std::isalpha(static_cast<unsigned char>(str.front()))) {
@@ -1248,6 +1247,10 @@ adv_result_t Generator::text() {
                 }
                 break;
             }
+            case VM_OPCODE_PUSH_EMPTY_FUTURE:
+                op = "push"sv;
+                val = Id{"empty_future"};
+                break;
             case VM_OPCODE_POP_GLOBAL_BY_NAME:
             case VM_OPCODE_PUSH_GLOBAL_BY_NAME: {
                 op = opcode == VM_OPCODE_PUSH_GLOBAL_BY_NAME ? "push_global"sv : "pop_global"sv;

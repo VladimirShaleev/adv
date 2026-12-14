@@ -46,6 +46,10 @@ namespace vm {
     return vm_value_t{.type = VM_VALUE_TYPE_STRING, .str = str};
 }
 
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromFuture(vm_future_h future) noexcept {
+    return vm_value_t{.type = VM_VALUE_TYPE_FUTURE, .fut = future};
+}
+
 template <typename T>
 [[nodiscard]] UTILS_FORCE_INLINE std::optional<T> parseString(vm_string_h str, const utils::StringPool& pool) noexcept {
     T val{};

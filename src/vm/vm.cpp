@@ -604,6 +604,9 @@ private:
                 push(thread, valueFromString({str}), log);
                 break;
             }
+            case VM_OPCODE_PUSH_EMPTY_FUTURE:
+                push(thread, valueFromFuture(Undefined), log);
+                break;
             case VM_OPCODE_PUSH_GLOBAL_BY_NAME: {
                 const auto name = utils::readString(text, thread->instructionPos, data);
                 if (auto slot = _globalManager.resolveVar(name); slot != Undefined) {

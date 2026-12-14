@@ -1227,6 +1227,9 @@ private:
         if (equals(operand, "false"sv)) {
             return {VM_OPCODE_PUSH_FALSE, 1};
         }
+        if (equals(operand, "empty_future"sv)) {
+            return {VM_OPCODE_PUSH_EMPTY_FUTURE, 1};
+        }
         if (const auto pos = operand.find('.'); pos != std::string_view::npos) {
             vm_float32_t floatValue{};
             if (const auto [_, ec] = std::from_chars(operand.data(), operand.data() + operand.size(), floatValue);
