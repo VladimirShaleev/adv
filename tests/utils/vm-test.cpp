@@ -121,10 +121,11 @@ TEST(VM, AdvancesWaitWhenResumedThreadExhaustsBudget) {
 TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     std::vector<vm_thread_h> handles;
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
                                "\n.export\nmodule gc_roots 0\nvar root: array int\n.text\nhalt\n";
     utils::TranslateResult result{};
@@ -162,8 +163,15 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     const auto slice = collections.arraySlice(root, 0, 1);
     const auto values = collections.mapItems(map, false);
     ASSERT_TRUE(collector.run());
-    for (const auto handle : {root.handle, map.handle, child.handle, stackRoot.handle, afterMark.handle,
-                              copy.handle, slice.handle, values.handle}) {
+    for (const auto handle :
+         {root.handle,
+          map.handle,
+          child.handle,
+          stackRoot.handle,
+          afterMark.handle,
+          copy.handle,
+          slice.handle,
+          values.handle}) {
         EXPECT_TRUE(collections.isValidHandle({handle}));
     }
     EXPECT_FALSE(collections.isValidHandle({unreachable.handle}));
@@ -181,6 +189,7 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
 TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
@@ -193,7 +202,7 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
     const vm_value_t zero{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     ASSERT_TRUE(collections.set({root.handle}, zero, &childValue));
     const std::vector handles{threadHandle};
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
@@ -210,13 +219,14 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
 TEST(GarbageCollector, RejectsInvalidStackBeforeMarking) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_RUNNING;
     thread->stackPos = vm::StackSize + 1;
     const std::vector handles{threadHandle};
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
@@ -227,13 +237,14 @@ TEST(GarbageCollector, RejectsInvalidStackBeforeMarking) {
 TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
     const std::vector handles{threadHandle};
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setMultithreaded(false);
     collector.setInterval(0);
 
@@ -252,9 +263,9 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     const auto& mapData = std::get<vm::Collection::Map32>(collections.collections().access({map.handle})->data);
     const auto arrayBytes = static_cast<vm_uint64_t>(vector.capacity()) * sizeof(vm_value_t);
     const auto garbageArrayBytes = static_cast<vm_uint64_t>(garbageVector.capacity()) * sizeof(vm_value_t);
-    const auto mapBytes = static_cast<vm_uint64_t>(mapData.size()) *
-                              (sizeof(vm::Collection::Map32::value_type) + sizeof(void*)) +
-                          static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
+    const auto mapBytes =
+        static_cast<vm_uint64_t>(mapData.size()) * (sizeof(vm::Collection::Map32::value_type) + sizeof(void*)) +
+        static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = array};
 
     vm_statistics_t statistics{};
@@ -300,13 +311,14 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
 TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
     const std::vector handles{threadHandle};
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setMultithreaded(false);
     collector.setInterval(0);
 
@@ -342,10 +354,11 @@ TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
 TEST(GarbageCollector, ReadsStatisticsWithoutWaitingForGcLock) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const std::vector<vm_thread_h> handles;
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setMultithreaded(false);
     collector.setInterval(0);
     ASSERT_TRUE(collector.run());
@@ -424,11 +437,11 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     EXPECT_EQ(vm_reflect_native_func(vm, complex), nullptr);
     EXPECT_EQ(reflectionBytes(), emptyBytes);
 
-    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-                               "\n.export\nmodule reflection_stats 0\n"
-                               "struct Pair { x: int; lookup: map string of array int; }\n"
-                               "native complex(value: array map string of Pair): map int of array Pair\n"
-                               "native simple_(value: int): int\n.text\nhalt\n";
+    const std::string source =
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_stats 0\n"
+        "struct Pair { x: int; lookup: map string of array int; }\n"
+        "native complex(value: array map string of Pair): map int of array Pair\n"
+        "native simple_(value: int): int\n.text\nhalt\n";
     ASSERT_NE(vm_load_script_from_memory(vm, source.data(), static_cast<vm_uint32_t>(source.size())).handle, 0);
     EXPECT_EQ(reflectionBytes(), emptyBytes);
 
@@ -459,10 +472,11 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     vm_unregister_native(vm, complex);
     EXPECT_EQ(reflectionBytes(), bothBytes);
 
-    const std::string replacement = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-                                    "\n.export\nmodule reflection_replacement 0\n"
-                                    "native complex(value: int): int\n.text\nhalt\n";
-    ASSERT_NE(vm_load_script_from_memory(vm, replacement.data(), static_cast<vm_uint32_t>(replacement.size())).handle, 0);
+    const std::string replacement =
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_replacement 0\n"
+        "native complex(value: int): int\n.text\nhalt\n";
+    ASSERT_NE(
+        vm_load_script_from_memory(vm, replacement.data(), static_cast<vm_uint32_t>(replacement.size())).handle, 0);
     const auto remainingBytes = reflectionBytes();
     EXPECT_GE(remainingBytes, simpleBytes);
     EXPECT_LT(remainingBytes, bothBytes);
@@ -581,11 +595,11 @@ TEST(VM, MemoryStatisticsTrackMaterializedGlobalSlots) {
     deferred(vm_destroy(vm));
     vm_set_gc_multithreaded(vm, false);
     vm_set_max_iterations_per_step(vm, 1);
-    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-                               "\n.export\nmodule stats_globals 0\n"
-                               "struct Pair { x: int; y: bool; }\n"
-                               "var scalar: int\nvar pair: Pair\n.text\n"
-                               "push_global scalar\npush_global pair.x\npush_global pair.y\nhalt\n";
+    const std::string source =
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule stats_globals 0\n"
+        "struct Pair { x: int; y: bool; }\n"
+        "var scalar: int\nvar pair: Pair\n.text\n"
+        "push_global scalar\npush_global pair.x\npush_global pair.y\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
@@ -611,13 +625,14 @@ TEST(VM, MemoryStatisticsTrackMaterializedGlobalSlots) {
 TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
+    vm::FutureManager futures;
     vm::GlobalManager globals(cache);
     vm::ScriptThreadPool threads;
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
     const std::vector handles{threadHandle};
-    vm::GarbageCollector collector(globals, collections, threads, handles);
+    vm::GarbageCollector collector(globals, collections, futures, threads, handles);
     collector.setMultithreaded(false);
     collector.setInterval(0);
 
@@ -716,9 +731,7 @@ TEST(VM, GarbageCollectionWorkerSetting) {
     std::string message;
     vm_set_logger(
         vm,
-        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) {
-            *static_cast<std::string*>(data) = text;
-        },
+        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; },
         &message);
     vm_set_gc_multithreaded(vm, false);
     EXPECT_FALSE(vm_get_gc_multithreaded(vm));
@@ -808,8 +821,7 @@ TEST(VM, SynchronousGarbageCollectionPreservesGlobalAndStackRoots) {
             .handle,
         0);
     const std::string source =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-        "\n.export\nmodule gc_vm 1\nvar root: array int\n"
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_vm 1\nvar root: array int\n"
         "native make(): array int\nnative check(value: array int)\n.text\n"
         "call_native make\npop_global root\ncall_native make\npop_local 0\n"
         "push 20\nwait\npush_global root\ncall_native check\npush_local 0\ncall_native check\nhalt\n";
@@ -850,12 +862,10 @@ TEST(VM, ReportsGarbageCollectionFailure) {
     std::string message;
     vm_set_logger(
         vm,
-        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) {
-            *static_cast<std::string*>(data) = text;
-        },
+        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; },
         &message);
-    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-                               "\n.export\nmodule gc_invalid_stack 257\n.text\nhalt\n";
+    const std::string source =
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_invalid_stack 257\n.text\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;

@@ -2,6 +2,7 @@
 #define VM_GARBAGE_COLLECTOR_HPP
 
 #include "collection-manager.hpp"
+#include "future-manager.hpp"
 #include "global-manager.hpp"
 #include "script.hpp"
 
@@ -20,6 +21,7 @@ public:
     GarbageCollector(
         const GlobalManager& globals,
         CollectionManager& collections,
+        FutureManager& futures,
         const ScriptThreadPool& threads,
         const std::vector<vm_thread_h>& threadHandles) noexcept;
     ~GarbageCollector();
@@ -69,7 +71,9 @@ private:
 
     const GlobalManager& _globals;
     CollectionManager& _collectionManager;
+    FutureManager& _futureManager;
     CollectionPool& _collections;
+    FuturePool& _futures;
     const ScriptThreadPool& _threads;
     const std::vector<vm_thread_h>& _threadHandles;
     std::chrono::steady_clock::time_point _lastGc{std::chrono::steady_clock::now()};

@@ -5,11 +5,14 @@ namespace vm {
 GarbageCollector::GarbageCollector(
     const GlobalManager& globals,
     CollectionManager& collections,
+    FutureManager& futures,
     const ScriptThreadPool& threads,
     const std::vector<vm_thread_h>& threadHandles) noexcept
-    : _globals(globals), _collectionManager(collections), _collections(collections.collections()), _threads(threads),
+    : _globals(globals), _collectionManager(collections), _futureManager(futures),
+      _collections(collections.collections()), _futures(futures.futures()), _threads(threads),
       _threadHandles(threadHandles) {
     _collectionManager.setGcIteration(_iteration);
+    _futureManager.setGcIteration(_iteration);
 }
 
 GarbageCollector::~GarbageCollector() { shutdown(); }
@@ -130,6 +133,7 @@ bool GarbageCollector::mark() noexcept {
     _queue.clear();
     ++_iteration;
     _collectionManager.setGcIteration(_iteration);
+    _futureManager.setGcIteration(_iteration);
     try {
         for (const auto& value : _globals.vars()) {
             enqueue(value);
@@ -245,7 +249,7 @@ bool GarbageCollector::startWorker() noexcept {
 
 void GarbageCollector::workerLoop() {
     std::unique_lock guard(_mutex);
-    for (;;) {
+    while (true) {
         _cv.wait(guard, [this] { return _stop || _pending; });
         if (_pending) {
             advance();
