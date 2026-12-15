@@ -45,9 +45,10 @@ function(add_emscripten)
         -sWASM=1
         -sMODULARIZE=1
         -sALLOW_MEMORY_GROWTH=1
+        -sDYNAMIC_EXECUTION=0
         -sEXPORT_NAME=${ARG_EXPORT_NAME}
         -fwasm-exceptions
-        --bind)
+        -lembind)
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         set(UTILS_JS_WASM "\"${ARG_TARGET}.wasm\",\n    \"${ARG_TARGET}.esm.wasm\",\n    ")
         list(APPEND UTILS_JS_LINK_OPTIONS "-sSINGLE_FILE=0")

@@ -49,7 +49,7 @@ var i = 0;
 while (i < 10) {
     print(i as string);
     i = i + 1;
-    wait 2000;
+    wait 1000;
 }
 println("\\nend");
 `,
