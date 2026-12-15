@@ -239,10 +239,10 @@
     <loc>https://vladimirshaleev.github.io/adv/structvm__bytecode__t.html</loc>
   </url>
   <url>
-    <loc>https://vladimirshaleev.github.io/adv/structvm__map__h.html</loc>
+    <loc>https://vladimirshaleev.github.io/adv/structvm__future__h.html</loc>
   </url>
   <url>
-    <loc>https://vladimirshaleev.github.io/adv/structvm__memory__statistics__t.html</loc>
+    <loc>https://vladimirshaleev.github.io/adv/structvm__map__h.html</loc>
   </url>
   <url>
     <loc>https://vladimirshaleev.github.io/adv/structvm__native__h.html</loc>
@@ -294,6 +294,9 @@
   </url>
   <url>
     <loc>https://vladimirshaleev.github.io/adv/structvm__script__table__t.html</loc>
+  </url>
+  <url>
+    <loc>https://vladimirshaleev.github.io/adv/structvm__statistics__t.html</loc>
   </url>
   <url>
     <loc>https://vladimirshaleev.github.io/adv/structvm__string__h.html</loc>

@@ -10,8 +10,8 @@ var annotated_dup =
     [ "adv_symbol_t", "structadv__symbol__t.html", null ],
     [ "vm_array_h", "structvm__array__h.html", null ],
     [ "vm_bytecode_t", "structvm__bytecode__t.html", null ],
+    [ "vm_future_h", "structvm__future__h.html", null ],
     [ "vm_map_h", "structvm__map__h.html", null ],
-    [ "vm_memory_statistics_t", "structvm__memory__statistics__t.html", null ],
     [ "vm_native_h", "structvm__native__h.html", null ],
     [ "vm_reflect_collection_t", "structvm__reflect__collection__t.html", null ],
     [ "vm_reflect_field_t", "structvm__reflect__field__t.html", null ],
@@ -29,6 +29,7 @@ var annotated_dup =
     [ "vm_script_h", "structvm__script__h.html", null ],
     [ "vm_script_header_t", "structvm__script__header__t.html", null ],
     [ "vm_script_table_t", "structvm__script__table__t.html", null ],
+    [ "vm_statistics_t", "structvm__statistics__t.html", null ],
     [ "vm_string_h", "structvm__string__h.html", null ],
     [ "vm_thread_h", "structvm__thread__h.html", null ],
     [ "vm_value_t", "structvm__value__t.html", null ]

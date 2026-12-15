@@ -61,7 +61,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="logo.svg"/></td>
   <td id="projectalign">
-   <div id="projectname">adv<span id="projectnumber">&#160;0.3.0</span>
+   <div id="projectname">adv<span id="projectnumber">&#160;0.3.1</span>
    </div>
    <div id="projectbrief">Adventure Scripting Language</div>
   </td>
@@ -401,7 +401,11 @@ Enums</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fab6d8e5f50206a13e043edefc5e5fcd6b">ADV_STATUS_E3066</a> = 3066
 , <br />
-&#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f">ADV_STATUS_COUNT_ENUMS</a> = 75
+&#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fa761f75075ff3dbb48848f9ee715abc6a">ADV_STATUS_E3067</a> = 3067
+, <br />
+&#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fa4e3ff5da9c54ec06cbad17db90c6e9b1">ADV_STATUS_E3068</a> = 3068
+, <br />
+&#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f">ADV_STATUS_COUNT_ENUMS</a> = 77
 , <br />
 &#160;&#160;<a class="el" href="#gga5bdfcdfed5a782eb7f56aa41afa20b9fa02ff751cceceb0d0ac2df23d01e622a5">ADV_STATUS_MAX_ENUM</a> = 0x7FFFFFFF
 <br />
@@ -424,11 +428,13 @@ Enums</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4cab5e251d5278b9622a064f9e71a55d295">ADV_SYMBOL_KIND_STRUCTURE</a> = 7
 , <br />
-&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4ca335eae110003c69de5fd9b0241e4f2b2">ADV_SYMBOL_KIND_ARRAY</a> = 8
+&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4cad6862c59fc8e63a16af4d2bd7548c029">ADV_SYMBOL_KIND_FUTURE</a> = 8
 , <br />
-&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4caf765cde1e4ccc75511e946b3dbf5e225">ADV_SYMBOL_KIND_MAP</a> = 9
+&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4ca335eae110003c69de5fd9b0241e4f2b2">ADV_SYMBOL_KIND_ARRAY</a> = 9
 , <br />
-&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4ca3bd5b6c2cce5bbfca51dbc5e7f57ae2b">ADV_SYMBOL_KIND_COUNT_ENUMS</a> = 10
+&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4caf765cde1e4ccc75511e946b3dbf5e225">ADV_SYMBOL_KIND_MAP</a> = 10
+, <br />
+&#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4ca3bd5b6c2cce5bbfca51dbc5e7f57ae2b">ADV_SYMBOL_KIND_COUNT_ENUMS</a> = 11
 , <br />
 &#160;&#160;<a class="el" href="#ggabc40323fca9ddc253e9acf496c71ac4ca38b43cb8001031e2e0b7adff39937a34">ADV_SYMBOL_KIND_MAX_ENUM</a> = 0x7FFFFFFF
 <br />
@@ -748,6 +754,10 @@ Enums</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="gga5bdfcdfed5a782eb7f56aa41afa20b9fab6d8e5f50206a13e043edefc5e5fcd6b" name="gga5bdfcdfed5a782eb7f56aa41afa20b9fab6d8e5f50206a13e043edefc5e5fcd6b"></a>ADV_STATUS_E3066&#160;</td><td class="fielddoc"><p>The unary operation is supported only for primitive types. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="gga5bdfcdfed5a782eb7f56aa41afa20b9fa761f75075ff3dbb48848f9ee715abc6a" name="gga5bdfcdfed5a782eb7f56aa41afa20b9fa761f75075ff3dbb48848f9ee715abc6a"></a>ADV_STATUS_E3067&#160;</td><td class="fielddoc"><p>The await operator requires a future value. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="gga5bdfcdfed5a782eb7f56aa41afa20b9fa4e3ff5da9c54ec06cbad17db90c6e9b1" name="gga5bdfcdfed5a782eb7f56aa41afa20b9fa4e3ff5da9c54ec06cbad17db90c6e9b1"></a>ADV_STATUS_E3068&#160;</td><td class="fielddoc"><p>Native functions cannot be started as coroutines. </p>
+</td></tr>
 <tr><td class="fieldname"><a id="gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f" name="gga5bdfcdfed5a782eb7f56aa41afa20b9fa32e4fe4b8023b3fe9435c10cb914b70f"></a>ADV_STATUS_COUNT_ENUMS&#160;</td><td class="fielddoc"><p>Count of constants in the enumeration. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga5bdfcdfed5a782eb7f56aa41afa20b9fa02ff751cceceb0d0ac2df23d01e622a5" name="gga5bdfcdfed5a782eb7f56aa41afa20b9fa02ff751cceceb0d0ac2df23d01e622a5"></a>ADV_STATUS_MAX_ENUM&#160;</td><td class="fielddoc"><p>Max value of enum (not used). </p>
@@ -786,6 +796,8 @@ Enums</h2></td></tr>
 <tr><td class="fieldname"><a id="ggabc40323fca9ddc253e9acf496c71ac4ca6c0e88c439aeb60b221799c3dd88d9cb" name="ggabc40323fca9ddc253e9acf496c71ac4ca6c0e88c439aeb60b221799c3dd88d9cb"></a>ADV_SYMBOL_KIND_FIELD&#160;</td><td class="fielddoc"><p>Field symbol. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="ggabc40323fca9ddc253e9acf496c71ac4cab5e251d5278b9622a064f9e71a55d295" name="ggabc40323fca9ddc253e9acf496c71ac4cab5e251d5278b9622a064f9e71a55d295"></a>ADV_SYMBOL_KIND_STRUCTURE&#160;</td><td class="fielddoc"><p>Struct symbol. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggabc40323fca9ddc253e9acf496c71ac4cad6862c59fc8e63a16af4d2bd7548c029" name="ggabc40323fca9ddc253e9acf496c71ac4cad6862c59fc8e63a16af4d2bd7548c029"></a>ADV_SYMBOL_KIND_FUTURE&#160;</td><td class="fielddoc"><p>Future symbol. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="ggabc40323fca9ddc253e9acf496c71ac4ca335eae110003c69de5fd9b0241e4f2b2" name="ggabc40323fca9ddc253e9acf496c71ac4ca335eae110003c69de5fd9b0241e4f2b2"></a>ADV_SYMBOL_KIND_ARRAY&#160;</td><td class="fielddoc"><p>Array symbol. </p>
 </td></tr>

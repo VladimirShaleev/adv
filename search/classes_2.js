@@ -2,8 +2,8 @@ var searchData=
 [
   ['vm_5farray_5fh_0',['vm_array_h',['../structvm__array__h.html',1,'']]],
   ['vm_5fbytecode_5ft_1',['vm_bytecode_t',['../structvm__bytecode__t.html',1,'']]],
-  ['vm_5fmap_5fh_2',['vm_map_h',['../structvm__map__h.html',1,'']]],
-  ['vm_5fmemory_5fstatistics_5ft_3',['vm_memory_statistics_t',['../structvm__memory__statistics__t.html',1,'']]],
+  ['vm_5ffuture_5fh_2',['vm_future_h',['../structvm__future__h.html',1,'']]],
+  ['vm_5fmap_5fh_3',['vm_map_h',['../structvm__map__h.html',1,'']]],
   ['vm_5fnative_5fh_4',['vm_native_h',['../structvm__native__h.html',1,'']]],
   ['vm_5freflect_5fcollection_5ft_5',['vm_reflect_collection_t',['../structvm__reflect__collection__t.html',1,'']]],
   ['vm_5freflect_5ffield_5ft_6',['vm_reflect_field_t',['../structvm__reflect__field__t.html',1,'']]],
@@ -21,7 +21,8 @@ var searchData=
   ['vm_5fscript_5fh_18',['vm_script_h',['../structvm__script__h.html',1,'']]],
   ['vm_5fscript_5fheader_5ft_19',['vm_script_header_t',['../structvm__script__header__t.html',1,'']]],
   ['vm_5fscript_5ftable_5ft_20',['vm_script_table_t',['../structvm__script__table__t.html',1,'']]],
-  ['vm_5fstring_5fh_21',['vm_string_h',['../structvm__string__h.html',1,'']]],
-  ['vm_5fthread_5fh_22',['vm_thread_h',['../structvm__thread__h.html',1,'']]],
-  ['vm_5fvalue_5ft_23',['vm_value_t',['../structvm__value__t.html',1,'']]]
+  ['vm_5fstatistics_5ft_21',['vm_statistics_t',['../structvm__statistics__t.html',1,'']]],
+  ['vm_5fstring_5fh_22',['vm_string_h',['../structvm__string__h.html',1,'']]],
+  ['vm_5fthread_5fh_23',['vm_thread_h',['../structvm__thread__h.html',1,'']]],
+  ['vm_5fvalue_5ft_24',['vm_value_t',['../structvm__value__t.html',1,'']]]
 ];

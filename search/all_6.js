@@ -15,5 +15,6 @@ var searchData=
   ['func_5fcount_12',['func_count',['../structvm__script__export__t.html#ad9b7990b4ff4c641839d6083dbc1f045',1,'vm_script_export_t']]],
   ['func_5fdecl_13',['func_decl',['../unionadv__node__t_1_1_0funion_0e_8unnamed.html#a9fc2445e714fab642d7da0cbbd044e84',1,'adv_node_t::[union].unnamed']]],
   ['func_5fsize_14',['func_size',['../structvm__script__export__t.html#a65dd02db6904818269472ae48b951410',1,'vm_script_export_t']]],
-  ['functions_15',['Functions',['../group__vm__functions.html',1,'Functions'],['../group__adv__functions.html',1,'Functions']]]
+  ['functions_15',['Functions',['../group__vm__functions.html',1,'Functions'],['../group__adv__functions.html',1,'Functions']]],
+  ['fut_16',['fut',['../unionvm__value__t_1_1_0funion_0e_8unnamed.html#a058cf91ce94ec12e23f9f85f4eaaee86',1,'vm_value_t::[union].unnamed']]]
 ];

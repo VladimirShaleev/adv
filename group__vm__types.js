@@ -4,6 +4,7 @@ var group__vm__types =
     [ "vm_script_h", "structvm__script__h.html", null ],
     [ "vm_thread_h", "structvm__thread__h.html", null ],
     [ "vm_native_h", "structvm__native__h.html", null ],
+    [ "vm_future_h", "structvm__future__h.html", null ],
     [ "vm_array_h", "structvm__array__h.html", null ],
     [ "vm_map_h", "structvm__map__h.html", null ],
     [ "vm_bool_t", "group__vm__types.html#gaa078fece790fe1c3f658a06761dc5d02", null ],
