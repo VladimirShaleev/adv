@@ -29,10 +29,7 @@ public:
     [[nodiscard]] vm_native_h find(std::string_view name) const noexcept;
 
     [[nodiscard]] vm_native_h registerFunc(
-        std::string_view name,
-        vm_native_callback_t func,
-        vm_data_t data,
-        CalcSlotsCallback calcSlots = nullptr) noexcept;
+        std::string_view name, vm_native_callback_t func, vm_data_t data = nullptr, CalcSlotsCallback calcSlots = nullptr) noexcept;
 
     [[nodiscard]] vm_script_h script(vm_native_h native) const noexcept;
 

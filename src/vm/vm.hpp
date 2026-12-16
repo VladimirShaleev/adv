@@ -54,15 +54,23 @@ template <typename T>
 [[nodiscard]] UTILS_FORCE_INLINE std::optional<T> parseString(vm_string_h str, const utils::StringPool& pool) noexcept {
     T val{};
     auto view = pool[str];
-    const auto [_, ec] = std::from_chars(view.data(), view.data() + view.length(), val);
-    if (ec == std::errc()) {
+    if constexpr (std::is_floating_point_v<T>) {
+        const char first = view.front();
+        const char second = view.size() > 1 ? view[1] : '\0';
+        const bool startsWithDigitOrDot = (first >= '0' && first <= '9') || first == '.';
+        const bool startsWithNegNumber = (first == '-') && ((second >= '0' && second <= '9') || second == '.');
+        if (!startsWithDigitOrDot && !startsWithNegNumber) {
+            return std::nullopt;
+        }
+    }
+    const auto [ptr, ec] = std::from_chars(view.data(), view.data() + view.length(), val);
+    if (ec == std::errc() && ptr == view.data() + view.length()) {
         return val;
     }
     return std::nullopt;
 }
 
-[[nodiscard]] vm_value_t*
-vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept;
+[[nodiscard]] vm_value_t* vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept;
 
 } // namespace vm
 

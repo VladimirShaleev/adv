@@ -1,7 +1,7 @@
 ---
 BasedOnStyle: LLVM
 IndentWidth: 4
-ColumnLimit: 120
+ColumnLimit: 140
 AccessModifierOffset: -4
 AlwaysBreakTemplateDeclarations: Yes
 AlignAfterOpenBracket: AlwaysBreak
@@ -10,4 +10,5 @@ BinPackParameters: false
 DerivePointerAlignment: false
 PointerAlignment: Left
 AllowShortEnumsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
 ...

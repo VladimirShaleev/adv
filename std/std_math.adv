@@ -1,13 +1,150 @@
-function int_min(a: int, b: int): int {
-    if (a < b) {
-        return a;
-    }
-    return b;
+// === Constants ===
+
+var MATH_EPSILON     = 1.1920929e-7;
+var MATH_E           = 2.71828182845904523536;
+var MATH_PI          = 3.14159265358979323846;
+var MATH_TAU         = MATH_PI * 2.0;
+var MATH_HALF_PI     = MATH_PI / 2.0;
+var MATH_INV_PI      = 1.0 / MATH_PI;
+var MATH_DEG_TO_RAD  = MATH_PI / 180.0;
+var MATH_RAD_TO_DEG  = 180.0 / MATH_PI;
+var MATH_INF         = 0.0;
+var MATH_NEG_INF     = 0.0;
+var MATH_NAN         = 0.0;
+
+// === Common Functions ===
+
+native abs(x: float): float;
+native min(x: float, y: float): float;
+native max(x: float, y: float): float;
+native fma(a: float, b: float, c: float): float;
+native sign(x: float): float;
+native copysign(x: float, y: float): float;
+native ceil(x: float): float;
+native floor(x: float): float;
+native round(x: float): float;
+native round_even(x: float): float;
+native trunc(x: float): float;
+
+native isinf(x: float): bool;
+native isnan(x: float): bool;
+
+struct ModfResult {
+    whole: float;
+    fract: float;
+}
+native modf(x: float): ModfResult;
+
+struct FrexpResult {
+    significand: float;
+    exponent: int;
+}
+native frexp(x: float): FrexpResult;
+native ldexp(x: float, exp: int): float;
+
+native float_to_bits(value: float): int;
+native bits_to_float (bits: int): float;
+
+MATH_INF     = bits_to_float(2139095040);
+MATH_NEG_INF = bits_to_float(-8388608);
+MATH_NAN     = bits_to_float(2143289344);
+
+function clamp(x: float, min_val: float, max_val: float): float {
+    return min(max(x, min_val), max_val);
 }
 
-function int_max(a: int, b: int): int {
-    if (a < b) {
-        return b;
+function saturate(x: float): float {
+    return clamp(x, 0.0, 1.0);
+}
+
+function lerp(x: float, y: float, a: float): float {
+    return x + a * (y - x);
+}
+
+function mod(x: float, y: float): float {
+    return x - y * floor(x / y);
+}
+
+function fract(x: float): float {
+    return x - floor(x);
+}
+
+function step(edge: float, x: float): float {
+    if (x < edge) { return 0.0; }
+    return 1.0;
+}
+
+function smoothstep(edge0: float, edge1: float, x: float): float {
+    if (edge0 == edge1) {
+        return step(edge0, x);
     }
-    return a;
+    var t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+function min_int(x: int, y: int): int {
+    if (x < y) { return x; }
+    return y;
+}
+
+function max_int(x: int, y: int): int {
+    if (x < y) { return y; }
+    return x;
+}
+
+function abs_int(x: int): int {
+    if (x >= 0) { return x; }
+    return -x;
+}
+
+function clamp_int(x: int, min_val: int, max_val: int): int {
+    return min_int(max_int(x, min_val), max_val);
+}
+
+function sign_int(x: int): int {
+    if (x > 0) { return 1; }
+    if (x < 0) { return -1; }
+    return 0;
+}
+
+// === Exponential Functions ===
+
+native exp(x: float): float;
+native exp2(x: float): float;
+native log(x: float): float;
+native log2(x: float): float;
+native log10(x: float): float;
+native cbrt(x: float): float;
+native pow(x: float, y: float): float;
+native sqrt(x: float): float;
+
+function inv_sqrt(x: float): float {
+    return 1.0 / sqrt(x);
+}
+
+// === Angle and Trigonometry Functions ===
+
+native sin(angle: float): float;
+native cos(angle: float): float;
+native tan(angle: float): float;
+
+native asin(x: float): float;
+native acos(x: float): float;
+native atan(y_over_x: float): float;
+native atan2(y: float, x: float): float;
+
+native sinh(angle: float): float;
+native cosh(angle: float): float;
+native tanh(angle: float): float;
+
+native asinh(x: float): float;
+native acosh(x: float): float;
+native atanh(x: float): float;
+
+function radians(deg: float): float {
+    return deg * MATH_DEG_TO_RAD;
+}
+
+function degrees(rad: float): float {
+    return rad * MATH_RAD_TO_DEG;
 }

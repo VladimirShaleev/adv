@@ -19,12 +19,68 @@ public:
           _garbageCollector(_globalManager, _collectionManager, _futureManager, _threads, _threadHandles) {
         _cache.strTrue = _cache.pool.insert("true");
         _cache.strFalse = _cache.pool.insert("false");
+        _cache.strNan = _cache.pool.insert("nan");
+        _cache.strInf = _cache.pool.insert("inf");
+        _cache.strNegInf = _cache.pool.insert("-inf");
         for (size_t i = 0; i < _cache.strInts.size(); ++i) {
             _cache.strInts[i] = _cache.pool.insert(std::to_string(i));
         }
-        auto _ = _threads.obtain();
-        auto __ = _nativeManager.registerFunc("print", nativePrint, this);
-        auto ___ = _nativeManager.registerFunc("println", nativePrintLn, this);
+        (void)_threads.obtain();
+        (void)_nativeManager.registerFunc("print", nativePrint);
+        (void)_nativeManager.registerFunc("println", nativePrintLn);
+        (void)_nativeManager.registerFunc("abs", nativeUnaryFloat<[](float x) { return std::fabs(x); }>);
+        (void)_nativeManager.registerFunc("min", nativeBinaryFloat<[](float x, float y) { return std::fmin(x, y); }>);
+        (void)_nativeManager.registerFunc("max", nativeBinaryFloat<[](float x, float y) { return std::fmax(x, y); }>);
+        (void)_nativeManager.registerFunc("fma", nativeTernaryFloat<[](float a, float b, float c) { return std::fma(a, b, c); }>);
+        (void)_nativeManager.registerFunc("copysign", nativeBinaryFloat<[](float x, float y) { return std::copysign(x, y); }>);
+        (void)_nativeManager.registerFunc("ceil", nativeUnaryFloat<[](float x) { return std::ceil(x); }>);
+        (void)_nativeManager.registerFunc("floor", nativeUnaryFloat<[](float x) { return std::floor(x); }>);
+        (void)_nativeManager.registerFunc("round", nativeUnaryFloat<[](float x) { return std::round(x); }>);
+        (void)_nativeManager.registerFunc("trunc", nativeUnaryFloat<[](float x) { return std::trunc(x); }>);
+        (void)_nativeManager.registerFunc("isinf", nativeFloatPredicate<[](float x) { return std::isinf(x); }>);
+        (void)_nativeManager.registerFunc("isnan", nativeFloatPredicate<[](float x) { return std::isnan(x); }>);
+        (void)_nativeManager.registerFunc("modf", nativeModf);
+        (void)_nativeManager.registerFunc("frexp", nativeFrexp);
+        (void)_nativeManager.registerFunc("ldexp", nativeLdexp);
+        (void)_nativeManager.registerFunc("float_to_bits", nativeFloatToBits);
+        (void)_nativeManager.registerFunc("bits_to_float", nativeBitsToFloat);
+        (void)_nativeManager.registerFunc("exp", nativeUnaryFloat<[](float x) { return std::exp(x); }>);
+        (void)_nativeManager.registerFunc("exp2", nativeUnaryFloat<[](float x) { return std::exp2(x); }>);
+        (void)_nativeManager.registerFunc("log", nativeUnaryFloat<[](float x) { return std::log(x); }>);
+        (void)_nativeManager.registerFunc("log2", nativeUnaryFloat<[](float x) { return std::log2(x); }>);
+        (void)_nativeManager.registerFunc("log10", nativeUnaryFloat<[](float x) { return std::log10(x); }>);
+        (void)_nativeManager.registerFunc("cbrt", nativeUnaryFloat<[](float x) { return std::cbrt(x); }>);
+        (void)_nativeManager.registerFunc("pow", nativeBinaryFloat<[](float x, float y) { return std::pow(x, y); }>);
+        (void)_nativeManager.registerFunc("sqrt", nativeUnaryFloat<[](float x) { return std::sqrt(x); }>);
+        (void)_nativeManager.registerFunc("sin", nativeUnaryFloat<[](float x) { return std::sin(x); }>);
+        (void)_nativeManager.registerFunc("cos", nativeUnaryFloat<[](float x) { return std::cos(x); }>);
+        (void)_nativeManager.registerFunc("tan", nativeUnaryFloat<[](float x) { return std::tan(x); }>);
+        (void)_nativeManager.registerFunc("asin", nativeUnaryFloat<[](float x) { return std::asin(x); }>);
+        (void)_nativeManager.registerFunc("acos", nativeUnaryFloat<[](float x) { return std::acos(x); }>);
+        (void)_nativeManager.registerFunc("atan", nativeUnaryFloat<[](float x) { return std::atan(x); }>);
+        (void)_nativeManager.registerFunc("atan2", nativeBinaryFloat<[](float y, float x) { return std::atan2(y, x); }>);
+        (void)_nativeManager.registerFunc("sinh", nativeUnaryFloat<[](float x) { return std::sinh(x); }>);
+        (void)_nativeManager.registerFunc("cosh", nativeUnaryFloat<[](float x) { return std::cosh(x); }>);
+        (void)_nativeManager.registerFunc("tanh", nativeUnaryFloat<[](float x) { return std::tanh(x); }>);
+        (void)_nativeManager.registerFunc("asinh", nativeUnaryFloat<[](float x) { return std::asinh(x); }>);
+        (void)_nativeManager.registerFunc("acosh", nativeUnaryFloat<[](float x) { return std::acosh(x); }>);
+        (void)_nativeManager.registerFunc("atanh", nativeUnaryFloat<[](float x) { return std::atanh(x); }>);
+        (void)_nativeManager.registerFunc(
+            "sign", nativeUnaryFloat<[](float x) { return std::isnan(x) ? x : static_cast<float>((x > 0.0f) - (x < 0.0f)); }>);
+        (void)_nativeManager.registerFunc(
+            "round_even",
+            nativeUnaryFloat<[](float x) {
+                const float i = std::floor(x);
+                const float f = x - i;
+                if (f < 0.5f) {
+                    return i;
+                }
+                if (f > 0.5f) {
+                    return i + 1.0f;
+                }
+                return (std::fmod(i, 2.0f) == 0.0f) ? i : (i + 1.0f);
+            }>,
+            nullptr);
         _collectionManager.registerBuiltins(_nativeManager);
     }
 
@@ -139,14 +195,17 @@ public:
         return nullptr;
     }
 
-    [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept { return _cache.pool[str]; }
+    [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept {
+        return _cache.pool[str];
+    }
 
-    [[nodiscard]] vm_string_h internString(vm_utf8_t str) noexcept { return _cache.pool.insert(str); }
+    [[nodiscard]] vm_string_h internString(vm_utf8_t str) noexcept {
+        return _cache.pool.insert(str);
+    }
 
     [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             return _collectionManager.isValidHandle(handle) && _collectionManager.contains(handle, key);
         }
         return false;
@@ -154,8 +213,7 @@ public:
 
     [[nodiscard]] bool collectionRemove(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             return _collectionManager.isValidHandle(handle) && _collectionManager.remove(handle, key);
         }
         return false;
@@ -163,8 +221,7 @@ public:
 
     [[nodiscard]] vm_uint32_t collectionLength(const vm_value_t& collection) const noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 return _collectionManager.length(handle);
             }
@@ -174,8 +231,7 @@ public:
 
     void collectionClear(const vm_value_t& collection) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 _collectionManager.clear(handle);
             }
@@ -184,8 +240,7 @@ public:
 
     [[nodiscard]] vm_value_t collectionCopy(const vm_value_t& collection) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (_collectionManager.isValidHandle(handle)) {
                 try {
                     auto newHandle = _collectionManager.copy(handle);
@@ -205,8 +260,7 @@ public:
         return {};
     }
 
-    [[nodiscard]] vm_value_t
-    arraySlice(const vm_value_t& collection, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
+    [[nodiscard]] vm_value_t arraySlice(const vm_value_t& collection, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY) {
             try {
                 const auto handle = _collectionManager.arraySlice(collection.arr, startItem, itemCount);
@@ -245,15 +299,13 @@ public:
 
     [[nodiscard]] vm_sint32_t
     arrayBound(const vm_value_t& array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
-        return array.type == VM_VALUE_TYPE_ARRAY ? _collectionManager.arrayBound(array.arr, value, valueSlots, upper)
-                                                 : -1;
+        return array.type == VM_VALUE_TYPE_ARRAY ? _collectionManager.arrayBound(array.arr, value, valueSlots, upper) : -1;
     }
 
-    [[nodiscard]] vm_uint16_t collectionGet(
-        const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
+    [[nodiscard]] vm_uint16_t
+    collectionGet(const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
             }
@@ -271,11 +323,10 @@ public:
         return 0;
     }
 
-    [[nodiscard]] vm_uint16_t collectionSet(
-        const vm_value_t& collection, const vm_value_t& key, const vm_value_t* item, vm_uint16_t itemSlots) noexcept {
+    [[nodiscard]] vm_uint16_t
+    collectionSet(const vm_value_t& collection, const vm_value_t& key, const vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{
-                collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
             }
@@ -287,8 +338,7 @@ public:
         return 0;
     }
 
-    [[nodiscard]] vm_uint32_t
-    collectionGetKeys(const vm_value_t& collection, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+    [[nodiscard]] vm_uint32_t collectionGetKeys(const vm_value_t& collection, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
         if (collection.type != VM_VALUE_TYPE_MAP || !keys) {
             return 0;
         }
@@ -317,7 +367,9 @@ public:
         return result;
     }
 
-    [[nodiscard]] NativeManager& native() noexcept { return _nativeManager; }
+    [[nodiscard]] NativeManager& native() noexcept {
+        return _nativeManager;
+    }
 
     void getImportDirs(vm_uint32_t& dirCount, vm_utf8_t* dirs) const noexcept {
         if (dirs) {
@@ -379,21 +431,30 @@ public:
         }
     }
 
-    [[nodiscard]] vm_uint32_t getMaxIterationsPerStep() const noexcept { return _maxIterationsPerStep; }
+    [[nodiscard]] vm_uint32_t getMaxIterationsPerStep() const noexcept {
+        return _maxIterationsPerStep;
+    }
 
-    void setMaxIterationsPerStep(vm_uint32_t maxIterations) noexcept { _maxIterationsPerStep = maxIterations; }
+    void setMaxIterationsPerStep(vm_uint32_t maxIterations) noexcept {
+        _maxIterationsPerStep = maxIterations;
+    }
 
-    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept { return _garbageCollector.interval(); }
+    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept {
+        return _garbageCollector.interval();
+    }
 
-    void setGcInterval(vm_uint32_t intervalMs) noexcept { _garbageCollector.setInterval(intervalMs); }
+    void setGcInterval(vm_uint32_t intervalMs) noexcept {
+        _garbageCollector.setInterval(intervalMs);
+    }
 
-    [[nodiscard]] bool isGcMultithreaded() const noexcept { return _garbageCollector.multithreaded(); }
+    [[nodiscard]] bool isGcMultithreaded() const noexcept {
+        return _garbageCollector.multithreaded();
+    }
 
     void fetchStatistics(vm_statistics_t& statistics) const noexcept {
         statistics.thread_capacity = _threads.capacity();
         statistics.thread_live_count = 0;
-        statistics.stack_reserved_bytes =
-            static_cast<vm_uint64_t>(_threads.capacity()) * StackSize * sizeof(vm_value_t);
+        statistics.stack_reserved_bytes = static_cast<vm_uint64_t>(_threads.capacity()) * StackSize * sizeof(vm_value_t);
         statistics.stack_used_bytes = 0;
         for (const auto handle : _threadHandles) {
             const auto thread = _threads.access(handle);
@@ -417,8 +478,7 @@ public:
     void setGcMultithreaded(bool enabled) noexcept {
         if (!_garbageCollector.setMultithreaded(enabled)) {
             if (_logger) {
-                _logger(
-                    this, Undefined, 0, "Multithreaded garbage collection is not available in this build", _loggerData);
+                _logger(this, Undefined, 0, "Multithreaded garbage collection is not available in this build", _loggerData);
             }
         }
     }
@@ -487,8 +547,7 @@ public:
                         thread->state = VM_THREAD_STATE_RUNNING;
                     } else if (
                         thread->waitThread != Undefined &&
-                        (!_threads.contains(thread->waitThread) ||
-                         _threads.access(thread->waitThread)->state == VM_THREAD_STATE_DEAD)) {
+                        (!_threads.contains(thread->waitThread) || _threads.access(thread->waitThread)->state == VM_THREAD_STATE_DEAD)) {
                         thread->waitThread = Undefined;
                         thread->state = VM_THREAD_STATE_RUNNING;
                     } else {
@@ -871,8 +930,7 @@ private:
                 }
                 const auto& activeFrame = thread->frames[thread->frameCount - 1];
                 std::array<vm_value_t, 0xFF> returnValues{};
-                if (thread->stackPos < activeFrame.returnCount ||
-                    activeFrame.baseStackPos + activeFrame.returnCount > StackSize) {
+                if (thread->stackPos < activeFrame.returnCount || activeFrame.baseStackPos + activeFrame.returnCount > StackSize) {
                     log("Invalid function return stack state");
                     thread->state = VM_THREAD_STATE_DEAD;
                     return result;
@@ -966,9 +1024,7 @@ private:
     vm_thread_h import(std::string_view moduleName, Logger&& log) {
         vm_script_h script = Undefined;
         if (auto it = std::find_if(
-                std_sources.begin(),
-                std_sources.end(),
-                [&moduleName, &script](const auto& source) { return source.first == moduleName; });
+                std_sources.begin(), std_sources.end(), [&moduleName, &script](const auto& source) { return source.first == moduleName; });
             it != std_sources.end()) {
             script = loadScriptFromMemory({(const vm_char_t*)it->second.data(), it->second.size()});
         }
@@ -1006,8 +1062,8 @@ private:
                 log("Call Stack Underflow in thread");
                 return;
             }
-            const auto slots = native.calcSlots(
-                this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
+            const auto slots =
+                native.calcSlots(this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
             paramSlotCount = slots.first;
             returnSlotCount = slots.second;
         }
@@ -1025,14 +1081,12 @@ private:
             thread->currentNative = nativeHandle;
             thread->currentNativeParamCount = paramSlotCount;
             thread->currentNativeReturnCount = returnSlotCount;
-            native.func(
-                this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
+            native.func(this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
         }
 
         const auto argBase = thread->stackPos - paramSlotCount;
         if (returnSlotCount > 0) {
-            std::memmove(
-                &thread->stack[argBase], &thread->stack[thread->stackPos], returnSlotCount * sizeof(vm_value_t));
+            std::memmove(&thread->stack[argBase], &thread->stack[thread->stackPos], returnSlotCount * sizeof(vm_value_t));
         }
         thread->stackPos = argBase + returnSlotCount;
     }
@@ -1133,7 +1187,7 @@ private:
         return valueFromInt32(0);
     }
 
-    void print(vm_thread_h thread, vm_uint16_t argCount, bool nl = false) {
+    void print(vm_thread_h thread, vm_uint16_t argCount, bool nl) {
         if (argCount == 1) {
             if (const auto arg = getThreadArg(thread, 0); arg && arg->type == VM_VALUE_TYPE_STRING) {
                 std::cout << _cache.pool[arg->str];
@@ -1144,14 +1198,96 @@ private:
         }
     }
 
-    static void
-    nativePrint(vm_t /* vm */, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t argCount, vm_data_t data) {
-        static_cast<VM*>(data)->print(thread, argCount);
+    static void nativePrint(vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t argCount, vm_data_t /* data */) {
+        static_cast<VM*>(vm)->print(thread, argCount, false);
     }
 
-    static void
-    nativePrintLn(vm_t /* vm */, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t argCount, vm_data_t data) {
-        static_cast<VM*>(data)->print(thread, argCount, true);
+    static void nativePrintLn(vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t argCount, vm_data_t /* data */) {
+        static_cast<VM*>(vm)->print(thread, argCount, true);
+    }
+
+    template <auto Fn>
+    static void nativeUnaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setThreadResult(thread, 0, valueFromFloat(Fn(x->f32)));
+        }
+    }
+
+    template <auto Fn>
+    static void nativeBinaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y && x->type == VM_VALUE_TYPE_FLOAT && y->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setThreadResult(thread, 0, valueFromFloat(Fn(x->f32, y->f32)));
+        }
+    }
+
+    template <auto Fn>
+    static void nativeTernaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto a = engine->getThreadArg(thread, 0);
+        const auto b = engine->getThreadArg(thread, 1);
+        const auto c = engine->getThreadArg(thread, 2);
+        if (a && b && c && a->type == VM_VALUE_TYPE_FLOAT && b->type == VM_VALUE_TYPE_FLOAT && c->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setThreadResult(thread, 0, valueFromFloat(Fn(a->f32, b->f32, c->f32)));
+        }
+    }
+
+    template <auto Fn>
+    static void nativeFloatPredicate(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setThreadResult(thread, 0, valueFromBool(Fn(x->f32)));
+        }
+    }
+
+    static void nativeModf(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            float whole = 0.0f;
+            const float fract = std::modf(x->f32, &whole);
+            engine->setThreadResult(thread, 0, valueFromFloat(whole));
+            engine->setThreadResult(thread, 1, valueFromFloat(fract));
+        }
+    }
+
+    static void nativeFrexp(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            int exp = 0;
+            const float sig = std::frexp(x->f32, &exp);
+            engine->setThreadResult(thread, 0, valueFromFloat(sig));
+            engine->setThreadResult(thread, 1, valueFromInt32(exp));
+        }
+    }
+
+    static void nativeLdexp(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto exp = engine->getThreadArg(thread, 1);
+
+        if (x && exp && x->type == VM_VALUE_TYPE_FLOAT && exp->type == VM_VALUE_TYPE_INT) {
+            const float res = std::ldexp(x->f32, exp->i32);
+            engine->setThreadResult(thread, 0, valueFromFloat(res));
+        }
+    }
+
+    static void nativeFloatToBits(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto val = engine->getThreadArg(thread, 0); val && val->type == VM_VALUE_TYPE_FLOAT) {
+            const auto bits = std::bit_cast<vm_sint32_t>(val->f32);
+            engine->setThreadResult(thread, 0, valueFromInt32(bits));
+        }
+    }
+
+    static void nativeBitsToFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto bits = engine->getThreadArg(thread, 0); bits && bits->type == VM_VALUE_TYPE_INT) {
+            const auto val = std::bit_cast<vm_float32_t>(bits->i32);
+            engine->setThreadResult(thread, 0, valueFromFloat(val));
+        }
     }
 
     Cache _cache;
@@ -1178,7 +1314,9 @@ private:
 
 } // namespace vm
 
-vm_uint32_t vm_version(void) { return VM_VERSION; }
+vm_uint32_t vm_version(void) {
+    return VM_VERSION;
+}
 
 vm_utf8_t vm_result_to_string(vm_result_t result) {
     switch (result) {
@@ -1264,8 +1402,8 @@ vm_script_export_t* vm_read_script_export(const vm_char_t* buffer, vm_uint32_t s
     return export_table;
 }
 
-vm_script_export_var_t* vm_read_script_export_var(
-    const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t var_index, vm_script_export_var_t* export_var) {
+vm_script_export_var_t*
+vm_read_script_export_var(const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t var_index, vm_script_export_var_t* export_var) {
     if (buffer && export_var) {
         const auto bytecode = std::span{(const vm_uint8_t*)buffer, size};
         const auto maxVars = utils::read<vm_script_export_t>(bytecode).var_count;
@@ -1279,22 +1417,16 @@ vm_script_export_var_t* vm_read_script_export_var(
 vm_script_export_struct_t* vm_read_script_export_struct(
     const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t struct_index, vm_script_export_struct_t* export_struct) {
     if (buffer && export_struct) {
-        const auto maxStructs =
-            utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).struct_count;
+        const auto maxStructs = utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).struct_count;
         if (struct_index < maxStructs) {
-            *export_struct =
-                utils::read<vm_script_export_struct_t>(std::span{(const vm_uint8_t*)buffer, size}, struct_index);
+            *export_struct = utils::read<vm_script_export_struct_t>(std::span{(const vm_uint8_t*)buffer, size}, struct_index);
         }
     }
     return export_struct;
 }
 
 vm_script_export_field_t* vm_read_script_export_struct_field(
-    const vm_char_t* buffer,
-    vm_uint32_t size,
-    vm_uint32_t struct_index,
-    vm_uint32_t field_index,
-    vm_script_export_field_t* field) {
+    const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t struct_index, vm_uint32_t field_index, vm_script_export_field_t* field) {
     if (buffer && field) {
         const auto bytecode = std::span{(const vm_uint8_t*)buffer, size};
         const auto maxStructs = utils::read<vm_script_export_t>(bytecode).struct_count;
@@ -1308,8 +1440,8 @@ vm_script_export_field_t* vm_read_script_export_struct_field(
     return field;
 }
 
-vm_script_export_func_t* vm_read_script_export_func(
-    const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t func_index, vm_script_export_func_t* export_func) {
+vm_script_export_func_t*
+vm_read_script_export_func(const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t func_index, vm_script_export_func_t* export_func) {
     if (buffer && export_func) {
         const auto maxFuncs = utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).func_count;
         if (func_index < maxFuncs) {
@@ -1320,20 +1452,13 @@ vm_script_export_func_t* vm_read_script_export_func(
 }
 
 vm_script_export_param_t* vm_read_script_export_func_param(
-    const vm_char_t* buffer,
-    vm_uint32_t size,
-    vm_uint32_t func_index,
-    vm_uint32_t param_index,
-    vm_script_export_param_t* param) {
+    const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t func_index, vm_uint32_t param_index, vm_script_export_param_t* param) {
     if (buffer && param) {
         const auto maxFuncs = utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).func_count;
         if (func_index < maxFuncs) {
-            const auto maxParams =
-                utils::read<vm_script_export_func_t>(std::span{(const vm_uint8_t*)buffer, size}, func_index)
-                    .param_count;
+            const auto maxParams = utils::read<vm_script_export_func_t>(std::span{(const vm_uint8_t*)buffer, size}, func_index).param_count;
             if (param_index < maxParams) {
-                *param = utils::read<vm_script_export_param_t>(
-                    std::span{(const vm_uint8_t*)buffer, size}, func_index, param_index);
+                *param = utils::read<vm_script_export_param_t>(std::span{(const vm_uint8_t*)buffer, size}, func_index, param_index);
             }
         }
     }
@@ -1343,33 +1468,23 @@ vm_script_export_param_t* vm_read_script_export_func_param(
 vm_script_export_native_t* vm_read_script_export_native(
     const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t native_index, vm_script_export_native_t* export_native) {
     if (buffer && export_native) {
-        const auto maxNatives =
-            utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).native_count;
+        const auto maxNatives = utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).native_count;
         if (native_index < maxNatives) {
-            *export_native =
-                utils::read<vm_script_export_native_t>(std::span{(const vm_uint8_t*)buffer, size}, native_index);
+            *export_native = utils::read<vm_script_export_native_t>(std::span{(const vm_uint8_t*)buffer, size}, native_index);
         }
     }
     return export_native;
 }
 
 vm_script_export_param_t* vm_read_script_export_native_param(
-    const vm_char_t* buffer,
-    vm_uint32_t size,
-    vm_uint32_t native_index,
-    vm_uint32_t param_index,
-    vm_script_export_param_t* param) {
+    const vm_char_t* buffer, vm_uint32_t size, vm_uint32_t native_index, vm_uint32_t param_index, vm_script_export_param_t* param) {
     if (buffer && param) {
-        const auto maxNatives =
-            utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).native_count;
+        const auto maxNatives = utils::read<vm_script_export_t>(std::span{(const vm_uint8_t*)buffer, size}).native_count;
         if (native_index < maxNatives) {
             const auto maxParams =
-                utils::read<vm_script_export_native_t>(std::span{(const vm_uint8_t*)buffer, size}, native_index)
-                    .param_count;
+                utils::read<vm_script_export_native_t>(std::span{(const vm_uint8_t*)buffer, size}, native_index).param_count;
             if (param_index < maxParams) {
-                *param = utils::read<utils::NativeParam>(
-                             std::span{(const vm_uint8_t*)buffer, size}, native_index, param_index)
-                             .param;
+                *param = utils::read<utils::NativeParam>(std::span{(const vm_uint8_t*)buffer, size}, native_index, param_index).param;
             }
         }
     }
@@ -1393,7 +1508,9 @@ void vm_destroy(vm_t vm) {
     }
 }
 
-vm_bool_t vm_tick(vm_t vm, vm_uint32_t elapsed_ms) { return vm ? (vm->as<vm::VM>()->tick(elapsed_ms) ? 1 : 0) : 0; }
+vm_bool_t vm_tick(vm_t vm, vm_uint32_t elapsed_ms) {
+    return vm ? (vm->as<vm::VM>()->tick(elapsed_ms) ? 1 : 0) : 0;
+}
 
 vm_script_h vm_load_script_from_file(vm_t vm, vm_utf8_t file) {
 #ifdef VM_PLATFORM_WEB
@@ -1499,23 +1616,21 @@ vm_bool_t vm_value_array_reverse(vm_t vm, const vm_value_t* array) {
     return vm && array ? vm->as<vm::VM>()->arrayReverse(*array) : false;
 }
 
-vm_sint32_t
-vm_value_array_lowerbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
+vm_sint32_t vm_value_array_lowerbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
     return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, false) : -1;
 }
 
-vm_sint32_t
-vm_value_array_upperbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
+vm_sint32_t vm_value_array_upperbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
     return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, true) : -1;
 }
 
-vm_uint16_t vm_value_collection_get(
-    vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_value_t* item, vm_uint16_t item_slots) {
+vm_uint16_t
+vm_value_collection_get(vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_value_t* item, vm_uint16_t item_slots) {
     return vm && collection && key ? vm->as<vm::VM>()->collectionGet(*collection, *key, item, item_slots) : 0;
 }
 
-vm_uint16_t vm_value_collection_set(
-    vm_t vm, const vm_value_t* collection, const vm_value_t* key, const vm_value_t* item, vm_uint16_t item_slots) {
+vm_uint16_t
+vm_value_collection_set(vm_t vm, const vm_value_t* collection, const vm_value_t* key, const vm_value_t* item, vm_uint16_t item_slots) {
     return vm && collection && key && item ? vm->as<vm::VM>()->collectionSet(*collection, *key, item, item_slots) : 0;
 }
 
@@ -1602,7 +1717,9 @@ void vm_set_release_import(vm_t vm, vm_release_import_callback_t callback, vm_da
     }
 }
 
-vm_uint32_t vm_get_max_iterations_per_step(vm_t vm) { return vm ? vm->as<vm::VM>()->getMaxIterationsPerStep() : 0; }
+vm_uint32_t vm_get_max_iterations_per_step(vm_t vm) {
+    return vm ? vm->as<vm::VM>()->getMaxIterationsPerStep() : 0;
+}
 
 void vm_set_max_iterations_per_step(vm_t vm, vm_uint32_t max_iterations) {
     if (vm) {
@@ -1610,7 +1727,9 @@ void vm_set_max_iterations_per_step(vm_t vm, vm_uint32_t max_iterations) {
     }
 }
 
-vm_uint32_t vm_get_gc_interval(vm_t vm) { return vm ? vm->as<vm::VM>()->getGcInterval() : 0; }
+vm_uint32_t vm_get_gc_interval(vm_t vm) {
+    return vm ? vm->as<vm::VM>()->getGcInterval() : 0;
+}
 
 void vm_set_gc_interval(vm_t vm, vm_uint32_t interval_ms) {
     if (vm) {
@@ -1618,7 +1737,9 @@ void vm_set_gc_interval(vm_t vm, vm_uint32_t interval_ms) {
     }
 }
 
-vm_bool_t vm_get_gc_multithreaded(vm_t vm) { return vm && vm->as<vm::VM>()->isGcMultithreaded(); }
+vm_bool_t vm_get_gc_multithreaded(vm_t vm) {
+    return vm && vm->as<vm::VM>()->isGcMultithreaded();
+}
 
 void vm_set_gc_multithreaded(vm_t vm, vm_bool_t enabled) {
     if (vm) {

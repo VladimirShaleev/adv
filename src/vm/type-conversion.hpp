@@ -71,8 +71,14 @@ struct Cast<vm_float32_t, vm_sint32_t> {
 template <>
 struct Cast<vm_float32_t, vm_string_h> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& /* failed */) noexcept {
+        if (std::isnan(value.f32)) {
+            return valueFromString(cache.strNan);
+        }
+        if (std::isinf(value.f32)) {
+            return valueFromString(value.f32 < 0.0f ? cache.strNegInf : cache.strInf);
+        }
         auto str = fmt::format("{:g}", value.f32);
-        if (str.find_last_of('.') == std::string::npos) {
+        if (str.find_first_of(".eE") == std::string::npos) {
             using namespace std::literals;
             str += ".0"s;
         }
@@ -101,6 +107,25 @@ struct Cast<vm_string_h, vm_sint32_t> {
 template <>
 struct Cast<vm_string_h, vm_float32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& failed) noexcept {
+        if (value.str == cache.strInf) {
+            return valueFromFloat(std::numeric_limits<float>::infinity());
+        }
+        if (value.str == cache.strNegInf) {
+            return valueFromFloat(-std::numeric_limits<float>::infinity());
+        }
+        if (value.str == cache.strNan) {
+            return valueFromFloat(std::numeric_limits<float>::quiet_NaN());
+        }
+        auto view = cache.pool[value.str];
+        if (!view.empty()) {
+            const char first = view.front();
+            const char second = view.size() > 1 ? view[1] : '\0';
+            const bool isNumberStart = (first >= '0' && first <= '9') || (first == '-' && second >= '0' && second <= '9');
+            if (!isNumberStart) {
+                failed = true;
+                return valueFromFloat(0.0f);
+            }
+        }
         if (const auto result = parseString<vm_float32_t>(value.str, cache.pool)) {
             return valueFromFloat(result.value());
         }
