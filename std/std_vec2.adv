@@ -1,4 +1,191 @@
-struct Vec2 {
+import "std_math.adv";
+
+struct vec2 {
     x: float;
     y: float;
+}
+
+function vec2_zero(): vec2 {
+    var result: vec2;
+    return result; 
+}
+
+function vec2_one(): vec2 {
+    var result: vec2;
+    result.x = 1.0;
+    result.y = 1.0;
+    return result; 
+}
+
+function vec2_from(x: float, y: float): vec2 {
+    var result: vec2;
+    result.x = x;
+    result.y = y;
+    return result;
+}
+
+function vec2_from_scalar(v: float): vec2 {
+    return vec2_from(v, v);
+}
+
+function vec2_from_angle(angle: float): vec2 {
+    return vec2_from(cos(angle), sin(angle));
+}
+
+function vec2_add(a: vec2, b: vec2): vec2 {
+    return vec2_from(a.x + b.x, a.y + b.y);
+}
+
+function vec2_sub(a: vec2, b: vec2): vec2 {
+    return vec2_from(a.x - b.x, a.y - b.y);
+}
+
+function vec2_mul(a: vec2, b: vec2): vec2 {
+    return vec2_from(a.x * b.x, a.y * b.y);
+}
+
+function vec2_div(a: vec2, b: vec2): vec2 {
+    return vec2_from(a.x / b.x, a.y / b.y);
+}
+
+function vec2_scale(v: vec2, s: float): vec2 {
+    return vec2_from(v.x * s, v.y * s);
+}
+
+function vec2_add_scalar(v: vec2, s: float): vec2 {
+    return vec2_from(v.x + s, v.y + s);
+}
+
+function vec2_neg(v: vec2): vec2 {
+    return vec2_from(-v.x, -v.y);
+}
+
+function vec2_abs(v: vec2): vec2 {
+    var x = v.x;
+    if (x < 0.0) {
+        x = -x;
+    }
+    var y = v.y;
+    if (y < 0.0) {
+        y = -y;
+    }
+    return vec2_from(x, y);
+}
+
+function vec2_min(a: vec2, b: vec2): vec2 {
+    var x = a.x;
+    if (b.x < x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y < y) {
+        y = b.y;
+    }
+    return vec2_from(x, y);
+}
+
+function vec2_max(a: vec2, b: vec2): vec2 {
+    var x = a.x;
+    if (b.x > x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y > y) {
+        y = b.y;
+    }
+    return vec2_from(x, y);
+}
+
+function vec2_clamp(v: vec2, min_val: vec2, max_val: vec2): vec2 {
+    return vec2_max(min_val, vec2_min(v, max_val));
+}
+
+function vec2_clamp_len(v: vec2, max_len: float): vec2 {
+    var len_sqr = vec2_len_sqr(v);
+    if (len_sqr > max_len * max_len) {
+        var scale = max_len / sqrt(len_sqr);
+        return vec2_scale(v, scale);
+    }
+    return v;
+}
+
+function vec2_dot(a: vec2, b: vec2): float {
+    return a.x * b.x + a.y * b.y;
+}
+
+function vec2_cross(a: vec2, b: vec2): float {
+    return a.x * b.y - a.y * b.x;
+}
+
+function vec2_len_sqr(v: vec2): float {
+    return v.x * v.x + v.y * v.y;
+}
+
+function vec2_len(v: vec2): float {
+    return sqrt(vec2_len_sqr(v));
+}
+
+function vec2_norm(v: vec2): vec2 {
+    var len = vec2_len(v);
+    if (len == 0.0) {
+        return vec2_zero();
+    }
+    return vec2_scale(v, 1.0 / len);
+}
+
+function vec2_dist_sqr(a: vec2, b: vec2): float {
+    return vec2_len_sqr(vec2_sub(b, a));
+}
+
+function vec2_dist(a: vec2, b: vec2): float {
+    return vec2_len(vec2_sub(b, a));
+}
+
+function vec2_lerp(a: vec2, b: vec2, t: float): vec2 {
+    return vec2_from(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t
+    );
+}
+
+function vec2_reflect(i: vec2, n: vec2): vec2 {
+    var k = 2.0 * vec2_dot(n, i);
+    return vec2_sub(i, vec2_scale(n, k));
+}
+
+function vec2_refract(i: vec2, n: vec2, eta: float): vec2 {
+    var n_dot_i = vec2_dot(n, i);
+    var k = 1.0 - eta * eta * (1.0 - n_dot_i * n_dot_i);
+    if (k < 0.0) {
+        return vec2_zero();
+    }
+    var term = eta * n_dot_i + sqrt(k);
+    return vec2_sub(vec2_scale(i, eta), vec2_scale(n, term));
+}
+
+function vec2_perp(v: vec2): vec2 {
+    return vec2_from(-v.y, v.x);
+}
+
+function vec2_angle(v: vec2): float {
+    return atan2(v.y, v.x);
+}
+
+function vec2_rotate(v: vec2, angle: float): vec2 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return vec2_from(
+        v.x * c - v.y * s,
+        v.x * s + v.y * c
+    );
+}
+
+function vec2_move_towards(current: vec2, target: vec2, max_delta: float): vec2 {
+    var diff = vec2_sub(target, current);
+    var dist_sqr = vec2_len_sqr(diff);
+    if (dist_sqr == 0.0 or (max_delta >= 0.0 and dist_sqr <= max_delta * max_delta)) {
+        return target;
+    }
+    var dist = sqrt(dist_sqr);
+    return vec2_add(current, vec2_scale(diff, max_delta / dist));
 }
