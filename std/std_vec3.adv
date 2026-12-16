@@ -1,0 +1,278 @@
+import "std_vec2.adv";
+
+struct vec3 {
+    x: float;
+    y: float;
+    z: float;
+}
+
+// --- Constructors ---
+
+function vec3_zero(): vec3 {
+    var result: vec3;
+    return result;
+}
+
+function vec3_one(): vec3 {
+    var result: vec3;
+    result.x = 1.0;
+    result.y = 1.0;
+    result.z = 1.0;
+    return result;
+}
+
+function vec3_from(x: float, y: float, z: float): vec3 {
+    var result: vec3;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    return result;
+}
+
+function vec3_from_scalar(v: float): vec3 {
+    return vec3_from(v, v, v);
+}
+
+function vec3_from_vec2(v: vec2, z: float): vec3 {
+    return vec3_from(v.x, v.y, z);
+}
+
+function vec3_from_spherical(theta: float, phi: float): vec3 {
+    var sin_phi = sin(phi);
+    return vec3_from(
+        sin_phi * cos(theta),
+        sin_phi * sin(theta),
+        cos(phi)
+    );
+}
+
+// --- Swizzles ---
+
+function vec3_xy(v: vec3): vec2 {
+    return vec2_from(v.x, v.y);
+}
+
+function vec3_xz(v: vec3): vec2 {
+    return vec2_from(v.x, v.z);
+}
+
+function vec3_yz(v: vec3): vec2 {
+    return vec2_from(v.y, v.z);
+}
+
+function vec3_yx(v: vec3): vec2 {
+    return vec2_from(v.y, v.x);
+}
+
+function vec3_zx(v: vec3): vec2 {
+    return vec2_from(v.z, v.x);
+}
+
+function vec3_zy(v: vec3): vec2 {
+    return vec2_from(v.z, v.y);
+}
+
+// --- Arithmetic ---
+
+function vec3_add(a: vec3, b: vec3): vec3 {
+    return vec3_from(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+
+function vec3_sub(a: vec3, b: vec3): vec3 {
+    return vec3_from(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function vec3_mul(a: vec3, b: vec3): vec3 {
+    return vec3_from(a.x * b.x, a.y * b.y, a.z * b.z);
+}
+
+function vec3_div(a: vec3, b: vec3): vec3 {
+    return vec3_from(a.x / b.x, a.y / b.y, a.z / b.z);
+}
+
+function vec3_scale(v: vec3, s: float): vec3 {
+    return vec3_from(v.x * s, v.y * s, v.z * s);
+}
+
+function vec3_add_scalar(v: vec3, s: float): vec3 {
+    return vec3_from(v.x + s, v.y + s, v.z + s);
+}
+
+function vec3_neg(v: vec3): vec3 {
+    return vec3_from(-v.x, -v.y, -v.z);
+}
+
+// --- Component-wise utilities & clamping ---
+
+function vec3_abs(v: vec3): vec3 {
+    var x = v.x;
+    if (x < 0.0) {
+        x = -x;
+    }
+    var y = v.y;
+    if (y < 0.0) {
+        y = -y;
+    }
+    var z = v.z;
+    if (z < 0.0) {
+        z = -z;
+    }
+    return vec3_from(x, y, z);
+}
+
+function vec3_min(a: vec3, b: vec3): vec3 {
+    var x = a.x;
+    if (b.x < x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y < y) {
+        y = b.y;
+    }
+    var z = a.z;
+    if (b.z < z) {
+        z = b.z;
+    }
+    return vec3_from(x, y, z);
+}
+
+function vec3_max(a: vec3, b: vec3): vec3 {
+    var x = a.x;
+    if (b.x > x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y > y) {
+        y = b.y;
+    }
+    var z = a.z;
+    if (b.z > z) {
+        z = b.z;
+    }
+    return vec3_from(x, y, z);
+}
+
+function vec3_clamp(v: vec3, min_val: vec3, max_val: vec3): vec3 {
+    return vec3_max(min_val, vec3_min(v, max_val));
+}
+
+function vec3_clamp_len(v: vec3, max_len: float): vec3 {
+    var len_sqr = vec3_len_sqr(v);
+    if (len_sqr > max_len * max_len) {
+        var scale = max_len / sqrt(len_sqr);
+        return vec3_scale(v, scale);
+    }
+    return v;
+}
+
+// --- Geometry & linear algebra ---
+
+function vec3_dot(a: vec3, b: vec3): float {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function vec3_cross(a: vec3, b: vec3): vec3 {
+    return vec3_from(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    );
+}
+
+function vec3_len_sqr(v: vec3): float {
+    return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+
+function vec3_len(v: vec3): float {
+    return sqrt(vec3_len_sqr(v));
+}
+
+function vec3_norm(v: vec3): vec3 {
+    var len = vec3_len(v);
+    if (len == 0.0) {
+        return vec3_zero();
+    }
+    return vec3_scale(v, 1.0 / len);
+}
+
+function vec3_dist_sqr(a: vec3, b: vec3): float {
+    return vec3_len_sqr(vec3_sub(b, a));
+}
+
+function vec3_dist(a: vec3, b: vec3): float {
+    return vec3_len(vec3_sub(b, a));
+}
+
+function vec3_project(v: vec3, onto: vec3): vec3 {
+    var denom = vec3_len_sqr(onto);
+    if (denom == 0.0) {
+        return vec3_zero();
+    }
+    return vec3_scale(onto, vec3_dot(v, onto) / denom);
+}
+
+function vec3_reject(v: vec3, onto: vec3): vec3 {
+    return vec3_sub(v, vec3_project(v, onto));
+}
+
+// --- Interpolation & movement ---
+
+function vec3_lerp(a: vec3, b: vec3, t: float): vec3 {
+    return vec3_from(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t
+    );
+}
+
+function vec3_move_towards(current: vec3, target: vec3, max_delta: float): vec3 {
+    var diff = vec3_sub(target, current);
+    var dist_sqr = vec3_len_sqr(diff);
+    if (dist_sqr == 0.0 or (max_delta >= 0.0 and dist_sqr <= max_delta * max_delta)) {
+        return target;
+    }
+    var dist = sqrt(dist_sqr);
+    return vec3_add(current, vec3_scale(diff, max_delta / dist));
+}
+
+// --- Optics & 3D rotation ---
+
+function vec3_reflect(i: vec3, n: vec3): vec3 {
+    var k = 2.0 * vec3_dot(n, i);
+    return vec3_sub(i, vec3_scale(n, k));
+}
+
+function vec3_refract(i: vec3, n: vec3, eta: float): vec3 {
+    var n_dot_i = vec3_dot(n, i);
+    var k = 1.0 - eta * eta * (1.0 - n_dot_i * n_dot_i);
+    if (k < 0.0) {
+        return vec3_zero();
+    }
+    var term = eta * n_dot_i + sqrt(k);
+    return vec3_sub(vec3_scale(i, eta), vec3_scale(n, term));
+}
+
+function vec3_angle_between(a: vec3, b: vec3): float {
+    var denom = sqrt(vec3_len_sqr(a) * vec3_len_sqr(b));
+    if (denom == 0.0) {
+        return 0.0;
+    }
+    var cos_theta = vec3_dot(a, b) / denom;
+    if (cos_theta < -1.0) {
+        cos_theta = -1.0;
+    }
+    if (cos_theta > 1.0) {
+        cos_theta = 1.0;
+    }
+    return acos(cos_theta);
+}
+
+// Rotates vector `v` around unit `axis` by `angle` radians (Rodrigues' rotation formula)
+function vec3_rotate_axis(v: vec3, axis: vec3, angle: float): vec3 {
+    var c = cos(angle);
+    var s = sin(angle);
+    var term1 = vec3_scale(v, c);
+    var term2 = vec3_scale(vec3_cross(axis, v), s);
+    var term3 = vec3_scale(axis, vec3_dot(axis, v) * (1.0 - c));
+    return vec3_add(vec3_add(term1, term2), term3);
+}
