@@ -10,12 +10,14 @@
 #include "std_bit.hpp"
 #include "std_io.hpp"
 #include "std_math.hpp"
+#include "std_vec2.hpp"
 
-inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 4> std_sources = {
+inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 5> std_sources = {
     std::make_pair(std::string_view{"std"}, std::span<const std::uint8_t>{ std_bytecode, std_bytecode_size }),
     std::make_pair(std::string_view{"std_bit"}, std::span<const std::uint8_t>{ std_bit_bytecode, std_bit_bytecode_size }),
     std::make_pair(std::string_view{"std_io"}, std::span<const std::uint8_t>{ std_io_bytecode, std_io_bytecode_size }),
     std::make_pair(std::string_view{"std_math"}, std::span<const std::uint8_t>{ std_math_bytecode, std_math_bytecode_size }),
+    std::make_pair(std::string_view{"std_vec2"}, std::span<const std::uint8_t>{ std_vec2_bytecode, std_vec2_bytecode_size }),
 };
 
 #endif // SOURCES_HPP

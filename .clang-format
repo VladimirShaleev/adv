@@ -11,4 +11,5 @@ DerivePointerAlignment: false
 PointerAlignment: Left
 AllowShortEnumsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: None
+LambdaBodyIndentation: OuterScope
 ...

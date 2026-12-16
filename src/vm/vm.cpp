@@ -65,30 +65,27 @@ public:
         (void)_nativeManager.registerFunc("asinh", nativeUnaryFloat<[](float x) { return std::asinh(x); }>);
         (void)_nativeManager.registerFunc("acosh", nativeUnaryFloat<[](float x) { return std::acosh(x); }>);
         (void)_nativeManager.registerFunc("atanh", nativeUnaryFloat<[](float x) { return std::atanh(x); }>);
-        (void)_nativeManager.registerFunc("bitfield_extract", nativeBitfieldExtract, nullptr);
-        (void)_nativeManager.registerFunc("ubitfield_extract", nativeUbitfieldExtract, nullptr);
-        (void)_nativeManager.registerFunc("bitfield_insert", nativeBitfieldInsert, nullptr);
-        (void)_nativeManager.registerFunc("imul_extended", nativeImulExtended, nullptr);
-        (void)_nativeManager.registerFunc("umul_extended", nativeUmulExtended, nullptr);
-        (void)_nativeManager.registerFunc("uadd_carry", nativeUaddCarry, nullptr);
-        (void)_nativeManager.registerFunc("usub_borrow", nativeUsubBorrow, nullptr);
-        (void)_nativeManager.registerFunc("is_little_endian", nativeIsLittleEndian, nullptr);
+        (void)_nativeManager.registerFunc("bitfield_extract", nativeBitfieldExtract);
+        (void)_nativeManager.registerFunc("ubitfield_extract", nativeUbitfieldExtract);
+        (void)_nativeManager.registerFunc("bitfield_insert", nativeBitfieldInsert);
+        (void)_nativeManager.registerFunc("imul_extended", nativeImulExtended);
+        (void)_nativeManager.registerFunc("umul_extended", nativeUmulExtended);
+        (void)_nativeManager.registerFunc("uadd_carry", nativeUaddCarry);
+        (void)_nativeManager.registerFunc("usub_borrow", nativeUsubBorrow);
+        (void)_nativeManager.registerFunc("is_little_endian", nativeIsLittleEndian);
         (void)_nativeManager.registerFunc(
             "sign", nativeUnaryFloat<[](float x) { return std::isnan(x) ? x : static_cast<float>((x > 0.0f) - (x < 0.0f)); }>);
-        (void)_nativeManager.registerFunc(
-            "round_even",
-            nativeUnaryFloat<[](float x) {
-                const float i = std::floor(x);
-                const float f = x - i;
-                if (f < 0.5f) {
-                    return i;
-                }
-                if (f > 0.5f) {
-                    return i + 1.0f;
-                }
-                return (std::fmod(i, 2.0f) == 0.0f) ? i : (i + 1.0f);
-            }>,
-            nullptr);
+        (void)_nativeManager.registerFunc("round_even", nativeUnaryFloat<[](float x) {
+            const float i = std::floor(x);
+            const float f = x - i;
+            if (f < 0.5f) {
+                return i;
+            }
+            if (f > 0.5f) {
+                return i + 1.0f;
+            }
+            return (std::fmod(i, 2.0f) == 0.0f) ? i : (i + 1.0f);
+        }>);
         (void)_nativeManager.registerFunc(
             "bit_count",
             nativeUnaryInt<[](vm_sint32_t value) { return static_cast<vm_sint32_t>(std::popcount(static_cast<vm_uint32_t>(value))); }>);
@@ -96,38 +93,42 @@ public:
             "byte_swap",
             nativeUnaryInt<[](vm_sint32_t value) { return static_cast<vm_sint32_t>(utils::swapBytes(static_cast<vm_uint32_t>(value))); }>);
         (void)_nativeManager.registerFunc("rotl", nativeBinaryInt<[](vm_sint32_t value, vm_sint32_t shift) {
-                                              return static_cast<vm_sint32_t>(std::rotl(static_cast<vm_uint32_t>(value), shift));
-                                          }>);
-
+            return static_cast<vm_sint32_t>(std::rotl(static_cast<vm_uint32_t>(value), shift));
+        }>);
         (void)_nativeManager.registerFunc("rotr", nativeBinaryInt<[](vm_sint32_t value, vm_sint32_t shift) {
-                                              return static_cast<vm_sint32_t>(std::rotr(static_cast<vm_uint32_t>(value), shift));
-                                          }>);
+            return static_cast<vm_sint32_t>(std::rotr(static_cast<vm_uint32_t>(value), shift));
+        }>);
         (void)_nativeManager.registerFunc(
             "is_power_of_two",
             nativeIntPredicate<[](vm_sint32_t value) { return value > 0 && std::has_single_bit(static_cast<vm_uint32_t>(value)); }>);
         (void)_nativeManager.registerFunc("find_lsb", nativeUnaryInt<[](vm_sint32_t value) {
-                                              if (value == 0) {
-                                                  return -1;
-                                              }
-                                              return static_cast<vm_sint32_t>(std::countr_zero(static_cast<vm_uint32_t>(value)));
-                                          }>);
+            if (value == 0) {
+                return -1;
+            }
+            return static_cast<vm_sint32_t>(std::countr_zero(static_cast<vm_uint32_t>(value)));
+        }>);
         (void)_nativeManager.registerFunc("find_msb", nativeUnaryInt<[](vm_sint32_t value) {
-                                              const vm_uint32_t u =
-                                                  value < 0 ? ~static_cast<vm_uint32_t>(value) : static_cast<vm_uint32_t>(value);
-                                              if (u == 0) {
-                                                  return -1;
-                                              }
-                                              return 31 - static_cast<vm_sint32_t>(std::countl_zero(u));
-                                          }>);
+            const vm_uint32_t u = value < 0 ? ~static_cast<vm_uint32_t>(value) : static_cast<vm_uint32_t>(value);
+            if (u == 0) {
+                return -1;
+            }
+            return 31 - static_cast<vm_sint32_t>(std::countl_zero(u));
+        }>);
+        (void)_nativeManager.registerFunc("ufind_msb", nativeUnaryInt<[](vm_sint32_t value) {
+            if (value == 0) {
+                return -1;
+            }
+            return 31 - static_cast<vm_sint32_t>(std::countl_zero(static_cast<vm_uint32_t>(value)));
+        }>);
         (void)_nativeManager.registerFunc("bitfield_reverse", nativeUnaryInt<[](vm_sint32_t value) {
-                                              vm_uint32_t v = static_cast<vm_uint32_t>(value);
-                                              v = ((v >> 1) & 0x55555555u) | ((v & 0x55555555u) << 1);
-                                              v = ((v >> 2) & 0x33333333u) | ((v & 0x33333333u) << 2);
-                                              v = ((v >> 4) & 0x0F0F0F0Fu) | ((v & 0x0F0F0F0Fu) << 4);
-                                              v = ((v >> 8) & 0x00FF00FFu) | ((v & 0x00FF00FFu) << 8);
-                                              v = (v >> 16) | (v << 16);
-                                              return static_cast<vm_sint32_t>(v);
-                                          }>);
+            vm_uint32_t v = static_cast<vm_uint32_t>(value);
+            v = ((v >> 1) & 0x55555555u) | ((v & 0x55555555u) << 1);
+            v = ((v >> 2) & 0x33333333u) | ((v & 0x33333333u) << 2);
+            v = ((v >> 4) & 0x0F0F0F0Fu) | ((v & 0x0F0F0F0Fu) << 4);
+            v = ((v >> 8) & 0x00FF00FFu) | ((v & 0x00FF00FFu) << 8);
+            v = (v >> 16) | (v << 16);
+            return static_cast<vm_sint32_t>(v);
+        }>);
         _collectionManager.registerBuiltins(_nativeManager);
     }
 

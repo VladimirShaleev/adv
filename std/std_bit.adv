@@ -11,6 +11,7 @@ native is_power_of_two(value: int): bool;
 
 native find_lsb(value: int): int;
 native find_msb(value: int): int;
+native ufind_msb(value: int): int;
 
 struct MulExtendedResult {
     msb: int;
