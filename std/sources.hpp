@@ -13,8 +13,9 @@
 #include "std_vec.hpp"
 #include "std_vec2.hpp"
 #include "std_vec3.hpp"
+#include "std_vec4.hpp"
 
-inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 7> std_sources = {
+inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 8> std_sources = {
     std::make_pair(std::string_view{"std"}, std::span<const std::uint8_t>{ std_bytecode, std_bytecode_size }),
     std::make_pair(std::string_view{"std_bit"}, std::span<const std::uint8_t>{ std_bit_bytecode, std_bit_bytecode_size }),
     std::make_pair(std::string_view{"std_io"}, std::span<const std::uint8_t>{ std_io_bytecode, std_io_bytecode_size }),
@@ -22,6 +23,7 @@ inline constexpr std::array<std::pair<std::string_view, std::span<const std::uin
     std::make_pair(std::string_view{"std_vec"}, std::span<const std::uint8_t>{ std_vec_bytecode, std_vec_bytecode_size }),
     std::make_pair(std::string_view{"std_vec2"}, std::span<const std::uint8_t>{ std_vec2_bytecode, std_vec2_bytecode_size }),
     std::make_pair(std::string_view{"std_vec3"}, std::span<const std::uint8_t>{ std_vec3_bytecode, std_vec3_bytecode_size }),
+    std::make_pair(std::string_view{"std_vec4"}, std::span<const std::uint8_t>{ std_vec4_bytecode, std_vec4_bytecode_size }),
 };
 
 #endif // SOURCES_HPP

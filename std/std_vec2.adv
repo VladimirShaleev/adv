@@ -34,6 +34,20 @@ function vec2_from_angle(angle: float): vec2 {
     return vec2_from(cos(angle), sin(angle));
 }
 
+// --- Swizzles ---
+
+function vec2_xx(v: vec2): vec2 {
+    return vec2_from(v.x, v.x);
+}
+
+function vec2_yy(v: vec2): vec2 {
+    return vec2_from(v.y, v.y);
+}
+
+function vec2_yx(v: vec2): vec2 {
+    return vec2_from(v.y, v.x);
+}
+
 // --- Arithmetic ---
 
 function vec2_add(a: vec2, b: vec2): vec2 {

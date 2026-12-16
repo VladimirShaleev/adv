@@ -1,0 +1,298 @@
+import "std_vec3.adv";
+
+struct vec4 {
+    x: float;
+    y: float;
+    z: float;
+    w: float;
+}
+
+// --- Constructors ---
+
+function vec4_zero(): vec4 {
+    var result: vec4;
+    return result;
+}
+
+function vec4_one(): vec4 {
+    var result: vec4;
+    result.x = 1.0;
+    result.y = 1.0;
+    result.z = 1.0;
+    result.w = 1.0;
+    return result;
+}
+
+function vec4_from(x: float, y: float, z: float, w: float): vec4 {
+    var result: vec4;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    result.w = w;
+    return result;
+}
+
+function vec4_from_scalar(v: float): vec4 {
+    return vec4_from(v, v, v, v);
+}
+
+function vec4_from_vec2(v: vec2, z: float, w: float): vec4 {
+    return vec4_from(v.x, v.y, z, w);
+}
+
+function vec4_from_vec2_pair(xy: vec2, zw: vec2): vec4 {
+    return vec4_from(xy.x, xy.y, zw.x, zw.y);
+}
+
+function vec4_from_vec3(v: vec3, w: float): vec4 {
+    return vec4_from(v.x, v.y, v.z, w);
+}
+
+// Homogeneous 3D point (w = 1.0, affected by translation)
+function vec4_from_point(v: vec3): vec4 {
+    return vec4_from(v.x, v.y, v.z, 1.0);
+}
+
+// Homogeneous 3D direction vector (w = 0.0, unaffected by translation)
+function vec4_from_dir(v: vec3): vec4 {
+    return vec4_from(v.x, v.y, v.z, 0.0);
+}
+
+// --- Swizzles ---
+
+function vec4_xyz(v: vec4): vec3 {
+    return vec3_from(v.x, v.y, v.z);
+}
+
+function vec4_xy(v: vec4): vec2 {
+    return vec2_from(v.x, v.y);
+}
+
+function vec4_zw(v: vec4): vec2 {
+    return vec2_from(v.z, v.w);
+}
+
+// --- Arithmetic ---
+
+function vec4_add(a: vec4, b: vec4): vec4 {
+    return vec4_from(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+}
+
+function vec4_sub(a: vec4, b: vec4): vec4 {
+    return vec4_from(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+}
+
+function vec4_mul(a: vec4, b: vec4): vec4 {
+    return vec4_from(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+}
+
+function vec4_div(a: vec4, b: vec4): vec4 {
+    return vec4_from(a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w);
+}
+
+function vec4_scale(v: vec4, s: float): vec4 {
+    return vec4_from(v.x * s, v.y * s, v.z * s, v.w * s);
+}
+
+function vec4_add_scalar(v: vec4, s: float): vec4 {
+    return vec4_from(v.x + s, v.y + s, v.z + s, v.w + s);
+}
+
+function vec4_neg(v: vec4): vec4 {
+    return vec4_from(-v.x, -v.y, -v.z, -v.w);
+}
+
+// --- Component-wise utilities & clamping ---
+
+function vec4_abs(v: vec4): vec4 {
+    var x = v.x;
+    if (x < 0.0) {
+        x = -x;
+    }
+    var y = v.y;
+    if (y < 0.0) {
+        y = -y;
+    }
+    var z = v.z;
+    if (z < 0.0) {
+        z = -z;
+    }
+    var w = v.w;
+    if (w < 0.0) {
+        w = -w;
+    }
+    return vec4_from(x, y, z, w);
+}
+
+function vec4_min(a: vec4, b: vec4): vec4 {
+    var x = a.x;
+    if (b.x < x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y < y) {
+        y = b.y;
+    }
+    var z = a.z;
+    if (b.z < z) {
+        z = b.z;
+    }
+    var w = a.w;
+    if (b.w < w) {
+        w = b.w;
+    }
+    return vec4_from(x, y, z, w);
+}
+
+function vec4_max(a: vec4, b: vec4): vec4 {
+    var x = a.x;
+    if (b.x > x) {
+        x = b.x;
+    }
+    var y = a.y;
+    if (b.y > y) {
+        y = b.y;
+    }
+    var z = a.z;
+    if (b.z > z) {
+        z = b.z;
+    }
+    var w = a.w;
+    if (b.w > w) {
+        w = b.w;
+    }
+    return vec4_from(x, y, z, w);
+}
+
+function vec4_clamp(v: vec4, min_val: vec4, max_val: vec4): vec4 {
+    return vec4_max(min_val, vec4_min(v, max_val));
+}
+
+function vec4_clamp_len(v: vec4, max_len: float): vec4 {
+    var len_sqr = vec4_len_sqr(v);
+    if (len_sqr > max_len * max_len) {
+        var scale = max_len / sqrt(len_sqr);
+        return vec4_scale(v, scale);
+    }
+    return v;
+}
+
+// --- Geometry & linear algebra ---
+
+function vec4_dot(a: vec4, b: vec4): float {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+function vec4_len_sqr(v: vec4): float {
+    return v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+}
+
+function vec4_len(v: vec4): float {
+    return sqrt(vec4_len_sqr(v));
+}
+
+function vec4_norm(v: vec4): vec4 {
+    var len = vec4_len(v);
+    if (len == 0.0) {
+        return vec4_zero();
+    }
+    return vec4_scale(v, 1.0 / len);
+}
+
+function vec4_dist_sqr(a: vec4, b: vec4): float {
+    return vec4_len_sqr(vec4_sub(b, a));
+}
+
+function vec4_dist(a: vec4, b: vec4): float {
+    return vec4_len(vec4_sub(b, a));
+}
+
+function vec4_project(v: vec4, onto: vec4): vec4 {
+    var denom = vec4_len_sqr(onto);
+    if (denom == 0.0) {
+        return vec4_zero();
+    }
+    return vec4_scale(onto, vec4_dot(v, onto) / denom);
+}
+
+function vec4_reject(v: vec4, onto: vec4): vec4 {
+    return vec4_sub(v, vec4_project(v, onto));
+}
+
+// --- Interpolation & movement ---
+
+function vec4_lerp(a: vec4, b: vec4, t: float): vec4 {
+    return vec4_from(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+        a.w + (b.w - a.w) * t
+    );
+}
+
+function vec4_move_towards(current: vec4, target: vec4, max_delta: float): vec4 {
+    var diff = vec4_sub(target, current);
+    var dist_sqr = vec4_len_sqr(diff);
+    if (dist_sqr == 0.0 or (max_delta >= 0.0 and dist_sqr <= max_delta * max_delta)) {
+        return target;
+    }
+    var dist = sqrt(dist_sqr);
+    return vec4_add(current, vec4_scale(diff, max_delta / dist));
+}
+
+// --- 4D & homogeneous operations ---
+
+// Perspective division: converts homogeneous coordinates (x, y, z, w) to 3D Cartesian (x/w, y/w, z/w)
+function vec4_perspective_div(v: vec4): vec3 {
+    if (v.w == 0.0) {
+        return vec3_zero();
+    }
+    var inv_w = 1.0 / v.w;
+    return vec3_from(v.x * inv_w, v.y * inv_w, v.z * inv_w);
+}
+
+// Normalizes homogeneous plane equation (ax + by + cz + d = 0) by the length of its normal (x, y, z)
+function vec4_plane_norm(p: vec4): vec4 {
+    var len = sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+    if (len == 0.0) {
+        return vec4_zero();
+    }
+    return vec4_scale(p, 1.0 / len);
+}
+
+// Signed distance from a normalized 4D plane (ax + by + cz + d = 0) to a 3D point
+function vec4_plane_dist(p: vec4, point: vec3): float {
+    return p.x * point.x + p.y * point.y + p.z * point.z + p.w;
+}
+
+// --- Optics & angles ---
+
+function vec4_reflect(i: vec4, n: vec4): vec4 {
+    var k = 2.0 * vec4_dot(n, i);
+    return vec4_sub(i, vec4_scale(n, k));
+}
+
+function vec4_refract(i: vec4, n: vec4, eta: float): vec4 {
+    var n_dot_i = vec4_dot(n, i);
+    var k = 1.0 - eta * eta * (1.0 - n_dot_i * n_dot_i);
+    if (k < 0.0) {
+        return vec4_zero();
+    }
+    var term = eta * n_dot_i + sqrt(k);
+    return vec4_sub(vec4_scale(i, eta), vec4_scale(n, term));
+}
+
+function vec4_angle_between(a: vec4, b: vec4): float {
+    var denom = sqrt(vec4_len_sqr(a) * vec4_len_sqr(b));
+    if (denom == 0.0) {
+        return 0.0;
+    }
+    var cos_theta = vec4_dot(a, b) / denom;
+    if (cos_theta < -1.0) {
+        cos_theta = -1.0;
+    }
+    if (cos_theta > 1.0) {
+        cos_theta = 1.0;
+    }
+    return acos(cos_theta);
+}
