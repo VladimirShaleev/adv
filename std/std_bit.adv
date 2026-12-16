@@ -1,0 +1,55 @@
+native bit_count(value: int): int;
+native bitfield_extract(value: int, offset: int, bits: int): int;
+native ubitfield_extract(value: int, offset: int, bits: int): int;
+native bitfield_insert(base: int, insert: int, offset: int, bits: int): int;
+native bitfield_reverse(value: int): int;
+native byte_swap(value: int): int;
+
+native rotl(value: int, shift: int): int;
+native rotr(value: int, shift: int): int;
+native is_power_of_two(value: int): bool;
+
+native find_lsb(value: int): int;
+native find_msb(value: int): int;
+
+struct MulExtendedResult {
+    msb: int;
+    lsb: int;
+}
+native imul_extended(x: int, y: int): MulExtendedResult;
+native umul_extended(x: int, y: int): MulExtendedResult;
+
+struct AddCarryResult {
+    sum: int;
+    carry: int;
+}
+native uadd_carry(x: int, y: int): AddCarryResult;
+
+struct SubBorrowResult {
+    diff: int;
+    borrow: int;
+}
+native usub_borrow(x: int, y: int): SubBorrowResult;
+
+native is_little_endian(): bool;
+
+function is_big_endian(): bool {
+    return not is_little_endian();
+}
+
+var BIT_IS_LITTLE_ENDIAN = is_little_endian();
+var BIT_IS_BIG_ENDIAN = is_big_endian();
+
+function to_big_endian(value: int): int {
+    if (BIT_IS_LITTLE_ENDIAN) {
+        return byte_swap(value);
+    }
+    return value;
+}
+
+function to_little_endian(value: int): int {
+    if (BIT_IS_LITTLE_ENDIAN) {
+        return value;
+    }
+    return byte_swap(value);
+}

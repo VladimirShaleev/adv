@@ -65,6 +65,14 @@ public:
         (void)_nativeManager.registerFunc("asinh", nativeUnaryFloat<[](float x) { return std::asinh(x); }>);
         (void)_nativeManager.registerFunc("acosh", nativeUnaryFloat<[](float x) { return std::acosh(x); }>);
         (void)_nativeManager.registerFunc("atanh", nativeUnaryFloat<[](float x) { return std::atanh(x); }>);
+        (void)_nativeManager.registerFunc("bitfield_extract", nativeBitfieldExtract, nullptr);
+        (void)_nativeManager.registerFunc("ubitfield_extract", nativeUbitfieldExtract, nullptr);
+        (void)_nativeManager.registerFunc("bitfield_insert", nativeBitfieldInsert, nullptr);
+        (void)_nativeManager.registerFunc("imul_extended", nativeImulExtended, nullptr);
+        (void)_nativeManager.registerFunc("umul_extended", nativeUmulExtended, nullptr);
+        (void)_nativeManager.registerFunc("uadd_carry", nativeUaddCarry, nullptr);
+        (void)_nativeManager.registerFunc("usub_borrow", nativeUsubBorrow, nullptr);
+        (void)_nativeManager.registerFunc("is_little_endian", nativeIsLittleEndian, nullptr);
         (void)_nativeManager.registerFunc(
             "sign", nativeUnaryFloat<[](float x) { return std::isnan(x) ? x : static_cast<float>((x > 0.0f) - (x < 0.0f)); }>);
         (void)_nativeManager.registerFunc(
@@ -81,6 +89,45 @@ public:
                 return (std::fmod(i, 2.0f) == 0.0f) ? i : (i + 1.0f);
             }>,
             nullptr);
+        (void)_nativeManager.registerFunc(
+            "bit_count",
+            nativeUnaryInt<[](vm_sint32_t value) { return static_cast<vm_sint32_t>(std::popcount(static_cast<vm_uint32_t>(value))); }>);
+        (void)_nativeManager.registerFunc(
+            "byte_swap",
+            nativeUnaryInt<[](vm_sint32_t value) { return static_cast<vm_sint32_t>(utils::swapBytes(static_cast<vm_uint32_t>(value))); }>);
+        (void)_nativeManager.registerFunc("rotl", nativeBinaryInt<[](vm_sint32_t value, vm_sint32_t shift) {
+                                              return static_cast<vm_sint32_t>(std::rotl(static_cast<vm_uint32_t>(value), shift));
+                                          }>);
+
+        (void)_nativeManager.registerFunc("rotr", nativeBinaryInt<[](vm_sint32_t value, vm_sint32_t shift) {
+                                              return static_cast<vm_sint32_t>(std::rotr(static_cast<vm_uint32_t>(value), shift));
+                                          }>);
+        (void)_nativeManager.registerFunc(
+            "is_power_of_two",
+            nativeIntPredicate<[](vm_sint32_t value) { return value > 0 && std::has_single_bit(static_cast<vm_uint32_t>(value)); }>);
+        (void)_nativeManager.registerFunc("find_lsb", nativeUnaryInt<[](vm_sint32_t value) {
+                                              if (value == 0) {
+                                                  return -1;
+                                              }
+                                              return static_cast<vm_sint32_t>(std::countr_zero(static_cast<vm_uint32_t>(value)));
+                                          }>);
+        (void)_nativeManager.registerFunc("find_msb", nativeUnaryInt<[](vm_sint32_t value) {
+                                              const vm_uint32_t u =
+                                                  value < 0 ? ~static_cast<vm_uint32_t>(value) : static_cast<vm_uint32_t>(value);
+                                              if (u == 0) {
+                                                  return -1;
+                                              }
+                                              return 31 - static_cast<vm_sint32_t>(std::countl_zero(u));
+                                          }>);
+        (void)_nativeManager.registerFunc("bitfield_reverse", nativeUnaryInt<[](vm_sint32_t value) {
+                                              vm_uint32_t v = static_cast<vm_uint32_t>(value);
+                                              v = ((v >> 1) & 0x55555555u) | ((v & 0x55555555u) << 1);
+                                              v = ((v >> 2) & 0x33333333u) | ((v & 0x33333333u) << 2);
+                                              v = ((v >> 4) & 0x0F0F0F0Fu) | ((v & 0x0F0F0F0Fu) << 4);
+                                              v = ((v >> 8) & 0x00FF00FFu) | ((v & 0x00FF00FFu) << 8);
+                                              v = (v >> 16) | (v << 16);
+                                              return static_cast<vm_sint32_t>(v);
+                                          }>);
         _collectionManager.registerBuiltins(_nativeManager);
     }
 
@@ -1207,6 +1254,32 @@ private:
     }
 
     template <auto Fn>
+    static void nativeUnaryInt(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_INT) {
+            engine->setThreadResult(thread, 0, valueFromInt32(Fn(x->i32)));
+        }
+    }
+
+    template <auto Fn>
+    static void nativeBinaryInt(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
+            engine->setThreadResult(thread, 0, valueFromInt32(Fn(x->i32, y->i32)));
+        }
+    }
+
+    template <auto Fn>
+    static void nativeIntPredicate(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_INT) {
+            engine->setThreadResult(thread, 0, valueFromBool(Fn(x->i32)));
+        }
+    }
+
+    template <auto Fn>
     static void nativeUnaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
@@ -1288,6 +1361,125 @@ private:
             const auto val = std::bit_cast<vm_float32_t>(bits->i32);
             engine->setThreadResult(thread, 0, valueFromFloat(val));
         }
+    }
+
+    static void nativeUbitfieldExtract(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto val = engine->getThreadArg(thread, 0);
+        const auto off = engine->getThreadArg(thread, 1);
+        const auto bits = engine->getThreadArg(thread, 2);
+        if (val && off && bits && val->type == VM_VALUE_TYPE_INT && off->type == VM_VALUE_TYPE_INT && bits->type == VM_VALUE_TYPE_INT) {
+            const vm_uint32_t u = static_cast<vm_uint32_t>(val->i32);
+            const vm_sint32_t o = off->i32;
+            const vm_sint32_t b = bits->i32;
+            if (b <= 0 || o < 0 || o >= 32) {
+                engine->setThreadResult(thread, 0, valueFromInt32(0));
+                return;
+            }
+            const vm_uint32_t mask = (b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u);
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>((u >> o) & mask)));
+        }
+    }
+
+    static void nativeBitfieldExtract(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto val = engine->getThreadArg(thread, 0);
+        const auto off = engine->getThreadArg(thread, 1);
+        const auto bits = engine->getThreadArg(thread, 2);
+        if (val && off && bits) {
+            const vm_uint32_t u = static_cast<vm_uint32_t>(val->i32);
+            const vm_sint32_t o = off->i32;
+            const vm_sint32_t b = bits->i32;
+            if (b <= 0 || o < 0 || o >= 32) {
+                engine->setThreadResult(thread, 0, valueFromInt32(0));
+                return;
+            }
+            if (b >= 32) {
+                engine->setThreadResult(thread, 0, valueFromInt32(val->i32 >> o));
+                return;
+            }
+            const vm_uint32_t mask = (1u << b) - 1u;
+            vm_uint32_t extracted = (u >> o) & mask;
+            if (extracted & (1u << (b - 1))) {
+                extracted |= ~mask;
+            }
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(extracted)));
+        }
+    }
+
+    static void nativeBitfieldInsert(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto base = engine->getThreadArg(thread, 0);
+        const auto ins = engine->getThreadArg(thread, 1);
+        const auto off = engine->getThreadArg(thread, 2);
+        const auto bits = engine->getThreadArg(thread, 3);
+        if (base && ins && off && bits && base->type == VM_VALUE_TYPE_INT && ins->type == VM_VALUE_TYPE_INT &&
+            off->type == VM_VALUE_TYPE_INT && bits->type == VM_VALUE_TYPE_INT) {
+            const vm_sint32_t o = off->i32;
+            const vm_sint32_t b = bits->i32;
+            if (b <= 0 || o < 0 || o >= 32) {
+                engine->setThreadResult(thread, 0, valueFromInt32(base->i32));
+                return;
+            }
+            if (b >= 32 && o == 0) {
+                engine->setThreadResult(thread, 0, valueFromInt32(ins->i32));
+                return;
+            }
+            const vm_uint32_t mask = ((b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u)) << o;
+            const vm_uint32_t res = (static_cast<vm_uint32_t>(base->i32) & ~mask) | ((static_cast<vm_uint32_t>(ins->i32) << o) & mask);
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(res)));
+        }
+    }
+
+    static void nativeImulExtended(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
+            const vm_sint64_t prod = static_cast<vm_sint64_t>(x->i32) * static_cast<vm_sint64_t>(y->i32);
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(prod >> 32)));
+            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_sint32_t>(prod)));
+        }
+    }
+
+    static void nativeUmulExtended(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
+            const vm_uint64_t prod =
+                static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) * static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_uint32_t>(prod >> 32)));
+            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_uint32_t>(prod)));
+        }
+    }
+
+    static void nativeUaddCarry(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y) {
+            const vm_uint64_t sum =
+                static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) + static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_uint32_t>(sum)));       // sum
+            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_uint32_t>(sum >> 32))); // carry (0 или 1)
+        }
+    }
+
+    static void nativeUsubBorrow(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        auto* engine = static_cast<VM*>(vm);
+        const auto x = engine->getThreadArg(thread, 0);
+        const auto y = engine->getThreadArg(thread, 1);
+        if (x && y) {
+            const vm_uint32_t ux = static_cast<vm_uint32_t>(x->i32);
+            const vm_uint32_t uy = static_cast<vm_uint32_t>(y->i32);
+            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(ux - uy)));
+            engine->setThreadResult(thread, 1, valueFromInt32(ux < uy ? 1 : 0));
+        }
+    }
+
+    static void nativeIsLittleEndian(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        static_cast<VM*>(vm)->setThreadResult(thread, 0, valueFromBool(std::endian::native == std::endian::little));
     }
 
     Cache _cache;

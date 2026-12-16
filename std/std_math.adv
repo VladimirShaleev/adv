@@ -43,7 +43,7 @@ native frexp(x: float): FrexpResult;
 native ldexp(x: float, exp: int): float;
 
 native float_to_bits(value: float): int;
-native bits_to_float (bits: int): float;
+native bits_to_float(bits: int): float;
 
 MATH_INF     = bits_to_float(2139095040);
 MATH_NEG_INF = bits_to_float(-8388608);
