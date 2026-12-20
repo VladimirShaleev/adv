@@ -1,0 +1,210 @@
+import "std_vec3.adv";
+
+struct quat {
+    x: float;
+    y: float;
+    z: float;
+    w: float;
+}
+
+// --- Constructors ---
+
+function quat_identity(): quat {
+    var result: quat;
+    result.w = 1.0;
+    return result;
+}
+
+function quat_from(x: float, y: float, z: float, w: float): quat {
+    var result: quat;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    result.w = w;
+    return result;
+}
+
+// Creates a rotation quaternion from a normalized axis and an angle in radians
+function quat_from_axis_angle(axis: vec3, angle: float): quat {
+    var half_angle = angle * 0.5;
+    var s = sin(half_angle);
+    var n = vec3_norm(axis);
+    return quat_from(n.x * s, n.y * s, n.z * s, cos(half_angle));
+}
+
+// Creates a rotation quaternion from Euler angles in radians (pitch = X, yaw = Y, roll = Z, YXZ intrinsic / ZXY extrinsic order)
+function quat_from_euler(pitch: float, yaw: float, roll: float): quat {
+    var hp = pitch * 0.5;
+    var hy = yaw * 0.5;
+    var hr = roll * 0.5;
+
+    var sp = sin(hp);
+    var cp = cos(hp);
+    var sy = sin(hy);
+    var cy = cos(hy);
+    var sr = sin(hr);
+    var cr = cos(hr);
+
+    return quat_from(
+        cy * sp * cr + sy * cp * sr,
+        sy * cp * cr - cy * sp * sr,
+        cy * cp * sr - sy * sp * cr,
+        cy * cp * cr + sy * sp * sr
+    );
+}
+
+// Creates the shortest rotation quaternion that rotates unit vector 'from' to unit vector 'to'
+function quat_from_to(from_dir: vec3, to_dir: vec3): quat {
+    var u = vec3_norm(from_dir);
+    var v = vec3_norm(to_dir);
+    var d = vec3_dot(u, v);
+
+    if (d >= 0.999999) {
+        return quat_identity();
+    }
+
+    // Opposite vectors (180 degrees): pick an arbitrary orthogonal axis
+    if (d <= -0.999999) {
+        var axis = vec3_cross(vec3_from(1.0, 0.0, 0.0), u);
+        if (vec3_len_sqr(axis) < 0.000001) {
+            axis = vec3_cross(vec3_from(0.0, 1.0, 0.0), u);
+        }
+        return quat_from_axis_angle(axis, MATH_PI);
+    }
+
+    var c = vec3_cross(u, v);
+    var q = quat_from(c.x, c.y, c.z, 1.0 + d);
+    return quat_norm(q);
+}
+
+// --- Basic algebra & norms ---
+
+function quat_add(a: quat, b: quat): quat {
+    return quat_from(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+}
+
+function quat_sub(a: quat, b: quat): quat {
+    return quat_from(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+}
+
+function quat_scale(q: quat, s: float): quat {
+    return quat_from(q.x * s, q.y * s, q.z * s, q.w * s);
+}
+
+function quat_neg(q: quat): quat {
+    return quat_from(-q.x, -q.y, -q.z, -q.w);
+}
+
+function quat_dot(a: quat, b: quat): float {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+function quat_len_sqr(q: quat): float {
+    return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+}
+
+function quat_len(q: quat): float {
+    return sqrt(quat_len_sqr(q));
+}
+
+function quat_norm(q: quat): quat {
+    var len = quat_len(q);
+    if (len == 0.0) {
+        return quat_identity();
+    }
+    return quat_scale(q, 1.0 / len);
+}
+
+function quat_conjugate(q: quat): quat {
+    return quat_from(-q.x, -q.y, -q.z, q.w);
+}
+
+function quat_inv(q: quat): quat {
+    var len_sqr = quat_len_sqr(q);
+    if (len_sqr == 0.0) {
+        return quat_identity();
+    }
+    return quat_scale(quat_conjugate(q), 1.0 / len_sqr);
+}
+
+// --- Multiplication & vector rotation ---
+
+// Hamilton product: applies rotation 'b' first, then 'a' (standard right-to-left convention)
+function quat_mul(a: quat, b: quat): quat {
+    return quat_from(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    );
+}
+
+// Rotates a 3D vector by a unit quaternion: v' = v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v)
+function quat_mul_vec3(q: quat, v: vec3): vec3 {
+    var u = vec3_from(q.x, q.y, q.z);
+    var t = vec3_scale(vec3_cross(u, v), 2.0);
+    return vec3_add(v, vec3_add(vec3_scale(t, q.w), vec3_cross(u, t)));
+}
+
+// --- Interpolation ---
+
+// Normalized linear interpolation (fast approximation of slerp, non-constant angular velocity)
+function quat_nlerp(a: quat, b: quat, t: float): quat {
+    var target = b;
+    // Shortest path check
+    if (quat_dot(a, b) < 0.0) {
+        target = quat_neg(b);
+    }
+    var res = quat_from(
+        a.x + (target.x - a.x) * t,
+        a.y + (target.y - a.y) * t,
+        a.z + (target.z - a.z) * t,
+        a.w + (target.w - a.w) * t
+    );
+    return quat_norm(res);
+}
+
+// Spherical linear interpolation (constant angular velocity along the shortest arc)
+function quat_slerp(a: quat, b: quat, t: float): quat {
+    var target = b;
+    var cos_theta = quat_dot(a, b);
+
+    // Ensure shortest path (avoid 360-degree long way around)
+    if (cos_theta < 0.0) {
+        target = quat_neg(b);
+        cos_theta = -cos_theta;
+    }
+
+    // Fallback to nlerp when quaternions are very close to avoid division by sin(0)
+    if (cos_theta > 0.9995) {
+        return quat_nlerp(a, target, t);
+    }
+
+    var theta = acos(clamp(cos_theta, -1.0, 1.0));
+    var sin_theta = sin(theta);
+    var w1 = sin((1.0 - t) * theta) / sin_theta;
+    var w2 = sin(t * theta) / sin_theta;
+
+    return quat_add(quat_scale(a, w1), quat_scale(target, w2));
+}
+
+// --- Extraction & helpers ---
+
+function quat_angle(q: quat): float {
+    var n = quat_norm(q);
+    return 2.0 * acos(clamp(n.w, -1.0, 1.0));
+}
+
+function quat_axis(q: quat): vec3 {
+    var tmp = 1.0 - q.w * q.w;
+    if (tmp <= 0.0) {
+        return vec3_from(0.0, 0.0, 1.0);
+    }
+    var inv_s = 1.0 / sqrt(tmp);
+    return vec3_from(q.x * inv_s, q.y * inv_s, q.z * inv_s);
+}
+
+function quat_angle_between(a: quat, b: quat): float {
+    var d = abs(quat_dot(quat_norm(a), quat_norm(b)));
+    return 2.0 * acos(clamp(d, 0.0, 1.0));
+}

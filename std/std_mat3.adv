@@ -1,0 +1,116 @@
+import "std_vec3.adv";
+import "std_quat.adv";
+
+// Column-major 3x3 matrix stored as a 3-element heap array of vec3 columns
+struct mat3 {
+    c: array vec3;
+}
+
+// --- Constructors ---
+
+function mat3_from_cols(c0: vec3, c1: vec3, c2: vec3): mat3 {
+    var result: mat3;
+    // Write highest index first to trigger a single array resize
+    result.c set 2 of c2;
+    result.c set 1 of c1;
+    result.c set 0 of c0;
+    return result;
+}
+
+function mat3_zero(): mat3 {
+    var z = vec3_zero();
+    return mat3_from_cols(z, z, z);
+}
+
+function mat3_identity(): mat3 {
+    return mat3_from_cols(
+        vec3_from(1.0, 0.0, 0.0),
+        vec3_from(0.0, 1.0, 0.0),
+        vec3_from(0.0, 0.0, 1.0)
+    );
+}
+
+// Constructs from column-major components
+function mat3_from(
+    m00: float, m10: float, m20: float,
+    m01: float, m11: float, m21: float,
+    m02: float, m12: float, m22: float
+): mat3 {
+    return mat3_from_cols(
+        vec3_from(m00, m10, m20),
+        vec3_from(m01, m11, m21),
+        vec3_from(m02, m12, m22)
+    );
+}
+
+function mat3_from_diag(d: float): mat3 {
+    return mat3_from_cols(
+        vec3_from(d, 0.0, 0.0),
+        vec3_from(0.0, d, 0.0),
+        vec3_from(0.0, 0.0, d)
+    );
+}
+
+// 3D rotation around X, Y, Z axes (radians)
+function mat3_from_rotation_x(angle: float): mat3 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat3_from_cols(
+        vec3_from(1.0, 0.0, 0.0),
+        vec3_from(0.0, c, s),
+        vec3_from(0.0, -s, c)
+    );
+}
+
+function mat3_from_rotation_y(angle: float): mat3 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat3_from_cols(
+        vec3_from(c, 0.0, -s),
+        vec3_from(0.0, 1.0, 0.0),
+        vec3_from(s, 0.0, c)
+    );
+}
+
+function mat3_from_rotation_z(angle: float): mat3 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat3_from_cols(
+        vec3_from(c, s, 0.0),
+        vec3_from(-s, c, 0.0),
+        vec3_from(0.0, 0.0, 1.0)
+    );
+}
+
+// 3D rotation around an arbitrary axis (Rodrigues' rotation formula)
+function mat3_from_axis_angle(axis: vec3, angle: float): mat3 {
+    var a = vec3_norm(axis);
+    var c = cos(angle);
+    var s = sin(angle);
+    var t = 1.0 - c;
+
+    return mat3_from_cols(
+        vec3_from(t * a.x * a.x + c,       t * a.x * a.y + s * a.z, t * a.x * a.z - s * a.y),
+        vec3_from(t * a.x * a.y - s * a.z, t * a.y * a.y + c,       t * a.y * a.z + s * a.x),
+        vec3_from(t * a.x * a.z + s * a.y, t * a.y * a.z - s * a.x, t * a.z * a.z + c)
+    );
+}
+
+// Converts a unit quaternion into a 3x3 rotation matrix
+function mat3_from_quat(q: quat): mat3 {
+    var xx = q.x * q.x;
+    var yy = q.y * q.y;
+    var zz = q.z * q.z;
+    var xy = q.x * q.y;
+    var xz = q.x * q.z;
+    var yz = q.y * q.z;
+    var wx = q.w * q.x;
+    var wy = q.w * q.y;
+    var wz = q.w * q.z;
+
+    return mat3_from_cols(
+        vec3_from(1.0 - 2.0 * (yy + zz), 2.0 * (xy + wz),       2.0 * (xz - wy)),
+        vec3_from(2.0 * (xy - wz),       1.0 - 2.0 * (xx + zz), 2.0 * (yz + wx)),
+        vec3_from(2.0 * (xz + wy),       2.0 * (yz - wx),       1.0 - 2.0 * (xx + yy))
+    );
+}

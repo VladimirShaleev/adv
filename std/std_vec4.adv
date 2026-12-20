@@ -105,63 +105,15 @@ function vec4_neg(v: vec4): vec4 {
 // --- Component-wise utilities & clamping ---
 
 function vec4_abs(v: vec4): vec4 {
-    var x = v.x;
-    if (x < 0.0) {
-        x = -x;
-    }
-    var y = v.y;
-    if (y < 0.0) {
-        y = -y;
-    }
-    var z = v.z;
-    if (z < 0.0) {
-        z = -z;
-    }
-    var w = v.w;
-    if (w < 0.0) {
-        w = -w;
-    }
-    return vec4_from(x, y, z, w);
+    return vec4_from(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
 }
 
 function vec4_min(a: vec4, b: vec4): vec4 {
-    var x = a.x;
-    if (b.x < x) {
-        x = b.x;
-    }
-    var y = a.y;
-    if (b.y < y) {
-        y = b.y;
-    }
-    var z = a.z;
-    if (b.z < z) {
-        z = b.z;
-    }
-    var w = a.w;
-    if (b.w < w) {
-        w = b.w;
-    }
-    return vec4_from(x, y, z, w);
+    return vec4_from(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), min(a.w, b.w));
 }
 
 function vec4_max(a: vec4, b: vec4): vec4 {
-    var x = a.x;
-    if (b.x > x) {
-        x = b.x;
-    }
-    var y = a.y;
-    if (b.y > y) {
-        y = b.y;
-    }
-    var z = a.z;
-    if (b.z > z) {
-        z = b.z;
-    }
-    var w = a.w;
-    if (b.w > w) {
-        w = b.w;
-    }
-    return vec4_from(x, y, z, w);
+    return vec4_from(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), max(a.w, b.w));
 }
 
 function vec4_clamp(v: vec4, min_val: vec4, max_val: vec4): vec4 {
@@ -169,12 +121,53 @@ function vec4_clamp(v: vec4, min_val: vec4, max_val: vec4): vec4 {
 }
 
 function vec4_clamp_len(v: vec4, max_len: float): vec4 {
+    if (max_len <= 0.0) {
+        return vec4_zero();
+    }
     var len_sqr = vec4_len_sqr(v);
     if (len_sqr > max_len * max_len) {
         var scale = max_len / sqrt(len_sqr);
         return vec4_scale(v, scale);
     }
     return v;
+}
+
+function vec4_floor(v: vec4): vec4 {
+    return vec4_from(floor(v.x), floor(v.y), floor(v.z), floor(v.w));
+}
+
+function vec4_ceil(v: vec4): vec4 {
+    return vec4_from(ceil(v.x), ceil(v.y), ceil(v.z), ceil(v.w));
+}
+
+function vec4_round(v: vec4): vec4 {
+    return vec4_from(round(v.x), round(v.y), round(v.z), round(v.w));
+}
+
+function vec4_fract(v: vec4): vec4 {
+    return vec4_from(fract(v.x), fract(v.y), fract(v.z), fract(v.w));
+}
+
+function vec4_saturate(v: vec4): vec4 {
+    return vec4_from(saturate(v.x), saturate(v.y), saturate(v.z), saturate(v.w));
+}
+
+function vec4_step(edge: vec4, v: vec4): vec4 {
+    return vec4_from(
+        step(edge.x, v.x),
+        step(edge.y, v.y),
+        step(edge.z, v.z),
+        step(edge.w, v.w)
+    );
+}
+
+function vec4_smoothstep(edge0: vec4, edge1: vec4, v: vec4): vec4 {
+    return vec4_from(
+        smoothstep(edge0.x, edge1.x, v.x),
+        smoothstep(edge0.y, edge1.y, v.y),
+        smoothstep(edge0.z, edge1.z, v.z),
+        smoothstep(edge0.w, edge1.w, v.w)
+    );
 }
 
 // --- Geometry & linear algebra ---
@@ -217,6 +210,11 @@ function vec4_project(v: vec4, onto: vec4): vec4 {
 
 function vec4_reject(v: vec4, onto: vec4): vec4 {
     return vec4_sub(v, vec4_project(v, onto));
+}
+
+// Returns true if the Euclidean distance between 'a' and 'b' is within 'eps'
+function vec4_approx_eq(a: vec4, b: vec4, eps: float): bool {
+    return vec4_dist_sqr(a, b) <= eps * eps;
 }
 
 // --- Interpolation & movement ---
@@ -287,12 +285,6 @@ function vec4_angle_between(a: vec4, b: vec4): float {
     if (denom == 0.0) {
         return 0.0;
     }
-    var cos_theta = vec4_dot(a, b) / denom;
-    if (cos_theta < -1.0) {
-        cos_theta = -1.0;
-    }
-    if (cos_theta > 1.0) {
-        cos_theta = 1.0;
-    }
+    var cos_theta = clamp(vec4_dot(a, b) / denom, -1.0, 1.0);
     return acos(cos_theta);
 }

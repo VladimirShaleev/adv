@@ -20,7 +20,7 @@ struct Native {
 
 class NativeManager {
 public:
-    NativeManager(Cache& cache) noexcept;
+    explicit NativeManager(Cache& cache) noexcept;
 
     void addNatives(vm_script_h script, std::span<const uint8_t> bytecode);
 

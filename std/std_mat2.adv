@@ -1,0 +1,151 @@
+import "std_vec2.adv";
+
+// Column-major 2x2 matrix (c0 = first column, c1 = second column)
+struct mat2 {
+    c0: vec2;
+    c1: vec2;
+}
+
+// --- Constructors ---
+
+function mat2_zero(): mat2 {
+    var result: mat2;
+    return result;
+}
+
+function mat2_identity(): mat2 {
+    return mat2_from_cols(vec2_from(1.0, 0.0), vec2_from(0.0, 1.0));
+}
+
+function mat2_from_cols(c0: vec2, c1: vec2): mat2 {
+    var result: mat2;
+    result.c0 = c0;
+    result.c1 = c1;
+    return result;
+}
+
+// Constructs from column-major components: (m00, m10) is col 0, (m01, m11) is col 1
+function mat2_from(m00: float, m10: float, m01: float, m11: float): mat2 {
+    return mat2_from_cols(vec2_from(m00, m10), vec2_from(m01, m11));
+}
+
+function mat2_from_diag(d: float): mat2 {
+    return mat2_from_cols(vec2_from(d, 0.0), vec2_from(0.0, d));
+}
+
+function mat2_from_angle(angle: float): mat2 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat2_from_cols(vec2_from(c, s), vec2_from(-s, c));
+}
+
+function mat2_from_scale(s: vec2): mat2 {
+    return mat2_from_cols(vec2_from(s.x, 0.0), vec2_from(0.0, s.y));
+}
+
+// --- Arithmetic & Multiplication ---
+
+function mat2_add(a: mat2, b: mat2): mat2 {
+    return mat2_from_cols(vec2_add(a.c0, b.c0), vec2_add(a.c1, b.c1));
+}
+
+function mat2_sub(a: mat2, b: mat2): mat2 {
+    return mat2_from_cols(vec2_sub(a.c0, b.c0), vec2_sub(a.c1, b.c1));
+}
+
+function mat2_scale(m: mat2, s: vec2): mat2 {
+    return mat2_from_cols(vec2_scale(m.c0, s.x), vec2_scale(m.c1, s.y));
+}
+
+function mat2_mul_scalar(m: mat2, s: float): mat2 {
+    return mat2_from_cols(vec2_scale(m.c0, s), vec2_scale(m.c1, s));
+}
+
+function mat2_mul_vec2(m: mat2, v: vec2): vec2 {
+    return vec2_add(vec2_scale(m.c0, v.x), vec2_scale(m.c1, v.y));
+}
+
+function mat2_mul(a: mat2, b: mat2): mat2 {
+    return mat2_from_cols(mat2_mul_vec2(a, b.c0), mat2_mul_vec2(a, b.c1));
+}
+
+function mat2_rotate(m: mat2, angle: float): mat2 {
+    return mat2_mul(m, mat2_from_angle(angle));
+}
+
+// --- Linear Algebra ---
+
+function mat2_transpose(m: mat2): mat2 {
+    return mat2_from_cols(
+        vec2_from(m.c0.x, m.c1.x),
+        vec2_from(m.c0.y, m.c1.y)
+    );
+}
+
+function mat2_det(m: mat2): float {
+    return m.c0.x * m.c1.y - m.c1.x * m.c0.y;
+}
+
+function mat2_inv(m: mat2): mat2 {
+    var det = mat2_det(m);
+    if (det == 0.0) {
+        return mat2_zero();
+    }
+    var inv_det = 1.0 / det;
+    return mat2_from_cols(
+        vec2_from( m.c1.y * inv_det, -m.c0.y * inv_det),
+        vec2_from(-m.c1.x * inv_det,  m.c0.x * inv_det)
+    );
+}
+
+function mat2_lerp(a: mat2, b: mat2, t: float): mat2 {
+    return mat2_from_cols(vec2_lerp(a.c0, b.c0, t), vec2_lerp(a.c1, b.c1, t));
+}
+
+function mat2_to_angle(m: mat2): float {
+    return atan2(m.c0.y, m.c0.x);
+}
+
+function mat2_approx_eq(a: mat2, b: mat2, eps: float): bool {
+    return vec2_approx_eq(a.c0, b.c0, eps) and vec2_approx_eq(a.c1, b.c1, eps);
+}
+
+// Decomposes M = Rotate(angle) * ShearX(shear) * Scale(scale)
+struct Mat2DecomposeResult {
+    angle: float;
+    scale: vec2;
+    shear: float;
+}
+function mat2_decompose(m: mat2): Mat2DecomposeResult {
+    var result: Mat2DecomposeResult;
+
+    var sx = vec2_len(m.c0);
+    if (sx == 0.0) {
+        return result;
+    }
+
+    // First orthonormal basis vector
+    var r0 = vec2_scale(m.c0, 1.0 / sx);
+
+    // Project c1 onto r0 to get shear * sy
+    var shear_sy = vec2_dot(r0, m.c1);
+
+    // Orthogonalize c1 against r0
+    var ortho1 = vec2_sub(m.c1, vec2_scale(r0, shear_sy));
+    var sy = vec2_len(ortho1);
+
+    // Handle reflection (negative determinant)
+    if (mat2_det(m) < 0.0) {
+        sy = -sy;
+    }
+
+    var shear = 0.0;
+    if (sy != 0.0) {
+        shear = shear_sy / sy;
+    }
+
+    result.angle = atan2(r0.y, r0.x);
+    result.scale = vec2_from(sx, sy);
+    result.shear = shear;
+    return result;
+}
