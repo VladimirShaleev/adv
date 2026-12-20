@@ -1,3 +1,3 @@
 import "std_io.adv";
 import "std_bit.adv";
-import "std_math.adv";
+import "std_rand.adv";

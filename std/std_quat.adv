@@ -233,3 +233,20 @@ function quat_to_euler(q: quat): EulerAngles {
     result.roll = atan2(2.0 * (q.x * q.y + q.w * q.z), 1.0 - 2.0 * (q.x * q.x + q.z * q.z));
     return result;
 }
+
+// Uniform random 3D rotation quaternion (Shoemake's algorithm)
+function quat_rand(): quat {
+    var u1 = rand_float();
+    var u2 = rand_float() * MATH_TAU;
+    var u3 = rand_float() * MATH_TAU;
+
+    var r1 = sqrt(1.0 - u1);
+    var r2 = sqrt(u1);
+
+    return quat_from(
+        r1 * sin(u2),
+        r1 * cos(u2),
+        r2 * sin(u3),
+        r2 * cos(u3)
+    );
+}

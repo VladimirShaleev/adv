@@ -1,3 +1,5 @@
+import "std_math.adv";
+
 struct Rand {
     state_lo: int;
     state_hi: int;
@@ -20,6 +22,12 @@ native rand_create_entropy(): Rand;
 native rand_step_int(rng: Rand): RandIntResult;
 native rand_step_int_range(rng: Rand, min_val: int, max_val: int): RandIntResult;
 native rand_step_float(rng: Rand): RandFloatResult;
+
+function rand_step_float_range(rng: Rand, min_val: float, max_val: float): RandFloatResult {
+    var res = rand_step_float(rng);
+    res.value = min_val + (max_val - min_val) * res.value;
+    return res;
+}
 
 // --- Global default RNG state (initialized automatically from OS entropy on module load) ---
 var rand_current: Rand = rand_create_entropy();
@@ -48,4 +56,42 @@ function rand_float(): float {
     var res = rand_step_float(rand_current);
     rand_current = res.rng;
     return res.value;
+}
+
+function rand_float_range(min_val: float, max_val: float): float {
+    return min_val + (max_val - min_val) * rand_float();
+}
+
+function rand_bool(): bool {
+    return (rand_int() & 1) == 1;
+}
+
+function rand_chance(chance: float): bool {
+    return rand_float() < chance;
+}
+
+function rand_sign(): float {
+    if (rand_bool()) {
+        return 1.0;
+    }
+    return -1.0;
+}
+
+function rand_sign_int(): int {
+    if (rand_bool()) {
+        return 1;
+    }
+    return -1;
+}
+
+// Normal (Gaussian) distribution using Box-Muller transform
+function rand_gaussian(mean: float, std_dev: float): float {
+    var u1 = max(rand_float(), MATH_EPSILON); // avoid log(0.0) -> -inf
+    var u2 = rand_float();
+    var z0 = sqrt(-2.0 * log(u1)) * cos(MATH_TAU * u2);
+    return mean + z0 * std_dev;
+}
+
+function rand_angle(): float {
+    return rand_float() * MATH_TAU;
 }

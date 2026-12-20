@@ -112,6 +112,49 @@ public:
             v = (v >> 16) | (v << 16);
             return static_cast<vm_sint32_t>(v);
         }>);
+        (void)native.registerFunc("rand_create", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+            auto* engine = static_cast<VM*>(vm);
+            if (const auto seedArg = engine->getThreadArg(thread, 0); seedArg && seedArg->type == VM_VALUE_TYPE_INT) {
+                Pcg32 rng{};
+                rng.seed(static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(seedArg->i32)));
+                rng.pack(engine, thread, 0);
+            }
+        });
+        (void)native.registerFunc("rand_create_entropy", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+            auto* engine = static_cast<VM*>(vm);
+            std::random_device rd;
+            const auto s = (static_cast<vm_uint64_t>(rd()) << 32) | static_cast<vm_uint64_t>(rd());
+            const auto seq = (static_cast<vm_uint64_t>(rd()) << 32) | static_cast<vm_uint64_t>(rd());
+
+            Pcg32 rng{};
+            rng.seed(s, seq);
+            rng.pack(engine, thread, 0);
+        });
+        (void)native.registerFunc("rand_step_int", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+            auto* engine = static_cast<VM*>(vm);
+            auto rng = Pcg32::unpack(engine, thread, 0);
+            const auto val = static_cast<vm_sint32_t>(rng.nextU32());
+            rng.pack(engine, thread, 0);
+            engine->setThreadResult(thread, 4, valueFromInt32(val));
+        });
+        (void)native.registerFunc("rand_step_int_range", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+            auto* engine = static_cast<VM*>(vm);
+            auto rng = Pcg32::unpack(engine, thread, 0);
+            const auto minArg = engine->getThreadArg(thread, 4);
+            const auto maxArg = engine->getThreadArg(thread, 5);
+            if (minArg && maxArg && minArg->type == VM_VALUE_TYPE_INT && maxArg->type == VM_VALUE_TYPE_INT) {
+                const auto val = rng.nextRange(minArg->i32, maxArg->i32);
+                rng.pack(engine, thread, 0);
+                engine->setThreadResult(thread, 4, valueFromInt32(val));
+            }
+        });
+        (void)native.registerFunc("rand_step_float", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+            auto* engine = static_cast<VM*>(vm);
+            auto rng = Pcg32::unpack(engine, thread, 0);
+            const auto val = rng.nextFloat();
+            rng.pack(engine, thread, 0);
+            engine->setThreadResult(thread, 4, valueFromFloat(val));
+        });
     }
 
 private:
@@ -360,6 +403,86 @@ private:
     static void nativeIsLittleEndian(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
         static_cast<VM*>(vm)->setThreadResult(thread, 0, valueFromBool(std::endian::native == std::endian::little));
     }
+
+private:
+    struct Pcg32 {
+        static constexpr vm_uint64_t defaultState = 0x853c49e6748fea9bULL;
+        static constexpr vm_uint64_t defaultInc = 0xda3e39cb94b95bdbULL;
+        static constexpr vm_uint64_t multiplier = 6364136223846793005ULL;
+
+        vm_uint64_t state = defaultState;
+        vm_uint64_t inc = defaultInc;
+
+        void seed(vm_uint64_t initState, vm_uint64_t initSeq = defaultInc) noexcept {
+            state = 0U;
+            inc = (initSeq << 1u) | 1u;
+            (void)nextU32();
+            state += initState;
+            (void)nextU32();
+        }
+
+        [[nodiscard]] vm_uint32_t nextU32() noexcept {
+            const vm_uint64_t oldstate = state;
+            state = oldstate * multiplier + inc;
+            const uint32_t xorshifted = static_cast<uint32_t>(((oldstate >> 18u) ^ oldstate) >> 27u);
+            const uint32_t rot = static_cast<uint32_t>(oldstate >> 59u);
+            return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
+        }
+
+        [[nodiscard]] vm_float32_t nextFloat() noexcept {
+            return static_cast<float>(nextU32() >> 8) * 0x1.0p-24f;
+        }
+
+        [[nodiscard]] vm_sint32_t nextRange(vm_sint32_t minVal, vm_sint32_t maxVal) noexcept {
+            if (minVal >= maxVal) {
+                return minVal;
+            }
+            const vm_uint32_t range = static_cast<vm_uint32_t>(maxVal) - static_cast<vm_uint32_t>(minVal) + 1u;
+            if (range == 0u) {
+                return static_cast<vm_sint32_t>(nextU32());
+            }
+            vm_uint64_t m = static_cast<vm_uint64_t>(nextU32()) * static_cast<vm_uint64_t>(range);
+            vm_uint32_t l = static_cast<vm_uint32_t>(m);
+            if (l < range) {
+                vm_uint32_t t = -range;
+                if (t >= range) {
+                    t -= range;
+                    if (t >= range) {
+                        t %= range;
+                    }
+                }
+                while (l < t) {
+                    m = static_cast<vm_uint64_t>(nextU32()) * static_cast<vm_uint64_t>(range);
+                    l = static_cast<vm_uint32_t>(m);
+                }
+            }
+            return static_cast<vm_sint32_t>(static_cast<vm_uint32_t>(minVal) + static_cast<vm_uint32_t>(m >> 32));
+        }
+
+        void pack(VM* engine, vm_thread_h thread, vm_uint16_t baseSlot = 0) const noexcept {
+            engine->setThreadResult(thread, baseSlot + 0, valueFromInt32(static_cast<vm_sint32_t>(state)));
+            engine->setThreadResult(thread, baseSlot + 1, valueFromInt32(static_cast<vm_sint32_t>(state >> 32)));
+            engine->setThreadResult(thread, baseSlot + 2, valueFromInt32(static_cast<vm_sint32_t>(inc)));
+            engine->setThreadResult(thread, baseSlot + 3, valueFromInt32(static_cast<vm_sint32_t>(inc >> 32)));
+        }
+
+        [[nodiscard]] static Pcg32 unpack(VM* engine, vm_thread_h thread, vm_uint16_t baseSlot = 0) noexcept {
+            const auto sLo = engine->getThreadArg(thread, baseSlot + 0);
+            const auto sHi = engine->getThreadArg(thread, baseSlot + 1);
+            const auto iLo = engine->getThreadArg(thread, baseSlot + 2);
+            const auto iHi = engine->getThreadArg(thread, baseSlot + 3);
+
+            Pcg32 rng{};
+            if (sLo && sHi && iLo && iHi && sLo->type == VM_VALUE_TYPE_INT && sHi->type == VM_VALUE_TYPE_INT &&
+                iLo->type == VM_VALUE_TYPE_INT && iHi->type == VM_VALUE_TYPE_INT) {
+                rng.state = (static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(sHi->i32)) << 32) |
+                            static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(sLo->i32));
+                rng.inc = (static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(iHi->i32)) << 32) |
+                          static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(iLo->i32));
+            }
+            return rng;
+        }
+    };
 };
 
 } // namespace vm

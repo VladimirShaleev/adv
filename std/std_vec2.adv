@@ -1,4 +1,4 @@
-import "std_math.adv";
+import "std_rand.adv";
 
 struct vec2 {
     x: float;
@@ -218,4 +218,17 @@ function vec2_rotate(v: vec2, angle: float): vec2 {
         v.x * c - v.y * s,
         v.x * s + v.y * c
     );
+}
+
+// Uniform random point on unit circle circumference (length == 1.0)
+function vec2_rand_on_circle(): vec2 {
+    var a = rand_angle();
+    return vec2_from(cos(a), sin(a));
+}
+
+// Uniform random point inside unit disk (length <= 1.0)
+function vec2_rand_in_circle(): vec2 {
+    var a = rand_angle();
+    var r = sqrt(rand_float());
+    return vec2_from(cos(a) * r, sin(a) * r);
 }

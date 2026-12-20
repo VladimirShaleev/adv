@@ -284,3 +284,18 @@ function vec3_rotate_axis(v: vec3, axis: vec3, angle: float): vec3 {
     var term3 = vec3_scale(axis, vec3_dot(axis, v) * (1.0 - c));
     return vec3_add(vec3_add(term1, term2), term3);
 }
+
+// Uniform random point on unit sphere surface (length == 1.0)
+function vec3_rand_on_sphere(): vec3 {
+    var z = rand_float_range(-1.0, 1.0);
+    var a = rand_angle();
+    var r = sqrt(max(0.0, 1.0 - z * z));
+    return vec3_from(r * cos(a), r * sin(a), z);
+}
+
+// Uniform random point inside unit sphere volume (length <= 1.0)
+function vec3_rand_in_sphere(): vec3 {
+    var dir = vec3_rand_on_sphere();
+    var r = cbrt(rand_float());
+    return vec3_scale(dir, r);
+}
