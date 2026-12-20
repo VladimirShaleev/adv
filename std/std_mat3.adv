@@ -114,3 +114,345 @@ function mat3_from_quat(q: quat): mat3 {
         vec3_from(2.0 * (xz + wy),       2.0 * (yz - wx),       1.0 - 2.0 * (xx + yy))
     );
 }
+
+function mat3_from_scale(s: vec3): mat3 {
+    return mat3_from_cols(
+        vec3_from(s.x, 0.0, 0.0),
+        vec3_from(0.0, s.y, 0.0),
+        vec3_from(0.0, 0.0, s.z)
+    );
+}
+
+function mat3_from_translation(t: vec2): mat3 {
+    return mat3_from_cols(
+        vec3_from(1.0, 0.0, 0.0),
+        vec3_from(0.0, 1.0, 0.0),
+        vec3_from(t.x, t.y, 1.0)
+    );
+}
+
+function mat3_from_scale_2d(s: vec2): mat3 {
+    return mat3_from_cols(
+        vec3_from(s.x, 0.0, 0.0),
+        vec3_from(0.0, s.y, 0.0),
+        vec3_from(0.0, 0.0, 1.0)
+    );
+}
+
+// --- Arithmetic & Multiplication ---
+
+function mat3_add(a: mat3, b: mat3): mat3 {
+    return mat3_from_cols(
+        vec3_add(a.c get 0, b.c get 0),
+        vec3_add(a.c get 1, b.c get 1),
+        vec3_add(a.c get 2, b.c get 2)
+    );
+}
+
+function mat3_sub(a: mat3, b: mat3): mat3 {
+    return mat3_from_cols(
+        vec3_sub(a.c get 0, b.c get 0),
+        vec3_sub(a.c get 1, b.c get 1),
+        vec3_sub(a.c get 2, b.c get 2)
+    );
+}
+
+function mat3_scale(m: mat3, s: vec3): mat3 {
+    return mat3_from_cols(
+        vec3_scale(m.c get 0, s.x),
+        vec3_scale(m.c get 1, s.y),
+        vec3_scale(m.c get 2, s.z)
+    );
+}
+
+function mat3_mul_scalar(m: mat3, s: float): mat3 {
+    return mat3_from_cols(
+        vec3_scale(m.c get 0, s),
+        vec3_scale(m.c get 1, s),
+        vec3_scale(m.c get 2, s)
+    );
+}
+
+function mat3_mul_vec3(m: mat3, v: vec3): vec3 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    return vec3_add(
+        vec3_add(vec3_scale(c0, v.x), vec3_scale(c1, v.y)),
+        vec3_scale(c2, v.z)
+    );
+}
+
+function mat3_mul(a: mat3, b: mat3): mat3 {
+    return mat3_from_cols(
+        mat3_mul_vec3(a, b.c get 0),
+        mat3_mul_vec3(a, b.c get 1),
+        mat3_mul_vec3(a, b.c get 2)
+    );
+}
+
+function mat3_rotate(m: mat3, axis: vec3, angle: float): mat3 {
+    return mat3_mul(m, mat3_from_axis_angle(axis, angle));
+}
+
+function mat3_rotate_x(m: mat3, angle: float): mat3 {
+    return mat3_mul(m, mat3_from_rotation_x(angle));
+}
+
+function mat3_rotate_y(m: mat3, angle: float): mat3 {
+    return mat3_mul(m, mat3_from_rotation_y(angle));
+}
+
+function mat3_rotate_z(m: mat3, angle: float): mat3 {
+    return mat3_mul(m, mat3_from_rotation_z(angle));
+}
+
+// Rotates an existing 3x3 matrix by a unit quaternion
+function mat3_rotate_quat(m: mat3, q: quat): mat3 {
+    return mat3_mul(m, mat3_from_quat(q));
+}
+
+// 2D homogeneous transformations (translation stored in c2)
+function mat3_translate(m: mat3, t: vec2): mat3 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var new_c2 = vec3_add(vec3_add(vec3_scale(c0, t.x), vec3_scale(c1, t.y)), c2);
+    return mat3_from_cols(c0, c1, new_c2);
+}
+
+function mat3_scale_2d(m: mat3, s: vec2): mat3 {
+    return mat3_from_cols(
+        vec3_scale(m.c get 0, s.x),
+        vec3_scale(m.c get 1, s.y),
+        m.c get 2
+    );
+}
+
+// --- Linear Algebra ---
+
+function mat3_transpose(m: mat3): mat3 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    return mat3_from_cols(
+        vec3_from(c0.x, c1.x, c2.x),
+        vec3_from(c0.y, c1.y, c2.y),
+        vec3_from(c0.z, c1.z, c2.z)
+    );
+}
+
+function mat3_det(m: mat3): float {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    return c0.x * (c1.y * c2.z - c2.y * c1.z)
+         - c1.x * (c0.y * c2.z - c2.y * c0.z)
+         + c2.x * (c0.y * c1.z - c1.y * c0.z);
+}
+
+function mat3_inv(m: mat3): mat3 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+
+    var inv00 = c1.y * c2.z - c2.y * c1.z;
+    var inv10 = c2.y * c0.z - c0.y * c2.z;
+    var inv20 = c0.y * c1.z - c1.y * c0.z;
+
+    var det = c0.x * inv00 + c1.x * inv10 + c2.x * inv20;
+    if (det == 0.0) {
+        return mat3_zero();
+    }
+
+    var inv_det = 1.0 / det;
+
+    var inv01 = c2.x * c1.z - c1.x * c2.z;
+    var inv11 = c0.x * c2.z - c2.x * c0.z;
+    var inv21 = c1.x * c0.z - c0.x * c1.z;
+
+    var inv02 = c1.x * c2.y - c2.x * c1.y;
+    var inv12 = c2.x * c0.y - c0.x * c2.y;
+    var inv22 = c0.x * c1.y - c1.x * c0.y;
+
+    return mat3_from_cols(
+        vec3_from(inv00 * inv_det, inv10 * inv_det, inv20 * inv_det),
+        vec3_from(inv01 * inv_det, inv11 * inv_det, inv21 * inv_det),
+        vec3_from(inv02 * inv_det, inv12 * inv_det, inv22 * inv_det)
+    );
+}
+
+// Normal matrix for transforming surface normals under non-uniform scaling: transpose(inverse(m))
+function mat3_normal_matrix(m: mat3): mat3 {
+    return mat3_transpose(mat3_inv(m));
+}
+
+function mat3_lerp(a: mat3, b: mat3, t: float): mat3 {
+    return mat3_from_cols(
+        vec3_lerp(a.c get 0, b.c get 0, t),
+        vec3_lerp(a.c get 1, b.c get 1, t),
+        vec3_lerp(a.c get 2, b.c get 2, t)
+    );
+}
+
+// Helper: converts a pure 3x3 rotation matrix (orthonormal basis) to a unit quaternion
+function mat3_to_quat(m: mat3): quat {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+
+    var trace = c0.x + c1.y + c2.z;
+    if (trace > 0.0) {
+        var s = sqrt(trace + 1.0) * 2.0; // s = 4 * w
+        var inv_s = 1.0 / s;
+        return quat_from(
+            (c1.z - c2.y) * inv_s,
+            (c2.x - c0.z) * inv_s,
+            (c0.y - c1.x) * inv_s,
+            0.25 * s
+        );
+    }
+    if (c0.x > c1.y and c0.x > c2.z) {
+        var s = sqrt(1.0 + c0.x - c1.y - c2.z) * 2.0; // s = 4 * x
+        var inv_s = 1.0 / s;
+        return quat_from(
+            0.25 * s,
+            (c1.x + c0.y) * inv_s,
+            (c2.x + c0.z) * inv_s,
+            (c1.z - c2.y) * inv_s
+        );
+    }
+    if (c1.y > c2.z) {
+        var s = sqrt(1.0 + c1.y - c0.x - c2.z) * 2.0; // s = 4 * y
+        var inv_s = 1.0 / s;
+        return quat_from(
+            (c1.x + c0.y) * inv_s,
+            0.25 * s,
+            (c2.y + c1.z) * inv_s,
+            (c2.x - c0.z) * inv_s
+        );
+    }
+    var s = sqrt(1.0 + c2.z - c0.x - c1.y) * 2.0; // s = 4 * z
+    var inv_s = 1.0 / s;
+    return quat_from(
+        (c2.x + c0.z) * inv_s,
+        (c2.y + c1.z) * inv_s,
+        0.25 * s,
+        (c0.y - c1.x) * inv_s
+    );
+}
+
+function mat3_approx_eq(a: mat3, b: mat3, eps: float): bool {
+    return vec3_approx_eq(a.c get 0, b.c get 0, eps)
+       and vec3_approx_eq(a.c get 1, b.c get 1, eps)
+       and vec3_approx_eq(a.c get 2, b.c get 2, eps);
+}
+
+// Decomposes a 3x3 linear transformation matrix into rotation (quat), scale (vec3), and skew (vec3)
+struct Mat3DecomposeResult {
+    rotation: quat;
+    scale: vec3;
+    skew: vec3; // (xy, xz, yz) shear factors
+}
+function mat3_decompose(m: mat3): Mat3DecomposeResult {
+    var result: Mat3DecomposeResult;
+    result.rotation = quat_identity();
+
+    var row0 = m.c get 0;
+    var row1 = m.c get 1;
+    var row2 = m.c get 2;
+
+    // 1. Extract X scale and normalize first basis vector
+    var sx = vec3_len(row0);
+    if (sx == 0.0) {
+        return result;
+    }
+    row0 = vec3_scale(row0, 1.0 / sx);
+
+    // 2. Compute XY shear factor and make row1 orthogonal to row0
+    var skew_xy = vec3_dot(row0, row1);
+    row1 = vec3_sub(row1, vec3_scale(row0, skew_xy));
+
+    var sy = vec3_len(row1);
+    if (sy == 0.0) {
+        return result;
+    }
+    row1 = vec3_scale(row1, 1.0 / sy);
+    skew_xy = skew_xy / sy;
+
+    // 3. Compute XZ and YZ shear factors and make row2 orthogonal to row0 and row1
+    var skew_xz = vec3_dot(row0, row2);
+    row2 = vec3_sub(row2, vec3_scale(row0, skew_xz));
+
+    var skew_yz = vec3_dot(row1, row2);
+    row2 = vec3_sub(row2, vec3_scale(row1, skew_yz));
+
+    var sz = vec3_len(row2);
+    if (sz == 0.0) {
+        return result;
+    }
+    var inv_sz = 1.0 / sz;
+    row2 = vec3_scale(row2, 1.0 * inv_sz);
+    skew_xz = skew_xz * inv_sz;
+    skew_yz = skew_yz * inv_sz;
+
+    // 4. Check for reflection (negative determinant / coordinate system flip)
+    var pdum3 = vec3_cross(row1, row2);
+    if (vec3_dot(row0, pdum3) < 0.0) {
+        sx = -sx;
+        sy = -sy;
+        sz = -sz;
+        row0 = vec3_neg(row0);
+        row1 = vec3_neg(row1);
+        row2 = vec3_neg(row2);
+    }
+
+    var rot_mat = mat3_from_cols(row0, row1, row2);
+    result.rotation = mat3_to_quat(rot_mat);
+    result.scale = vec3_from(sx, sy, sz);
+    result.skew = vec3_from(skew_xy, skew_xz, skew_yz);
+    return result;
+}
+
+struct Mat3Decompose2DResult {
+    translation: vec2;
+    angle: float;
+    scale: vec2;
+    shear: float;
+}
+function mat3_decompose_2d(m: mat3): Mat3Decompose2DResult {
+    var result: Mat3Decompose2DResult;
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+
+    result.translation = vec2_from(c2.x, c2.y);
+
+    var r0 = vec2_from(c0.x, c0.y);
+    var r1 = vec2_from(c1.x, c1.y);
+
+    var sx = vec2_len(r0);
+    if (sx == 0.0) {
+        return result;
+    }
+    r0 = vec2_scale(r0, 1.0 / sx);
+
+    var shear_sy = vec2_dot(r0, r1);
+    var ortho1 = vec2_sub(r1, vec2_scale(r0, shear_sy));
+    var sy = vec2_len(ortho1);
+
+    // 2x2 determinant sign check for reflection
+    if (c0.x * c1.y - c1.x * c0.y < 0.0) {
+        sy = -sy;
+    }
+
+    var shear = 0.0;
+    if (sy != 0.0) {
+        shear = shear_sy / sy;
+    }
+
+    result.angle = atan2(r0.y, r0.x);
+    result.scale = vec2_from(sx, sy);
+    result.shear = shear;
+    return result;
+}
