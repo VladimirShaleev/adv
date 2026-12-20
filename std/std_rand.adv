@@ -1,0 +1,51 @@
+struct Rand {
+    state_lo: int;
+    state_hi: int;
+    inc_lo: int;
+    inc_hi: int;
+}
+
+struct RandIntResult {
+    rng: Rand;
+    value: int;
+}
+
+struct RandFloatResult {
+    rng: Rand;
+    value: float;
+}
+
+native rand_create(seed: int): Rand;
+native rand_create_entropy(): Rand;
+native rand_step_int(rng: Rand): RandIntResult;
+native rand_step_int_range(rng: Rand, min_val: int, max_val: int): RandIntResult;
+native rand_step_float(rng: Rand): RandFloatResult;
+
+// --- Global default RNG state (initialized automatically from OS entropy on module load) ---
+var rand_current: Rand = rand_create_entropy();
+
+function rand_seed(seed: int) {
+    rand_current = rand_create(seed);
+}
+
+function rand_seed_entropy() {
+    rand_current = rand_create_entropy();
+}
+
+function rand_int(): int {
+    var res = rand_step_int(rand_current);
+    rand_current = res.rng;
+    return res.value;
+}
+
+function rand_int_range(min_val: int, max_val: int): int {
+    var res = rand_step_int_range(rand_current, min_val, max_val);
+    rand_current = res.rng;
+    return res.value;
+}
+
+function rand_float(): float {
+    var res = rand_step_float(rand_current);
+    rand_current = res.rng;
+    return res.value;
+}

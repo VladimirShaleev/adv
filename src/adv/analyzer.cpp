@@ -43,8 +43,8 @@ void Analyzer::resolveSymbols() {
             std::set<std::string>& modules,
             SymbolTable& symbolTable,
             adv_node_t* parent) noexcept
-            : options(options), ctx(ctx), analyzer(analyzer), modules(modules), symbolTable(symbolTable),
-              parent(parent) {}
+            : options(options), ctx(ctx), analyzer(analyzer), modules(modules), symbolTable(symbolTable), parent(parent) {
+        }
 
         void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) {
             node->parent = parent;
@@ -159,12 +159,16 @@ void Analyzer::resolveSymbols() {
             acceptNode(node->while_stmt.cond, node);
             acceptNode(node->while_stmt.body, node);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_YIELD_STMT>) { node->parent = parent; }
+        void visit(adv_node_t* node, Tag<ADV_NODE_YIELD_STMT>) {
+            node->parent = parent;
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_WAIT_STMT>) {
             node->parent = parent;
             acceptNode(node->expr_stmt.expr, node);
         }
-        void visit(adv_node_t* /* node */, Tag<ADV_NODE_IMPLICIT_CAST_EXPR>) { assert(!"unreachable code"); }
+        void visit(adv_node_t* /* node */, Tag<ADV_NODE_IMPLICIT_CAST_EXPR>) {
+            assert(!"unreachable code");
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) {
             node->parent = parent;
             acceptNode(node->member_access.target, node);
@@ -180,10 +184,18 @@ void Analyzer::resolveSymbols() {
             acceptNode(node->collection_set_stmt.key, node);
             acceptNode(node->collection_set_stmt.value, node);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) { node->parent = parent; }
-        void visit(adv_node_t* node, Tag<ADV_NODE_INT_LITERAL>) { node->parent = parent; }
-        void visit(adv_node_t* node, Tag<ADV_NODE_FLOAT_LITERAL>) { node->parent = parent; }
-        void visit(adv_node_t* node, Tag<ADV_NODE_STRING_LITERAL>) { node->parent = parent; }
+        void visit(adv_node_t* node, Tag<ADV_NODE_BOOL_LITERAL>) {
+            node->parent = parent;
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_INT_LITERAL>) {
+            node->parent = parent;
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_FLOAT_LITERAL>) {
+            node->parent = parent;
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_STRING_LITERAL>) {
+            node->parent = parent;
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_BLOCK>) {
             node->parent = parent;
             const auto isNonFunctionBlock = parent->type != ADV_NODE_FUNCTION_DECL;
@@ -200,13 +212,7 @@ void Analyzer::resolveSymbols() {
         }
         void acceptNode(adv_node_t* node, adv_node_t* parent) {
             accept<SymbolVisitor>(
-                node,
-                std::cref(options),
-                std::ref(ctx),
-                std::ref(analyzer),
-                std::ref(modules),
-                std::ref(symbolTable),
-                parent);
+                node, std::cref(options), std::ref(ctx), std::ref(analyzer), std::ref(modules), std::ref(symbolTable), parent);
         }
         void loadSymbolsFromBinary(std::span<const uint8_t> bytecode) noexcept {
             const auto data = utils::read<utils::SectionData>(bytecode).data;
@@ -276,8 +282,8 @@ void Analyzer::resolveSymbols() {
                 }
                 node.func_decl.name = ctx.intern(utils::readString(func.name, data));
                 node.func_decl.param_count = static_cast<adv_uint32_t>(params.size());
-                node.resolved_type = func.return_type == VM_VALUE_TYPE_UNKNOWN ? symbolTable.lookupVoid()
-                                                                               : resolveExportType(func.return_type);
+                node.resolved_type =
+                    func.return_type == VM_VALUE_TYPE_UNKNOWN ? symbolTable.lookupVoid() : resolveExportType(func.return_type);
                 if (!params.empty()) {
                     node.func_decl.first_param = &params.front();
                     auto prevIt = params.begin();
@@ -309,9 +315,8 @@ void Analyzer::resolveSymbols() {
                 }
                 node.func_decl.name = ctx.intern(utils::readString(native.name, data));
                 node.func_decl.param_count = static_cast<adv_uint32_t>(params.size());
-                node.resolved_type = native.return_type == VM_VALUE_TYPE_UNKNOWN
-                                         ? symbolTable.lookupVoid()
-                                         : resolveExportType(native.return_type);
+                node.resolved_type =
+                    native.return_type == VM_VALUE_TYPE_UNKNOWN ? symbolTable.lookupVoid() : resolveExportType(native.return_type);
                 if (!params.empty()) {
                     node.func_decl.first_param = &params.front();
                     auto prevIt = params.begin();
@@ -339,21 +344,20 @@ void Analyzer::resolveSymbols() {
     };
     std::set<std::string> modules;
     accept<SymbolVisitor>(
-        _ctx.root(),
-        std::cref(_options),
-        std::ref(_ctx),
-        std::ref(*this),
-        std::ref(modules),
-        std::ref(_ctx.symbolTable()),
-        nullptr);
+        _ctx.root(), std::cref(_options), std::ref(_ctx), std::ref(*this), std::ref(modules), std::ref(_ctx.symbolTable()), nullptr);
 }
 
 void Analyzer::resolveTypes() {
     struct TypeVisitor {
         TypeVisitor(const Options& options, Context& ctx, Analyzer& analyzer, SymbolTable& symbolTable) noexcept
-            : options(options), ctx(ctx), analyzer(analyzer), symbolTable(symbolTable) {}
-        void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) { visitChildrens(node); }
-        void visit(adv_node_t* node, Tag<ADV_NODE_IMPORT_STMT>) { acceptNode(node->import_stmt.root); }
+            : options(options), ctx(ctx), analyzer(analyzer), symbolTable(symbolTable) {
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) {
+            visitChildrens(node);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_IMPORT_STMT>) {
+            acceptNode(node->import_stmt.root);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_STRUCT_DECL>) {
             auto field = node->struct_decl.first_field;
             while (field) {
@@ -390,8 +394,7 @@ void Analyzer::resolveTypes() {
                 auto scope = symbolTable.getSymbol(node->func_decl.symbol)->scope;
                 returnType = analyzer.findBaseType(scope, node->func_decl.return_type_hint);
                 if (returnType == Undefined) {
-                    ctx.log<ADV_STATUS_E3045>(
-                        options, node->location, node->func_decl.return_type_hint, node->func_decl.name);
+                    ctx.log<ADV_STATUS_E3045>(options, node->location, node->func_decl.return_type_hint, node->func_decl.name);
                     return;
                 }
             }
@@ -410,8 +413,7 @@ void Analyzer::resolveTypes() {
                 auto scope = symbolTable.getSymbol(node->func_decl.symbol)->scope;
                 returnType = analyzer.findBaseType(scope, node->func_decl.return_type_hint);
                 if (returnType == Undefined) {
-                    ctx.log<ADV_STATUS_E3011>(
-                        options, node->location, node->func_decl.return_type_hint, node->func_decl.name);
+                    ctx.log<ADV_STATUS_E3011>(options, node->location, node->func_decl.return_type_hint, node->func_decl.name);
                     return;
                 }
             }
@@ -455,15 +457,16 @@ void Analyzer::resolveTypes() {
                 if (result == CastResult::WarningTruncate) {
                     ctx.log<ADV_STATUS_W2002>(options, node->location, retType, fn->func_decl.return_type_hint);
                 } else if (result == CastResult::ErrorForbidden) {
-                    ctx.log<ADV_STATUS_E3015>(
-                        options, node->location, retType, fn->func_decl.return_type_hint, fn->func_decl.name);
+                    ctx.log<ADV_STATUS_E3015>(options, node->location, retType, fn->func_decl.return_type_hint, fn->func_decl.name);
                     return;
                 }
                 node->expr_stmt.expr = analyzer.promoteCastNode(node->expr_stmt.expr, fn->resolved_type);
                 node->resolved_type = fn->resolved_type;
             }
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_EXPR_STMT>) { acceptNode(node->expr_stmt.expr); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_EXPR_STMT>) {
+            acceptNode(node->expr_stmt.expr);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_PARAM_DECL>) {
             const bool hasTypeHint = node->param_decl.type_hint.handle != 0;
             if (!hasTypeHint) {
@@ -495,8 +498,7 @@ void Analyzer::resolveTypes() {
             if (leftType == Undefined || rightType == Undefined) {
                 return;
             }
-            if (node->binary_expr.op == Parser::token::LOWERBOUND ||
-                node->binary_expr.op == Parser::token::UPPERBOUND) {
+            if (node->binary_expr.op == Parser::token::LOWERBOUND || node->binary_expr.op == Parser::token::UPPERBOUND) {
                 const auto op = node->binary_expr.op == Parser::token::LOWERBOUND ? "lowerbound" : "upperbound";
                 const auto arrayType = symbolTable.getSymbol(leftType);
                 if (arrayType->kind != ADV_SYMBOL_KIND_ARRAY) {
@@ -513,8 +515,7 @@ void Analyzer::resolveTypes() {
                     if (result == CastResult::WarningTruncate) {
                         ctx.log<ADV_STATUS_W2007>(options, node->binary_expr.right->location, rightType, elementType);
                     } else if (result == CastResult::ErrorForbidden) {
-                        ctx.log<ADV_STATUS_E3062>(
-                            options, node->binary_expr.right->location, op, rightType, elementType);
+                        ctx.log<ADV_STATUS_E3062>(options, node->binary_expr.right->location, op, rightType, elementType);
                         return;
                     }
                     node->binary_expr.right = analyzer.promoteCastNode(node->binary_expr.right, elementType);
@@ -553,8 +554,7 @@ void Analyzer::resolveTypes() {
                     }
                     const auto expectedKeyType = symbolTable.lookup(collectionType->primitive_type);
                     if (rightType != expectedKeyType) {
-                        ctx.log<ADV_STATUS_E3053>(
-                            options, node->binary_expr.right->location, expectedKeyType, rightType);
+                        ctx.log<ADV_STATUS_E3053>(options, node->binary_expr.right->location, expectedKeyType, rightType);
                         return;
                     }
                 }
@@ -657,8 +657,7 @@ void Analyzer::resolveTypes() {
             adv_node_t** argPtr = &node->call_expr.first_arg;
             const auto paramCount = sym->linearChildren.size();
             if (paramCount != node->call_expr.arg_count) {
-                ctx.log<ADV_STATUS_E3022>(
-                    options, node->location, node->call_expr.name, paramCount, node->call_expr.arg_count);
+                ctx.log<ADV_STATUS_E3022>(options, node->location, node->call_expr.name, paramCount, node->call_expr.arg_count);
                 return;
             }
             for (size_t i = 0; i < paramCount; ++i) {
@@ -667,14 +666,15 @@ void Analyzer::resolveTypes() {
                 const auto paramHandle = symbolTable.getSymbol(node->call_expr.symbol)->linearChildren[i];
                 const auto param = symbolTable.getSymbol(paramHandle);
                 const auto paramType = param->type;
+                if (argType == Undefined) {
+                    return;
+                }
                 if (argType != paramType) {
                     const auto result = analyzer.getCastResult(argType, paramType, false);
                     if (result == CastResult::WarningTruncate) {
-                        ctx.log<ADV_STATUS_W2004>(
-                            options, arg->location, argType, paramType, param->name, node->call_expr.name);
+                        ctx.log<ADV_STATUS_W2004>(options, arg->location, argType, paramType, param->name, node->call_expr.name);
                     } else if (result == CastResult::ErrorForbidden) {
-                        ctx.log<ADV_STATUS_E3023>(
-                            options, arg->location, param->name, argType, paramType, node->call_expr.name);
+                        ctx.log<ADV_STATUS_E3023>(options, arg->location, param->name, argType, paramType, node->call_expr.name);
                         continue;
                     }
                     *argPtr = analyzer.promoteCastNode(arg, paramType);
@@ -860,7 +860,9 @@ void Analyzer::resolveTypes() {
             node->cast_expr.to_type = targetType;
             node->resolved_type = targetType;
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_BLOCK>) { visitChildrens(node); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_BLOCK>) {
+            visitChildrens(node);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_IF_STMT>) {
             const auto condType = acceptNode(node->if_stmt.cond);
             if (condType != Undefined && condType != symbolTable.lookup(VM_VALUE_TYPE_BOOL)) {
@@ -882,7 +884,8 @@ void Analyzer::resolveTypes() {
                 acceptNode(node->while_stmt.body);
             }
         }
-        void visit(adv_node_t* /* node */, Tag<ADV_NODE_YIELD_STMT>) {}
+        void visit(adv_node_t* /* node */, Tag<ADV_NODE_YIELD_STMT>) {
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_WAIT_STMT>) {
             if (!node->expr_stmt.expr) {
                 ctx.log<ADV_STATUS_E3041>(options, node->location);
@@ -897,7 +900,9 @@ void Analyzer::resolveTypes() {
                 return;
             }
         }
-        void visit(adv_node_t* /* node */, Tag<ADV_NODE_IMPLICIT_CAST_EXPR>) { assert(!"unreachable code"); }
+        void visit(adv_node_t* /* node */, Tag<ADV_NODE_IMPLICIT_CAST_EXPR>) {
+            assert(!"unreachable code");
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) {
             const auto targetTypeHandle = acceptNode(node->member_access.target);
             if (targetTypeHandle == Undefined) {
@@ -931,8 +936,7 @@ void Analyzer::resolveTypes() {
             }
 
             const auto collectionSymbol = symbolTable.getSymbol(collectionType);
-            if (!collectionSymbol ||
-                (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
+            if (!collectionSymbol || (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
                 ctx.log<ADV_STATUS_E3050>(options, node->location, collectionType);
                 return;
             }
@@ -950,8 +954,7 @@ void Analyzer::resolveTypes() {
                 }
                 const auto expectedKeyType = symbolTable.lookup(collectionSymbol->primitive_type);
                 if (keyType != expectedKeyType) {
-                    ctx.log<ADV_STATUS_E3053>(
-                        options, node->collection_get_expr.key->location, expectedKeyType, keyType);
+                    ctx.log<ADV_STATUS_E3053>(options, node->collection_get_expr.key->location, expectedKeyType, keyType);
                     return;
                 }
                 node->collection_get_expr.is_map = true;
@@ -967,8 +970,7 @@ void Analyzer::resolveTypes() {
             }
 
             const auto collectionSymbol = symbolTable.getSymbol(collectionType);
-            if (!collectionSymbol ||
-                (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
+            if (!collectionSymbol || (collectionSymbol->kind != ADV_SYMBOL_KIND_ARRAY && collectionSymbol->kind != ADV_SYMBOL_KIND_MAP)) {
                 ctx.log<ADV_STATUS_E3050>(options, node->location, collectionType);
                 return;
             }
@@ -986,8 +988,7 @@ void Analyzer::resolveTypes() {
                 }
                 const auto expectedKeyType = symbolTable.lookup(collectionSymbol->primitive_type);
                 if (keyType != expectedKeyType) {
-                    ctx.log<ADV_STATUS_E3053>(
-                        options, node->collection_set_stmt.key->location, expectedKeyType, keyType);
+                    ctx.log<ADV_STATUS_E3053>(options, node->collection_set_stmt.key->location, expectedKeyType, keyType);
                     return;
                 }
                 node->collection_set_stmt.is_map = true;
@@ -1002,8 +1003,7 @@ void Analyzer::resolveTypes() {
                     ctx.log<ADV_STATUS_E3024>(options, node->location, valueType, elementType);
                     return;
                 }
-                node->collection_set_stmt.value =
-                    analyzer.promoteCastNode(node->collection_set_stmt.value, elementType);
+                node->collection_set_stmt.value = analyzer.promoteCastNode(node->collection_set_stmt.value, elementType);
             }
         }
         void visitChildrens(adv_node_t* node) {
@@ -1018,17 +1018,21 @@ void Analyzer::resolveTypes() {
         Analyzer& analyzer;
         SymbolTable& symbolTable;
     };
-    accept<TypeVisitor>(
-        _ctx.root(), std::cref(_options), std::ref(_ctx), std::ref(*this), std::ref(_ctx.symbolTable()));
+    accept<TypeVisitor>(_ctx.root(), std::cref(_options), std::ref(_ctx), std::ref(*this), std::ref(_ctx.symbolTable()));
 }
 
 void Analyzer::resolveSlots() {
     struct SlotVisitor {
         SlotVisitor(const Options& options, Context& ctx, Analyzer& analyzer, SymbolTable& symbolTable) noexcept
-            : options(options), ctx(ctx), analyzer(analyzer), symbolTable(symbolTable) {}
+            : options(options), ctx(ctx), analyzer(analyzer), symbolTable(symbolTable) {
+        }
 
-        void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) { visitChildrens(node); }
-        void visit(adv_node_t* node, Tag<ADV_NODE_IMPORT_STMT>) { acceptNode(node->import_stmt.root); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) {
+            visitChildrens(node);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_IMPORT_STMT>) {
+            acceptNode(node->import_stmt.root);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_STRUCT_DECL>) {
             calculateStructureSlots(symbolTable.getSymbol(node->struct_decl.symbol), nullptr);
         }
@@ -1056,14 +1060,22 @@ void Analyzer::resolveSlots() {
             acceptNode(node->assign_expr.val);
             acceptNode(node->assign_expr.target);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_RETURN_STMT>) { acceptNode(node->expr_stmt.expr); }
-        void visit(adv_node_t* node, Tag<ADV_NODE_EXPR_STMT>) { acceptNode(node->expr_stmt.expr); }
-        void visit(adv_node_t* node, Tag<ADV_NODE_WAIT_STMT>) { acceptNode(node->expr_stmt.expr); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_RETURN_STMT>) {
+            acceptNode(node->expr_stmt.expr);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_EXPR_STMT>) {
+            acceptNode(node->expr_stmt.expr);
+        }
+        void visit(adv_node_t* node, Tag<ADV_NODE_WAIT_STMT>) {
+            acceptNode(node->expr_stmt.expr);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_BINARY_EXPR>) {
             acceptNode(node->binary_expr.left);
             acceptNode(node->binary_expr.right);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_UNARY_EXPR>) { acceptNode(node->unary_expr.operand); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_UNARY_EXPR>) {
+            acceptNode(node->unary_expr.operand);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_CALL_EXPR>) {
             auto arg = node->call_expr.first_arg;
             while (arg) {
@@ -1072,8 +1084,8 @@ void Analyzer::resolveSlots() {
             }
         }
         void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) {
-            const auto isNestedAccess = node->parent && node->parent->type == ADV_NODE_MEMBER_ACCESS &&
-                                        node->parent->member_access.target == node;
+            const auto isNestedAccess =
+                node->parent && node->parent->type == ADV_NODE_MEMBER_ACCESS && node->parent->member_access.target == node;
             if (!isNestedAccess) {
                 auto root = node;
                 while (root->type == ADV_NODE_MEMBER_ACCESS) {
@@ -1099,7 +1111,9 @@ void Analyzer::resolveSlots() {
             acceptNode(node->collection_set_stmt.key);
             acceptNode(node->collection_set_stmt.value);
         }
-        void visit(adv_node_t* node, Tag<ADV_NODE_EXPLICIT_CAST_EXPR>) { acceptNode(node->cast_expr.operand); }
+        void visit(adv_node_t* node, Tag<ADV_NODE_EXPLICIT_CAST_EXPR>) {
+            acceptNode(node->cast_expr.operand);
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_IF_STMT>) {
             acceptNode(node->if_stmt.cond);
             acceptNode(node->if_stmt.then_branch);
@@ -1114,10 +1128,10 @@ void Analyzer::resolveSlots() {
             visitChildrens(node);
             analyzer.currFrame().currentSlot = slotsBeforeBlock;
         }
-        void visit(...) {}
+        void visit(...) {
+        }
         void visitChildrens(adv_node_t* node) {
-            analyzer.visitStmtsWithRules(
-                node, [this](auto child, auto /* parent */) { acceptNode(child); }, false, true);
+            analyzer.visitStmtsWithRules(node, [this](auto child, auto /* parent */) { acceptNode(child); }, false, true);
         }
         void acceptNode(adv_node_t* node) {
             accept<SlotVisitor>(node, std::cref(options), std::ref(ctx), std::ref(analyzer), std::ref(symbolTable));
@@ -1127,8 +1141,8 @@ void Analyzer::resolveSlots() {
             if (!type) {
                 return false;
             }
-            if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
-                type->kind == ADV_SYMBOL_KIND_MAP || type->kind == ADV_SYMBOL_KIND_FUTURE) {
+            if (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY || type->kind == ADV_SYMBOL_KIND_MAP ||
+                type->kind == ADV_SYMBOL_KIND_FUTURE) {
                 sym->slot_count = 1;
                 return true;
             }
@@ -1203,8 +1217,7 @@ void Analyzer::resolveSlots() {
     };
 
     pushFrame();
-    accept<SlotVisitor>(
-        _ctx.root(), std::cref(_options), std::ref(_ctx), std::ref(*this), std::ref(_ctx.symbolTable()));
+    accept<SlotVisitor>(_ctx.root(), std::cref(_options), std::ref(_ctx), std::ref(*this), std::ref(_ctx.symbolTable()));
     const auto rootFrameSize = currFrame().maxSlots + currFrame().maxTemporarySlots;
     if (rootFrameSize > std::numeric_limits<adv_uint16_t>::max()) {
         _ctx.log<ADV_STATUS_E3047>(_options, _ctx.root()->location, _ctx.rootModule());
@@ -1265,9 +1278,13 @@ void Analyzer::visitStmtsWithRules(
     }
 }
 
-void Analyzer::pushFrame() { _frameStack.emplace(); }
+void Analyzer::pushFrame() {
+    _frameStack.emplace();
+}
 
-void Analyzer::popFrame() noexcept { _frameStack.pop(); }
+void Analyzer::popFrame() noexcept {
+    _frameStack.pop();
+}
 
 void Analyzer::saveFrameSlot(Symbol* sym) {
     if (!sym->is_global) {
@@ -1284,7 +1301,9 @@ void Analyzer::saveFrameSlot(Symbol* sym) {
     }
 }
 
-Analyzer::FunctionFrameState& Analyzer::currFrame() noexcept { return _frameStack.top(); }
+Analyzer::FunctionFrameState& Analyzer::currFrame() noexcept {
+    return _frameStack.top();
+}
 
 adv_node_t* Analyzer::promoteCastNode(adv_node_t* node, adv_symbol_h targetType) {
     if (!node || node->resolved_type == targetType) {
@@ -1331,8 +1350,7 @@ bool Analyzer::isOrderableType(adv_symbol_h type) const {
         if (symbol->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
             return symbol->primitive_type > VM_VALUE_TYPE_UNKNOWN && symbol->primitive_type < utils::PrimitiveCount;
         }
-        if (symbol->kind != ADV_SYMBOL_KIND_STRUCTURE ||
-            std::find(ancestors.begin(), ancestors.end(), type) != ancestors.end()) {
+        if (symbol->kind != ADV_SYMBOL_KIND_STRUCTURE || std::find(ancestors.begin(), ancestors.end(), type) != ancestors.end()) {
             return false;
         }
         ancestors.push_back(type);
@@ -1612,14 +1630,14 @@ void Analyzer::expandStructureComparison(adv_node_t* node, adv_symbol_h structur
     const auto op = node->binary_expr.op;
 
     if (op == Parser::token::EQ) {
-        expandedNode = buildEqualityComparison(
-            node->binary_expr.left, node->binary_expr.right, leafFields, true, node->location, symbolTable);
+        expandedNode =
+            buildEqualityComparison(node->binary_expr.left, node->binary_expr.right, leafFields, true, node->location, symbolTable);
     } else if (op == Parser::token::NE) {
-        expandedNode = buildEqualityComparison(
-            node->binary_expr.left, node->binary_expr.right, leafFields, false, node->location, symbolTable);
+        expandedNode =
+            buildEqualityComparison(node->binary_expr.left, node->binary_expr.right, leafFields, false, node->location, symbolTable);
     } else if (op == '<' || op == '>' || op == Parser::token::LE || op == Parser::token::GE) {
-        expandedNode = buildLexicographicComparison(
-            node->binary_expr.left, node->binary_expr.right, leafFields, op, node->location, symbolTable);
+        expandedNode =
+            buildLexicographicComparison(node->binary_expr.left, node->binary_expr.right, leafFields, op, node->location, symbolTable);
     }
 
     if (expandedNode) {
@@ -1657,7 +1675,9 @@ bool Analyzer::isOrderingOp(adv_uint32_t op) noexcept {
     }
 }
 
-bool Analyzer::isComparisonOp(adv_uint32_t op) noexcept { return isEqualityOp(op) || isOrderingOp(op); }
+bool Analyzer::isComparisonOp(adv_uint32_t op) noexcept {
+    return isEqualityOp(op) || isOrderingOp(op);
+}
 
 bool Analyzer::isArithmeticOp(adv_uint32_t op) noexcept {
     switch (op) {
