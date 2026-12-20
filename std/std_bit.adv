@@ -54,3 +54,12 @@ function to_little_endian(value: int): int {
     }
     return byte_swap(value);
 }
+
+// Source endianness -> Host (symmetrical aliases for clarity when reading data)
+function from_big_endian(value: int): int {
+    return to_big_endian(value);
+}
+
+function from_little_endian(value: int): int {
+    return to_little_endian(value);
+}
