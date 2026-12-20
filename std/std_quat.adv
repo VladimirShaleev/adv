@@ -208,3 +208,28 @@ function quat_angle_between(a: quat, b: quat): float {
     var d = abs(quat_dot(quat_norm(a), quat_norm(b)));
     return 2.0 * acos(clamp(d, 0.0, 1.0));
 }
+
+// Extracts Euler angles in radians (pitch = X, yaw = Y, roll = Z) matching quat_from_euler
+struct EulerAngles {
+    pitch: float; // X
+    yaw: float;   // Y
+    roll: float;  // Z
+}
+function quat_to_euler(q: quat): EulerAngles {
+    var result: EulerAngles;
+
+    // sin(pitch) = 2 * (w * x - y * z)
+    var sinp = 2.0 * (q.w * q.x - q.y * q.z);
+    if (abs(sinp) >= 0.999999) {
+        // Gimbal lock (+-90 degrees)
+        result.pitch = copysign(MATH_HALF_PI, sinp);
+        result.yaw = atan2(2.0 * (q.x * q.z + q.w * q.y), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+        result.roll = 0.0;
+        return result;
+    }
+
+    result.pitch = asin(sinp);
+    result.yaw = atan2(2.0 * (q.x * q.z + q.w * q.y), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+    result.roll = atan2(2.0 * (q.x * q.y + q.w * q.z), 1.0 - 2.0 * (q.x * q.x + q.z * q.z));
+    return result;
+}

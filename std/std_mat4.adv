@@ -364,6 +364,80 @@ function mat4_perspective_lh_no(fov_y: float, aspect: float, near: float, far: f
     );
 }
 
+// --- Infinite Perspective Projections (far = infinity, fov_y in radians) ---
+
+// Right-handed, Z in [0, 1] (Vulkan, Metal)
+function mat4_infinite_perspective_rh_zo(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, -1.0, -1.0),
+        vec4_from(0.0, 0.0, -near, 0.0)
+    );
+}
+
+// Right-handed, Z in [-1, 1] (OpenGL)
+function mat4_infinite_perspective_rh_no(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, -1.0, -1.0),
+        vec4_from(0.0, 0.0, -2.0 * near, 0.0)
+    );
+}
+
+// Left-handed, Z in [0, 1] (DirectX)
+function mat4_infinite_perspective_lh_zo(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 1.0, 1.0),
+        vec4_from(0.0, 0.0, -near, 0.0)
+    );
+}
+
+// Left-handed, Z in [-1, 1]
+function mat4_infinite_perspective_lh_no(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 1.0, 1.0),
+        vec4_from(0.0, 0.0, -2.0 * near, 0.0)
+    );
+}
+
+// --- Reversed-Z Infinite Perspective Projections (near -> 1.0, far = infinity -> 0.0, fov_y in radians) ---
+// Note: For finite Reversed-Z, swap near and far in the standard *_zo functions:
+//   mat4_perspective_rh_zo(fov_y, aspect, far, near)
+//   mat4_perspective_lh_zo(fov_y, aspect, far, near)
+// Below are the infinite far-plane (far = infinity -> 0.0) variants for Vulkan, DirectX, and Metal.
+
+// Right-handed, Reversed-Z in [1, 0] (Vulkan, Metal)
+function mat4_infinite_perspective_rh_zo_rev(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 0.0, -1.0),
+        vec4_from(0.0, 0.0, near, 0.0)
+    );
+}
+
+// Left-handed, Reversed-Z in [1, 0] (DirectX)
+function mat4_infinite_perspective_lh_zo_rev(fov_y: float, aspect: float, near: float): mat4 {
+    var f = 1.0 / tan(fov_y * 0.5);
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0),
+        vec4_from(0.0, 0.0, near, 0.0)
+    );
+}
+
 // --- Orthographic Projections ---
 
 // Right-handed, Z in [0, 1] (Vulkan, Metal)
@@ -420,6 +494,136 @@ function mat4_ortho_lh_no(left: float, right: float, bottom: float, top: float, 
         vec4_from(0.0, 0.0, 2.0 * inv_fn, 0.0),
         vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, -(far + near) * inv_fn, 1.0)
     );
+}
+
+// --- Frustum Projections ---
+
+// Right-handed, Z in [0, 1] (Vulkan, Metal)
+function mat4_frustum_rh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_nf = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * near * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * near * inv_tb, 0.0, 0.0),
+        vec4_from((right + left) * inv_rl, (top + bottom) * inv_tb, far * inv_nf, -1.0),
+        vec4_from(0.0, 0.0, far * near * inv_nf, 0.0)
+    );
+}
+
+// Right-handed, Z in [-1, 1] (OpenGL)
+function mat4_frustum_rh_no(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_nf = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * near * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * near * inv_tb, 0.0, 0.0),
+        vec4_from((right + left) * inv_rl, (top + bottom) * inv_tb, (far + near) * inv_nf, -1.0),
+        vec4_from(0.0, 0.0, 2.0 * far * near * inv_nf, 0.0)
+    );
+}
+
+// Left-handed, Z in [0, 1] (DirectX)
+function mat4_frustum_lh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_fn = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * near * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * near * inv_tb, 0.0, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, far * inv_fn, 1.0),
+        vec4_from(0.0, 0.0, -near * far * inv_fn, 0.0)
+    );
+}
+
+// Left-handed, Z in [-1, 1]
+function mat4_frustum_lh_no(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_fn = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * near * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * near * inv_tb, 0.0, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, (far + near) * inv_fn, 1.0),
+        vec4_from(0.0, 0.0, -2.0 * far * near * inv_fn, 0.0)
+    );
+}
+
+// --- Screen-Space Projection & Unprojection (viewport = vec4(x, y, width, height)) ---
+
+// Maps 3D object coordinates to window coordinates (Z in [0, 1]: Vulkan, DirectX, Metal)
+function mat4_project_zo(obj: vec3, model: mat4, proj: mat4, viewport: vec4): vec3 {
+    var tmp = mat4_mul_vec4(model, vec4_from_point(obj));
+    tmp = mat4_mul_vec4(proj, tmp);
+
+    if (tmp.w == 0.0) {
+        return vec3_zero();
+    }
+    var inv_w = 1.0 / tmp.w;
+    var ndc_x = tmp.x * inv_w;
+    var ndc_y = tmp.y * inv_w;
+    var ndc_z = tmp.z * inv_w;
+
+    return vec3_from(
+        (ndc_x * 0.5 + 0.5) * viewport.z + viewport.x,
+        (ndc_y * 0.5 + 0.5) * viewport.w + viewport.y,
+        ndc_z
+    );
+}
+
+// Maps 3D object coordinates to window coordinates (Z in [-1, 1]: OpenGL)
+function mat4_project_no(obj: vec3, model: mat4, proj: mat4, viewport: vec4): vec3 {
+    var tmp = mat4_mul_vec4(model, vec4_from_point(obj));
+    tmp = mat4_mul_vec4(proj, tmp);
+
+    if (tmp.w == 0.0) {
+        return vec3_zero();
+    }
+    var inv_w = 1.0 / tmp.w;
+    var ndc_x = tmp.x * inv_w;
+    var ndc_y = tmp.y * inv_w;
+    var ndc_z = tmp.z * inv_w;
+
+    return vec3_from(
+        (ndc_x * 0.5 + 0.5) * viewport.z + viewport.x,
+        (ndc_y * 0.5 + 0.5) * viewport.w + viewport.y,
+        ndc_z * 0.5 + 0.5
+    );
+}
+
+// Maps window coordinates (win.z in [0, 1]) back to 3D object coordinates (Vulkan, DirectX, Metal)
+function mat4_unproject_zo(win: vec3, model: mat4, proj: mat4, viewport: vec4): vec3 {
+    var inv_mvp = mat4_inv(mat4_mul(proj, model));
+
+    var ndc = vec4_from(
+        ((win.x - viewport.x) / viewport.z) * 2.0 - 1.0,
+        ((win.y - viewport.y) / viewport.w) * 2.0 - 1.0,
+        win.z,
+        1.0
+    );
+
+    var obj = mat4_mul_vec4(inv_mvp, ndc);
+    return vec4_perspective_div(obj);
+}
+
+// Maps window coordinates (win.z in [0, 1]) back to 3D object coordinates (OpenGL, NDC Z in [-1, 1])
+function mat4_unproject_no(win: vec3, model: mat4, proj: mat4, viewport: vec4): vec3 {
+    var inv_mvp = mat4_inv(mat4_mul(proj, model));
+
+    var ndc = vec4_from(
+        ((win.x - viewport.x) / viewport.z) * 2.0 - 1.0,
+        ((win.y - viewport.y) / viewport.w) * 2.0 - 1.0,
+        win.z * 2.0 - 1.0,
+        1.0
+    );
+
+    var obj = mat4_mul_vec4(inv_mvp, ndc);
+    return vec4_perspective_div(obj);
 }
 
 // --- Linear Algebra ---
