@@ -139,6 +139,10 @@ function mat3_from_scale_2d(s: vec2): mat3 {
     );
 }
 
+function mat3_copy(m: mat3): mat3 {
+    return mat3_from_cols(m.c get 0, m.c get 1, m.c get 2);
+}
+
 // --- Arithmetic & Multiplication ---
 
 function mat3_add(a: mat3, b: mat3): mat3 {

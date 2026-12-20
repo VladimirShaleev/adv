@@ -1,0 +1,564 @@
+import "std_vec4.adv";
+import "std_mat3.adv";
+
+// Column-major 4x4 matrix stored as a 4-element heap array of vec4 columns
+struct mat4 {
+    c: array vec4;
+}
+
+// --- Constructors ---
+
+function mat4_from_cols(c0: vec4, c1: vec4, c2: vec4, c3: vec4): mat4 {
+    var result: mat4;
+    // Write highest index first to trigger a single array resize
+    result.c set 3 of c3;
+    result.c set 2 of c2;
+    result.c set 1 of c1;
+    result.c set 0 of c0;
+    return result;
+}
+
+function mat4_zero(): mat4 {
+    var z = vec4_zero();
+    return mat4_from_cols(z, z, z, z);
+}
+
+function mat4_identity(): mat4 {
+    return mat4_from_cols(
+        vec4_from(1.0, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 1.0, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 1.0, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+// Constructs from column-major components
+function mat4_from(
+    m00: float, m10: float, m20: float, m30: float,
+    m01: float, m11: float, m21: float, m31: float,
+    m02: float, m12: float, m22: float, m32: float,
+    m03: float, m13: float, m23: float, m33: float
+): mat4 {
+    return mat4_from_cols(
+        vec4_from(m00, m10, m20, m30),
+        vec4_from(m01, m11, m21, m31),
+        vec4_from(m02, m12, m22, m32),
+        vec4_from(m03, m13, m23, m33)
+    );
+}
+
+function mat4_from_diag(d: float): mat4 {
+    return mat4_from_cols(
+        vec4_from(d, 0.0, 0.0, 0.0),
+        vec4_from(0.0, d, 0.0, 0.0),
+        vec4_from(0.0, 0.0, d, 0.0),
+        vec4_from(0.0, 0.0, 0.0, d)
+    );
+}
+
+function mat4_from_mat3(m: mat3): mat4 {
+    return mat4_from_cols(
+        vec4_from_vec3(m.c get 0, 0.0),
+        vec4_from_vec3(m.c get 1, 0.0),
+        vec4_from_vec3(m.c get 2, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_to_mat3(m: mat4): mat3 {
+    return mat3_from_cols(
+        vec4_xyz(m.c get 0),
+        vec4_xyz(m.c get 1),
+        vec4_xyz(m.c get 2)
+    );
+}
+
+function mat4_from_rotation_x(angle: float): mat4 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat4_from_cols(
+        vec4_from(1.0, 0.0, 0.0, 0.0),
+        vec4_from(0.0, c, s, 0.0),
+        vec4_from(0.0, -s, c, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_rotation_y(angle: float): mat4 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat4_from_cols(
+        vec4_from(c, 0.0, -s, 0.0),
+        vec4_from(0.0, 1.0, 0.0, 0.0),
+        vec4_from(s, 0.0, c, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_rotation_z(angle: float): mat4 {
+    var c = cos(angle);
+    var s = sin(angle);
+    return mat4_from_cols(
+        vec4_from(c, s, 0.0, 0.0),
+        vec4_from(-s, c, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 1.0, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_axis_angle(axis: vec3, angle: float): mat4 {
+    var a = vec3_norm(axis);
+    var c = cos(angle);
+    var s = sin(angle);
+    var t = 1.0 - c;
+
+    return mat4_from_cols(
+        vec4_from(t * a.x * a.x + c,       t * a.x * a.y + s * a.z, t * a.x * a.z - s * a.y, 0.0),
+        vec4_from(t * a.x * a.y - s * a.z, t * a.y * a.y + c,       t * a.y * a.z + s * a.x, 0.0),
+        vec4_from(t * a.x * a.z + s * a.y, t * a.y * a.z - s * a.x, t * a.z * a.z + c,       0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_quat(q: quat): mat4 {
+    var xx = q.x * q.x;
+    var yy = q.y * q.y;
+    var zz = q.z * q.z;
+    var xy = q.x * q.y;
+    var xz = q.x * q.z;
+    var yz = q.y * q.z;
+    var wx = q.w * q.x;
+    var wy = q.w * q.y;
+    var wz = q.w * q.z;
+
+    return mat4_from_cols(
+        vec4_from(1.0 - 2.0 * (yy + zz), 2.0 * (xy + wz),       2.0 * (xz - wy),       0.0),
+        vec4_from(2.0 * (xy - wz),       1.0 - 2.0 * (xx + zz), 2.0 * (yz + wx),       0.0),
+        vec4_from(2.0 * (xz + wy),       2.0 * (yz - wx),       1.0 - 2.0 * (xx + yy), 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_scale(s: vec3): mat4 {
+    return mat4_from_cols(
+        vec4_from(s.x, 0.0, 0.0, 0.0),
+        vec4_from(0.0, s.y, 0.0, 0.0),
+        vec4_from(0.0, 0.0, s.z, 0.0),
+        vec4_from(0.0, 0.0, 0.0, 1.0)
+    );
+}
+
+function mat4_from_translation(t: vec3): mat4 {
+    return mat4_from_cols(
+        vec4_from(1.0, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 1.0, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 1.0, 0.0),
+        vec4_from(t.x, t.y, t.z, 1.0)
+    );
+}
+
+function mat4_from_trs(translation: vec3, rotation: quat, scale: vec3): mat4 {
+    var r = mat3_from_quat(rotation);
+    return mat4_from_cols(
+        vec4_from_vec3(vec3_scale(r.c get 0, scale.x), 0.0),
+        vec4_from_vec3(vec3_scale(r.c get 1, scale.y), 0.0),
+        vec4_from_vec3(vec3_scale(r.c get 2, scale.z), 0.0),
+        vec4_from(translation.x, translation.y, translation.z, 1.0)
+    );
+}
+
+function mat4_copy(m: mat4): mat4 {
+    return mat4_from_cols(
+        m.c get 0, m.c get 1,
+        m.c get 2, m.c get 3
+    );
+}
+
+// --- Arithmetic & Multiplication ---
+
+function mat4_add(a: mat4, b: mat4): mat4 {
+    return mat4_from_cols(
+        vec4_add(a.c get 0, b.c get 0),
+        vec4_add(a.c get 1, b.c get 1),
+        vec4_add(a.c get 2, b.c get 2),
+        vec4_add(a.c get 3, b.c get 3)
+    );
+}
+
+function mat4_sub(a: mat4, b: mat4): mat4 {
+    return mat4_from_cols(
+        vec4_sub(a.c get 0, b.c get 0),
+        vec4_sub(a.c get 1, b.c get 1),
+        vec4_sub(a.c get 2, b.c get 2),
+        vec4_sub(a.c get 3, b.c get 3)
+    );
+}
+
+function mat4_scale(m: mat4, s: vec3): mat4 {
+    return mat4_from_cols(
+        vec4_scale(m.c get 0, s.x),
+        vec4_scale(m.c get 1, s.y),
+        vec4_scale(m.c get 2, s.z),
+        m.c get 3
+    );
+}
+
+function mat4_mul_scalar(m: mat4, s: float): mat4 {
+    return mat4_from_cols(
+        vec4_scale(m.c get 0, s),
+        vec4_scale(m.c get 1, s),
+        vec4_scale(m.c get 2, s),
+        vec4_scale(m.c get 3, s)
+    );
+}
+
+function mat4_mul_vec4(m: mat4, v: vec4): vec4 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var c3 = m.c get 3;
+    return vec4_add(
+        vec4_add(vec4_scale(c0, v.x), vec4_scale(c1, v.y)),
+        vec4_add(vec4_scale(c2, v.z), vec4_scale(c3, v.w))
+    );
+}
+
+// Transforms a 3D point (assumes w = 1.0, applies translation and perspective division)
+function mat4_mul_point(m: mat4, p: vec3): vec3 {
+    var res = mat4_mul_vec4(m, vec4_from_point(p));
+    return vec4_perspective_div(res);
+}
+
+// Transforms a 3D direction vector (assumes w = 0.0, ignores translation)
+function mat4_mul_dir(m: mat4, d: vec3): vec3 {
+    var res = mat4_mul_vec4(m, vec4_from_dir(d));
+    return vec4_xyz(res);
+}
+
+function mat4_mul(a: mat4, b: mat4): mat4 {
+    return mat4_from_cols(
+        mat4_mul_vec4(a, b.c get 0),
+        mat4_mul_vec4(a, b.c get 1),
+        mat4_mul_vec4(a, b.c get 2),
+        mat4_mul_vec4(a, b.c get 3)
+    );
+}
+
+function mat4_rotate(m: mat4, axis: vec3, angle: float): mat4 {
+    return mat4_mul(m, mat4_from_axis_angle(axis, angle));
+}
+
+function mat4_rotate_x(m: mat4, angle: float): mat4 {
+    return mat4_mul(m, mat4_from_rotation_x(angle));
+}
+
+function mat4_rotate_y(m: mat4, angle: float): mat4 {
+    return mat4_mul(m, mat4_from_rotation_y(angle));
+}
+
+function mat4_rotate_z(m: mat4, angle: float): mat4 {
+    return mat4_mul(m, mat4_from_rotation_z(angle));
+}
+
+function mat4_rotate_quat(m: mat4, q: quat): mat4 {
+    return mat4_mul(m, mat4_from_quat(q));
+}
+
+function mat4_translate(m: mat4, t: vec3): mat4 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var c3 = m.c get 3;
+    var new_c3 = vec4_add(
+        vec4_add(vec4_scale(c0, t.x), vec4_scale(c1, t.y)),
+        vec4_add(vec4_scale(c2, t.z), c3)
+    );
+    return mat4_from_cols(c0, c1, c2, new_c3);
+}
+
+// --- View (Camera) Matrices ---
+
+// Right-handed look_at (OpenGL / Vulkan convention: camera looks along -Z)
+function mat4_look_at_rh(eye: vec3, center: vec3, up: vec3): mat4 {
+    var f = vec3_norm(vec3_sub(center, eye));
+    var s = vec3_norm(vec3_cross(f, up));
+    var u = vec3_cross(s, f);
+
+    return mat4_from_cols(
+        vec4_from(s.x, u.x, -f.x, 0.0),
+        vec4_from(s.y, u.y, -f.y, 0.0),
+        vec4_from(s.z, u.z, -f.z, 0.0),
+        vec4_from(-vec3_dot(s, eye), -vec3_dot(u, eye), vec3_dot(f, eye), 1.0)
+    );
+}
+
+// Left-handed look_at (DirectX / Unity convention: camera looks along +Z)
+function mat4_look_at_lh(eye: vec3, center: vec3, up: vec3): mat4 {
+    var f = vec3_norm(vec3_sub(center, eye));
+    var s = vec3_norm(vec3_cross(up, f));
+    var u = vec3_cross(f, s);
+
+    return mat4_from_cols(
+        vec4_from(s.x, u.x, f.x, 0.0),
+        vec4_from(s.y, u.y, f.y, 0.0),
+        vec4_from(s.z, u.z, f.z, 0.0),
+        vec4_from(-vec3_dot(s, eye), -vec3_dot(u, eye), -vec3_dot(f, eye), 1.0)
+    );
+}
+
+// --- Perspective Projections (fov_y in radians) ---
+
+// Right-handed, Z in [0, 1] (Vulkan, Metal)
+function mat4_perspective_rh_zo(fov_y: float, aspect: float, near: float, far: float): mat4 {
+    var tan_half_fov = tan(fov_y * 0.5);
+    var f = 1.0 / tan_half_fov;
+    var inv_range = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, far * inv_range, -1.0),
+        vec4_from(0.0, 0.0, far * near * inv_range, 0.0)
+    );
+}
+
+// Right-handed, Z in [-1, 1] (OpenGL)
+function mat4_perspective_rh_no(fov_y: float, aspect: float, near: float, far: float): mat4 {
+    var tan_half_fov = tan(fov_y * 0.5);
+    var f = 1.0 / tan_half_fov;
+    var inv_range = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, (far + near) * inv_range, -1.0),
+        vec4_from(0.0, 0.0, 2.0 * far * near * inv_range, 0.0)
+    );
+}
+
+// Left-handed, Z in [0, 1] (DirectX)
+function mat4_perspective_lh_zo(fov_y: float, aspect: float, near: float, far: float): mat4 {
+    var tan_half_fov = tan(fov_y * 0.5);
+    var f = 1.0 / tan_half_fov;
+    var inv_range = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, far * inv_range, 1.0),
+        vec4_from(0.0, 0.0, -near * far * inv_range, 0.0)
+    );
+}
+
+// Left-handed, Z in [-1, 1]
+function mat4_perspective_lh_no(fov_y: float, aspect: float, near: float, far: float): mat4 {
+    var tan_half_fov = tan(fov_y * 0.5);
+    var f = 1.0 / tan_half_fov;
+    var inv_range = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(f / aspect, 0.0, 0.0, 0.0),
+        vec4_from(0.0, f, 0.0, 0.0),
+        vec4_from(0.0, 0.0, (far + near) * inv_range, 1.0),
+        vec4_from(0.0, 0.0, -2.0 * far * near * inv_range, 0.0)
+    );
+}
+
+// --- Orthographic Projections ---
+
+// Right-handed, Z in [0, 1] (Vulkan, Metal)
+function mat4_ortho_rh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_nf = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * inv_tb, 0.0, 0.0),
+        vec4_from(0.0, 0.0, inv_nf, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, near * inv_nf, 1.0)
+    );
+}
+
+// Right-handed, Z in [-1, 1] (OpenGL)
+function mat4_ortho_rh_no(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_nf = 1.0 / (near - far);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * inv_tb, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 2.0 * inv_nf, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, (far + near) * inv_nf, 1.0)
+    );
+}
+
+// Left-handed, Z in [0, 1] (DirectX)
+function mat4_ortho_lh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_fn = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * inv_tb, 0.0, 0.0),
+        vec4_from(0.0, 0.0, inv_fn, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, -near * inv_fn, 1.0)
+    );
+}
+
+// Left-handed, Z in [-1, 1]
+function mat4_ortho_lh_no(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
+    var inv_rl = 1.0 / (right - left);
+    var inv_tb = 1.0 / (top - bottom);
+    var inv_fn = 1.0 / (far - near);
+
+    return mat4_from_cols(
+        vec4_from(2.0 * inv_rl, 0.0, 0.0, 0.0),
+        vec4_from(0.0, 2.0 * inv_tb, 0.0, 0.0),
+        vec4_from(0.0, 0.0, 2.0 * inv_fn, 0.0),
+        vec4_from(-(right + left) * inv_rl, -(top + bottom) * inv_tb, -(far + near) * inv_fn, 1.0)
+    );
+}
+
+// --- Linear Algebra ---
+
+function mat4_transpose(m: mat4): mat4 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var c3 = m.c get 3;
+    return mat4_from_cols(
+        vec4_from(c0.x, c1.x, c2.x, c3.x),
+        vec4_from(c0.y, c1.y, c2.y, c3.y),
+        vec4_from(c0.z, c1.z, c2.z, c3.z),
+        vec4_from(c0.w, c1.w, c2.w, c3.w)
+    );
+}
+
+function mat4_det(m: mat4): float {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var c3 = m.c get 3;
+
+    var s0 = c0.x * c1.y - c1.x * c0.y;
+    var s1 = c0.x * c1.z - c1.x * c0.z;
+    var s2 = c0.x * c1.w - c1.x * c0.w;
+    var s3 = c0.y * c1.z - c1.y * c0.z;
+    var s4 = c0.y * c1.w - c1.y * c0.w;
+    var s5 = c0.z * c1.w - c1.z * c0.w;
+
+    var c5 = c2.z * c3.w - c3.z * c2.w;
+    var c4 = c2.y * c3.w - c3.y * c2.w;
+    var c3_sub = c2.y * c3.z - c3.y * c2.z;
+    var c2_sub = c2.x * c3.w - c3.x * c2.w;
+    var c1_sub = c2.x * c3.z - c3.x * c2.z;
+    var c0_sub = c2.x * c3.y - c3.x * c2.y;
+
+    return s0 * c5 - s1 * c4 + s2 * c3_sub + s3 * c2_sub - s4 * c1_sub + s5 * c0_sub;
+}
+
+function mat4_inv(m: mat4): mat4 {
+    var c0 = m.c get 0;
+    var c1 = m.c get 1;
+    var c2 = m.c get 2;
+    var c3 = m.c get 3;
+
+    var s0 = c0.x * c1.y - c1.x * c0.y;
+    var s1 = c0.x * c1.z - c1.x * c0.z;
+    var s2 = c0.x * c1.w - c1.x * c0.w;
+    var s3 = c0.y * c1.z - c1.y * c0.z;
+    var s4 = c0.y * c1.w - c1.y * c0.w;
+    var s5 = c0.z * c1.w - c1.z * c0.w;
+
+    var d5 = c2.z * c3.w - c3.z * c2.w;
+    var d4 = c2.y * c3.w - c3.y * c2.w;
+    var d3 = c2.y * c3.z - c3.y * c2.z;
+    var d2 = c2.x * c3.w - c3.x * c2.w;
+    var d1 = c2.x * c3.z - c3.x * c2.z;
+    var d0 = c2.x * c3.y - c3.x * c2.y;
+
+    var det = s0 * d5 - s1 * d4 + s2 * d3 + s3 * d2 - s4 * d1 + s5 * d0;
+    if (det == 0.0) {
+        return mat4_zero();
+    }
+
+    var inv_det = 1.0 / det;
+
+    var r0 = vec4_from(
+        ( c1.y * d5 - c1.z * d4 + c1.w * d3) * inv_det,
+        (-c0.y * d5 + c0.z * d4 - c0.w * d3) * inv_det,
+        ( c3.y * s5 - c3.z * s4 + c3.w * s3) * inv_det,
+        (-c2.y * s5 + c2.z * s4 - c2.w * s3) * inv_det
+    );
+    var r1 = vec4_from(
+        (-c1.x * d5 + c1.z * d2 - c1.w * d1) * inv_det,
+        ( c0.x * d5 - c0.z * d2 + c0.w * d1) * inv_det,
+        (-c3.x * s5 + c3.z * s2 - c3.w * s1) * inv_det,
+        ( c2.x * s5 - c2.z * s2 + c2.w * s1) * inv_det
+    );
+    var r2 = vec4_from(
+        ( c1.x * d4 - c1.y * d2 + c1.w * d0) * inv_det,
+        (-c0.x * d4 + c0.y * d2 - c0.w * d0) * inv_det,
+        ( c3.x * s4 - c3.y * s2 + c3.w * s0) * inv_det,
+        (-c2.x * s4 + c2.y * s2 - c2.w * s0) * inv_det
+    );
+    var r3 = vec4_from(
+        (-c1.x * d3 + c1.y * d1 - c1.z * d0) * inv_det,
+        ( c0.x * d3 - c0.y * d1 + c0.z * d0) * inv_det,
+        (-c3.x * s3 + c3.y * s1 - c3.z * s0) * inv_det,
+        ( c2.x * s3 - c2.y * s1 + c2.z * s0) * inv_det
+    );
+
+    return mat4_from_cols(r0, r1, r2, r3);
+}
+
+// Normal matrix for transforming surface normals under non-uniform scaling: transpose(inverse(mat3(m)))
+function mat4_normal_matrix(m: mat4): mat3 {
+    return mat3_normal_matrix(mat4_to_mat3(m));
+}
+
+function mat4_lerp(a: mat4, b: mat4, t: float): mat4 {
+    return mat4_from_cols(
+        vec4_lerp(a.c get 0, b.c get 0, t),
+        vec4_lerp(a.c get 1, b.c get 1, t),
+        vec4_lerp(a.c get 2, b.c get 2, t),
+        vec4_lerp(a.c get 3, b.c get 3, t)
+    );
+}
+
+function mat4_to_quat(m: mat4): quat {
+    return mat3_to_quat(mat4_to_mat3(m));
+}
+
+function mat4_approx_eq(a: mat4, b: mat4, eps: float): bool {
+    return vec4_approx_eq(a.c get 0, b.c get 0, eps)
+       and vec4_approx_eq(a.c get 1, b.c get 1, eps)
+       and vec4_approx_eq(a.c get 2, b.c get 2, eps)
+       and vec4_approx_eq(a.c get 3, b.c get 3, eps);
+}
+
+// Decomposes an affine 4x4 transformation matrix into translation, rotation, scale, and skew
+struct Mat4DecomposeResult {
+    translation: vec3;
+    rotation: quat;
+    scale: vec3;
+    skew: vec3;
+}
+function mat4_decompose(m: mat4): Mat4DecomposeResult {
+    var result: Mat4DecomposeResult;
+    var c3 = m.c get 3;
+
+    // Extract translation directly from the 4th column
+    result.translation = vec4_xyz(c3);
+
+    // Decompose the upper-left 3x3 linear part using mat3_decompose
+    var linear_res = mat3_decompose(mat4_to_mat3(m));
+    result.rotation = linear_res.rotation;
+    result.scale = linear_res.scale;
+    result.skew = linear_res.skew;
+
+    return result;
+}
