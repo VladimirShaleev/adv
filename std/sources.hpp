@@ -8,6 +8,7 @@
 
 #include "std.hpp"
 #include "std_bit.hpp"
+#include "std_easing.hpp"
 #include "std_io.hpp"
 #include "std_mat2.hpp"
 #include "std_mat3.hpp"
@@ -19,9 +20,10 @@
 #include "std_vec3.hpp"
 #include "std_vec4.hpp"
 
-inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 12> std_sources = {
+inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 13> std_sources = {
     std::make_pair(std::string_view{"std"}, std::span<const std::uint8_t>{ std_bytecode, std_bytecode_size }),
     std::make_pair(std::string_view{"std_bit"}, std::span<const std::uint8_t>{ std_bit_bytecode, std_bit_bytecode_size }),
+    std::make_pair(std::string_view{"std_easing"}, std::span<const std::uint8_t>{ std_easing_bytecode, std_easing_bytecode_size }),
     std::make_pair(std::string_view{"std_io"}, std::span<const std::uint8_t>{ std_io_bytecode, std_io_bytecode_size }),
     std::make_pair(std::string_view{"std_mat2"}, std::span<const std::uint8_t>{ std_mat2_bytecode, std_mat2_bytecode_size }),
     std::make_pair(std::string_view{"std_mat3"}, std::span<const std::uint8_t>{ std_mat3_bytecode, std_mat3_bytecode_size }),

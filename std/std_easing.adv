@@ -1,0 +1,347 @@
+import "std_math.adv";
+
+// === Remapping & Shaping ===
+
+function ease_remap(value: float, in_min: float, in_max: float, out_min: float, out_max: float): float {
+    var span = in_max - in_min;
+    if (abs(span) <= MATH_EPSILON) {
+        return out_min;
+    }
+    var t = (value - in_min) / span;
+    return out_min + (out_max - out_min) * t;
+}
+
+function ease_remap_clamp(value: float, in_min: float, in_max: float, out_min: float, out_max: float): float {
+    var t = saturate(ease_remap(value, in_min, in_max, 0.0, 1.0));
+    return out_min + (out_max - out_min) * t;
+}
+
+function ease_ping_pong(t: float): float {
+    var wrapped = t - 2.0 * floor(t * 0.5);
+    return 1.0 - abs(wrapped - 1.0);
+}
+
+function ease_smoothstep(edge0: float, edge1: float, x: float): float {
+    var t = saturate((x - edge0) / (edge1 - edge0));
+    return t * t * (3.0 - 2.0 * t);
+}
+
+function ease_smootherstep(edge0: float, edge1: float, x: float): float {
+    var t = saturate((x - edge0) / (edge1 - edge0));
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+// === Frame-rate independent damping (lambda = decay rate, dt in seconds) ===
+
+function damp_factor(lambda: float, dt: float): float {
+    return 1.0 - exp(-lambda * max(dt, 0.0));
+}
+
+function damp_float(current: float, target: float, lambda: float, dt: float): float {
+    var factor = damp_factor(lambda, dt);
+    return current + (target - current) * factor;
+}
+
+function damp_angle(current: float, target: float, lambda: float, dt: float): float {
+    var diff = target - current;
+    diff = diff - MATH_TAU * floor((diff + MATH_PI) / MATH_TAU);
+    return current + diff * damp_factor(lambda, dt);
+}
+
+// Critically damped spring step (returns updated value; store velocity in your tween/actor struct)
+struct SpringResult {
+    value: float;
+    velocity: float;
+}
+function spring_damp(current: float, target: float, velocity: float, smooth_time: float, dt: float): SpringResult {
+    var omega = 2.0 / max(smooth_time, MATH_EPSILON);
+    var x = omega * dt;
+    var exp_term = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
+    var change = current - target;
+    var temp = (velocity + omega * change) * dt;
+
+    var res: SpringResult;
+    res.velocity = (velocity - omega * temp) * exp_term;
+    res.value = target + (change + temp) * exp_term;
+    return res;
+}
+
+// === Linear ===
+
+function ease_linear(t: float): float {
+    return t;
+}
+
+// === Quadratic (t^2) ===
+
+function ease_in_quad(t: float): float {
+    return t * t;
+}
+
+function ease_out_quad(t: float): float {
+    return t * (2.0 - t);
+}
+
+function ease_in_out_quad(t: float): float {
+    if (t < 0.5) {
+        return 2.0 * t * t;
+    }
+    var u = -2.0 * t + 2.0;
+    return 1.0 - (u * u) * 0.5;
+}
+
+// === Cubic (t^3) ===
+
+function ease_in_cubic(t: float): float {
+    return t * t * t;
+}
+
+function ease_out_cubic(t: float): float {
+    var u = 1.0 - t;
+    return 1.0 - u * u * u;
+}
+
+function ease_in_out_cubic(t: float): float {
+    if (t < 0.5) {
+        return 4.0 * t * t * t;
+    }
+    var u = -2.0 * t + 2.0;
+    return 1.0 - (u * u * u) * 0.5;
+}
+
+// === Quartic (t^4) ===
+
+function ease_in_quart(t: float): float {
+    return t * t * t * t;
+}
+
+function ease_out_quart(t: float): float {
+    var u = 1.0 - t;
+    return 1.0 - u * u * u * u;
+}
+
+function ease_in_out_quart(t: float): float {
+    if (t < 0.5) {
+        return 8.0 * t * t * t * t;
+    }
+    var u = -2.0 * t + 2.0;
+    return 1.0 - (u * u * u * u) * 0.5;
+}
+
+// === Quintic (t^5) ===
+
+function ease_in_quint(t: float): float {
+    return t * t * t * t * t;
+}
+
+function ease_out_quint(t: float): float {
+    var u = 1.0 - t;
+    return 1.0 - u * u * u * u * u;
+}
+
+function ease_in_out_quint(t: float): float {
+    if (t < 0.5) {
+        return 16.0 * t * t * t * t * t;
+    }
+    var u = -2.0 * t + 2.0;
+    return 1.0 - (u * u * u * u * u) * 0.5;
+}
+
+// === Sine ===
+
+function ease_in_sine(t: float): float {
+    return 1.0 - cos((t * MATH_PI) * 0.5);
+}
+
+function ease_out_sine(t: float): float {
+    return sin((t * MATH_PI) * 0.5);
+}
+
+function ease_in_out_sine(t: float): float {
+    return -(cos(MATH_PI * t) - 1.0) * 0.5;
+}
+
+// === Exponential ===
+
+function ease_in_expo(t: float): float {
+    if (t <= 0.0) {
+        return 0.0;
+    }
+    return pow(2.0, 10.0 * t - 10.0);
+}
+
+function ease_out_expo(t: float): float {
+    if (t >= 1.0) {
+        return 1.0;
+    }
+    return 1.0 - pow(2.0, -10.0 * t);
+}
+
+function ease_in_out_expo(t: float): float {
+    if (t <= 0.0) {
+        return 0.0;
+    }
+    if (t >= 1.0) {
+        return 1.0;
+    }
+    if (t < 0.5) {
+        return pow(2.0, 20.0 * t - 10.0) * 0.5;
+    }
+    return (2.0 - pow(2.0, -20.0 * t + 10.0)) * 0.5;
+}
+
+// === Circular ===
+
+function ease_in_circ(t: float): float {
+    return 1.0 - sqrt(max(0.0, 1.0 - t * t));
+}
+
+function ease_out_circ(t: float): float {
+    var u = t - 1.0;
+    return sqrt(max(0.0, 1.0 - u * u));
+}
+
+function ease_in_out_circ(t: float): float {
+    if (t < 0.5) {
+        return (1.0 - sqrt(max(0.0, 1.0 - 4.0 * t * t))) * 0.5;
+    }
+    var u = -2.0 * t + 2.0;
+    return (sqrt(max(0.0, 1.0 - u * u)) + 1.0) * 0.5;
+}
+
+// === Back (overshoot) ===
+
+function ease_in_back(t: float): float {
+    var c1 = 1.70158;
+    var c3 = c1 + 1.0;
+    return c3 * t * t * t - c1 * t * t;
+}
+
+function ease_out_back(t: float): float {
+    var c1 = 1.70158;
+    var c3 = c1 + 1.0;
+    var u = t - 1.0;
+    return 1.0 + c3 * u * u * u + c1 * u * u;
+}
+
+function ease_in_out_back(t: float): float {
+    var c1 = 1.70158;
+    var c2 = c1 * 1.525;
+    if (t < 0.5) {
+        var u = 2.0 * t;
+        return (u * u * ((c2 + 1.0) * u - c2)) * 0.5;
+    }
+    var v = 2.0 * t - 2.0;
+    return (v * v * ((c2 + 1.0) * v + c2) + 2.0) * 0.5;
+}
+
+// === Elastic ===
+
+function ease_in_elastic(t: float): float {
+    if (t <= 0.0) {
+        return 0.0;
+    }
+    if (t >= 1.0) {
+        return 1.0;
+    }
+    var c4 = MATH_TAU / 3.0;
+    return -pow(2.0, 10.0 * t - 10.0) * sin((t * 10.0 - 10.75) * c4);
+}
+
+function ease_out_elastic(t: float): float {
+    if (t <= 0.0) {
+        return 0.0;
+    }
+    if (t >= 1.0) {
+        return 1.0;
+    }
+    var c4 = MATH_TAU / 3.0;
+    return pow(2.0, -10.0 * t) * sin((t * 10.0 - 0.75) * c4) + 1.0;
+}
+
+function ease_in_out_elastic(t: float): float {
+    if (t <= 0.0) {
+        return 0.0;
+    }
+    if (t >= 1.0) {
+        return 1.0;
+    }
+    var c5 = MATH_TAU / 4.5;
+    if (t < 0.5) {
+        return -(pow(2.0, 20.0 * t - 10.0) * sin((20.0 * t - 11.125) * c5)) * 0.5;
+    }
+    return (pow(2.0, -20.0 * t + 10.0) * sin((20.0 * t - 11.125) * c5)) * 0.5 + 1.0;
+}
+
+// === Bounce ===
+
+function ease_out_bounce(t: float): float {
+    var n1 = 7.5625;
+    var d1 = 2.75;
+    var x = t;
+
+    if (x < 1.0 / d1) {
+        return n1 * x * x;
+    }
+    if (x < 2.0 / d1) {
+        x = x - 1.5 / d1;
+        return n1 * x * x + 0.75;
+    }
+    if (x < 2.5 / d1) {
+        x = x - 2.25 / d1;
+        return n1 * x * x + 0.9375;
+    }
+    x = x - 2.625 / d1;
+    return n1 * x * x + 0.984375;
+}
+
+function ease_in_bounce(t: float): float {
+    return 1.0 - ease_out_bounce(1.0 - t);
+}
+
+function ease_in_out_bounce(t: float): float {
+    if (t < 0.5) {
+        return (1.0 - ease_out_bounce(1.0 - 2.0 * t)) * 0.5;
+    }
+    return (1.0 + ease_out_bounce(2.0 * t - 1.0)) * 0.5;
+}
+
+struct Tween {
+    start: float;
+    target: float;
+    elapsed: float;
+    duration: float;
+    done: bool;
+}
+
+struct TweenStep {
+    tween: Tween;
+    value: float;
+}
+
+function tween_create(start: float, target: float, duration: float): Tween {
+    var tw: Tween;
+    tw.start = start;
+    tw.target = target;
+    tw.elapsed = 0.0;
+    tw.duration = max(duration, MATH_EPSILON);
+    tw.done = false;
+    return tw;
+}
+
+function tween_step_cubic(tw: Tween, dt: float): TweenStep {
+    var next = tw;
+    next.elapsed = next.elapsed + max(dt, 0.0);
+
+    var raw_t = next.elapsed / next.duration;
+    if (raw_t >= 1.0) {
+        raw_t = 1.0;
+        next.done = true;
+    }
+
+    var eased_t = ease_in_out_cubic(raw_t);
+    var res: TweenStep;
+    res.tween = next;
+    res.value = lerp(next.start, next.target, eased_t);
+    return res;
+}

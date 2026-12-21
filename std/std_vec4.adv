@@ -7,7 +7,7 @@ struct vec4 {
     w: float;
 }
 
-// --- Constructors ---
+// === Constructors ===
 
 function vec4_zero(): vec4 {
     var result: vec4;
@@ -58,7 +58,7 @@ function vec4_from_dir(v: vec3): vec4 {
     return vec4_from(v.x, v.y, v.z, 0.0);
 }
 
-// --- Swizzles ---
+// === Swizzles ===
 
 function vec4_xyz(v: vec4): vec3 {
     return vec3_from(v.x, v.y, v.z);
@@ -72,7 +72,7 @@ function vec4_zw(v: vec4): vec2 {
     return vec2_from(v.z, v.w);
 }
 
-// --- Arithmetic ---
+// === Arithmetic ===
 
 function vec4_add(a: vec4, b: vec4): vec4 {
     return vec4_from(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
@@ -102,7 +102,7 @@ function vec4_neg(v: vec4): vec4 {
     return vec4_from(-v.x, -v.y, -v.z, -v.w);
 }
 
-// --- Component-wise utilities & clamping ---
+// === Component-wise utilities & clamping ===
 
 function vec4_abs(v: vec4): vec4 {
     return vec4_from(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
@@ -170,7 +170,7 @@ function vec4_smoothstep(edge0: vec4, edge1: vec4, v: vec4): vec4 {
     );
 }
 
-// --- Geometry & linear algebra ---
+// === Geometry & linear algebra ===
 
 function vec4_dot(a: vec4, b: vec4): float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
@@ -217,7 +217,7 @@ function vec4_approx_eq(a: vec4, b: vec4, eps: float): bool {
     return vec4_dist_sqr(a, b) <= eps * eps;
 }
 
-// --- Interpolation & movement ---
+// === Interpolation & movement ===
 
 function vec4_lerp(a: vec4, b: vec4, t: float): vec4 {
     return vec4_from(
@@ -238,7 +238,7 @@ function vec4_move_towards(current: vec4, target: vec4, max_delta: float): vec4 
     return vec4_add(current, vec4_scale(diff, max_delta / dist));
 }
 
-// --- 4D & homogeneous operations ---
+// === 4D & homogeneous operations ===
 
 // Perspective division: converts homogeneous coordinates (x, y, z, w) to 3D Cartesian (x/w, y/w, z/w)
 function vec4_perspective_div(v: vec4): vec3 {
@@ -263,7 +263,7 @@ function vec4_plane_dist(p: vec4, point: vec3): float {
     return p.x * point.x + p.y * point.y + p.z * point.z + p.w;
 }
 
-// --- Optics & angles ---
+// === Optics & angles ===
 
 function vec4_reflect(i: vec4, n: vec4): vec4 {
     var k = 2.0 * vec4_dot(n, i);

@@ -5,7 +5,7 @@ struct vec2 {
     y: float;
 }
 
-// --- Constructors ---
+// === Constructors ===
 
 function vec2_zero(): vec2 {
     var result: vec2;
@@ -34,13 +34,13 @@ function vec2_from_angle(angle: float): vec2 {
     return vec2_from(cos(angle), sin(angle));
 }
 
-// --- Swizzles ---
+// === Swizzles ===
 
 function vec2_yx(v: vec2): vec2 {
     return vec2_from(v.y, v.x);
 }
 
-// --- Arithmetic ---
+// === Arithmetic ===
 
 function vec2_add(a: vec2, b: vec2): vec2 {
     return vec2_from(a.x + b.x, a.y + b.y);
@@ -70,7 +70,7 @@ function vec2_neg(v: vec2): vec2 {
     return vec2_from(-v.x, -v.y);
 }
 
-// --- Component-wise utilities & clamping ---
+// === Component-wise utilities & clamping ===
 
 function vec2_abs(v: vec2): vec2 {
     return vec2_from(abs(v.x), abs(v.y));
@@ -128,7 +128,7 @@ function vec2_smoothstep(edge0: vec2, edge1: vec2, v: vec2): vec2 {
     return vec2_from(smoothstep(edge0.x, edge1.x, v.x), smoothstep(edge0.y, edge1.y, v.y));
 }
 
-// --- Geometry & linear algebra ---
+// === Geometry & linear algebra ===
 
 function vec2_dot(a: vec2, b: vec2): float {
     return a.x * b.x + a.y * b.y;
@@ -167,7 +167,7 @@ function vec2_approx_eq(a: vec2, b: vec2, eps: float): bool {
     return vec2_dist_sqr(a, b) <= eps * eps;
 }
 
-// --- Interpolation & movement ---
+// === Interpolation & movement ===
 
 function vec2_lerp(a: vec2, b: vec2, t: float): vec2 {
     return vec2_from(
@@ -186,7 +186,7 @@ function vec2_move_towards(current: vec2, target: vec2, max_delta: float): vec2 
     return vec2_add(current, vec2_scale(diff, max_delta / dist));
 }
 
-// --- Optics & rotation ---
+// === Optics & rotation ===
 
 function vec2_reflect(i: vec2, n: vec2): vec2 {
     var k = 2.0 * vec2_dot(n, i);

@@ -29,7 +29,7 @@ function rand_step_float_range(rng: Rand, min_val: float, max_val: float): RandF
     return res;
 }
 
-// --- Global default RNG state (initialized automatically from OS entropy on module load) ---
+// === Global default RNG state (initialized automatically from OS entropy on module load) ===
 var rand_current: Rand = rand_create_entropy();
 
 function rand_seed(seed: int) {

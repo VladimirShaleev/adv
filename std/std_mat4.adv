@@ -6,7 +6,7 @@ struct mat4 {
     c: array vec4;
 }
 
-// --- Constructors ---
+// === Constructors ===
 
 function mat4_from_cols(c0: vec4, c1: vec4, c2: vec4, c3: vec4): mat4 {
     var result: mat4;
@@ -174,7 +174,7 @@ function mat4_copy(m: mat4): mat4 {
     );
 }
 
-// --- Arithmetic & Multiplication ---
+// === Arithmetic & Multiplication ===
 
 function mat4_add(a: mat4, b: mat4): mat4 {
     return mat4_from_cols(
@@ -276,7 +276,7 @@ function mat4_translate(m: mat4, t: vec3): mat4 {
     return mat4_from_cols(c0, c1, c2, new_c3);
 }
 
-// --- View (Camera) Matrices ---
+// === View (Camera) Matrices ===
 
 // Right-handed look_at (OpenGL / Vulkan convention: camera looks along -Z)
 function mat4_look_at_rh(eye: vec3, center: vec3, up: vec3): mat4 {
@@ -306,7 +306,7 @@ function mat4_look_at_lh(eye: vec3, center: vec3, up: vec3): mat4 {
     );
 }
 
-// --- Perspective Projections (fov_y in radians) ---
+// === Perspective Projections (fov_y in radians) ===
 
 // Right-handed, Z in [0, 1] (Vulkan, Metal)
 function mat4_perspective_rh_zo(fov_y: float, aspect: float, near: float, far: float): mat4 {
@@ -364,7 +364,7 @@ function mat4_perspective_lh_no(fov_y: float, aspect: float, near: float, far: f
     );
 }
 
-// --- Infinite Perspective Projections (far = infinity, fov_y in radians) ---
+// === Infinite Perspective Projections (far = infinity, fov_y in radians) ===
 
 // Right-handed, Z in [0, 1] (Vulkan, Metal)
 function mat4_infinite_perspective_rh_zo(fov_y: float, aspect: float, near: float): mat4 {
@@ -410,7 +410,7 @@ function mat4_infinite_perspective_lh_no(fov_y: float, aspect: float, near: floa
     );
 }
 
-// --- Reversed-Z Infinite Perspective Projections (near -> 1.0, far = infinity -> 0.0, fov_y in radians) ---
+// === Reversed-Z Infinite Perspective Projections (near -> 1.0, far = infinity -> 0.0, fov_y in radians) ===
 // Note: For finite Reversed-Z, swap near and far in the standard *_zo functions:
 //   mat4_perspective_rh_zo(fov_y, aspect, far, near)
 //   mat4_perspective_lh_zo(fov_y, aspect, far, near)
@@ -438,7 +438,7 @@ function mat4_infinite_perspective_lh_zo_rev(fov_y: float, aspect: float, near: 
     );
 }
 
-// --- Orthographic Projections ---
+// === Orthographic Projections ===
 
 // Right-handed, Z in [0, 1] (Vulkan, Metal)
 function mat4_ortho_rh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
@@ -496,7 +496,7 @@ function mat4_ortho_lh_no(left: float, right: float, bottom: float, top: float, 
     );
 }
 
-// --- Frustum Projections ---
+// === Frustum Projections ===
 
 // Right-handed, Z in [0, 1] (Vulkan, Metal)
 function mat4_frustum_rh_zo(left: float, right: float, bottom: float, top: float, near: float, far: float): mat4 {
@@ -554,7 +554,7 @@ function mat4_frustum_lh_no(left: float, right: float, bottom: float, top: float
     );
 }
 
-// --- Screen-Space Projection & Unprojection (viewport = vec4(x, y, width, height)) ---
+// === Screen-Space Projection & Unprojection (viewport = vec4(x, y, width, height)) ===
 
 // Maps 3D object coordinates to window coordinates (Z in [0, 1]: Vulkan, DirectX, Metal)
 function mat4_project_zo(obj: vec3, model: mat4, proj: mat4, viewport: vec4): vec3 {
@@ -626,7 +626,7 @@ function mat4_unproject_no(win: vec3, model: mat4, proj: mat4, viewport: vec4): 
     return vec4_perspective_div(obj);
 }
 
-// --- Linear Algebra ---
+// === Linear Algebra ===
 
 function mat4_transpose(m: mat4): mat4 {
     var c0 = m.c get 0;

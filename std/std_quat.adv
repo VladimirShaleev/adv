@@ -7,7 +7,7 @@ struct quat {
     w: float;
 }
 
-// --- Constructors ---
+// === Constructors ===
 
 function quat_identity(): quat {
     var result: quat;
@@ -77,7 +77,7 @@ function quat_from_to(from_dir: vec3, to_dir: vec3): quat {
     return quat_norm(q);
 }
 
-// --- Basic algebra & norms ---
+// === Basic algebra & norms ===
 
 function quat_add(a: quat, b: quat): quat {
     return quat_from(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
@@ -127,7 +127,7 @@ function quat_inv(q: quat): quat {
     return quat_scale(quat_conjugate(q), 1.0 / len_sqr);
 }
 
-// --- Multiplication & vector rotation ---
+// === Multiplication & vector rotation ===
 
 // Hamilton product: applies rotation 'b' first, then 'a' (standard right-to-left convention)
 function quat_mul(a: quat, b: quat): quat {
@@ -146,7 +146,7 @@ function quat_mul_vec3(q: quat, v: vec3): vec3 {
     return vec3_add(v, vec3_add(vec3_scale(t, q.w), vec3_cross(u, t)));
 }
 
-// --- Interpolation ---
+// === Interpolation ===
 
 // Normalized linear interpolation (fast approximation of slerp, non-constant angular velocity)
 function quat_nlerp(a: quat, b: quat, t: float): quat {
@@ -188,7 +188,7 @@ function quat_slerp(a: quat, b: quat, t: float): quat {
     return quat_add(quat_scale(a, w1), quat_scale(target, w2));
 }
 
-// --- Extraction & helpers ---
+// === Extraction & helpers ===
 
 function quat_angle(q: quat): float {
     var n = quat_norm(q);
