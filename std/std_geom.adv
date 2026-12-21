@@ -1,0 +1,375 @@
+import "std_mat4.adv";
+
+// === Primitives ===
+
+struct Ray {
+    origin: vec3;
+    dir: vec3; // expected to be normalized
+}
+
+struct RayHit {
+    hit: bool;
+    distance: float;
+    point: vec3;
+    normal: vec3;
+}
+
+struct AABB {
+    min: vec3;
+    max: vec3;
+}
+
+struct Sphere {
+    center: vec3;
+    radius: float;
+}
+
+// Plane equation: dot(normal, p) + d = 0
+struct Plane {
+    normal: vec3;
+    d: float;
+}
+
+// === Ray Helpers ===
+
+function ray_from(origin: vec3, dir: vec3): Ray {
+    var r: Ray;
+    r.origin = origin;
+    r.dir = vec3_norm(dir);
+    return r;
+}
+
+function ray_at(r: Ray, t: float): vec3 {
+    return vec3_add(r.origin, vec3_scale(r.dir, t));
+}
+
+function ray_hit_none(): RayHit {
+    var h: RayHit;
+    h.hit = false;
+    h.distance = MATH_INF;
+    return h;
+}
+
+// === Plane Helpers ===
+
+function plane_from_normal_dist(normal: vec3, d: float): Plane {
+    var len = vec3_len(normal);
+    var p: Plane;
+    if (len > MATH_EPSILON) {
+        var inv_len = 1.0 / len;
+        p.normal = vec3_scale(normal, inv_len);
+        p.d = d * inv_len;
+    }
+    return p;
+}
+
+function plane_from_point_normal(point: vec3, normal: vec3): Plane {
+    var n = vec3_norm(normal);
+    var p: Plane;
+    p.normal = n;
+    p.d = -vec3_dot(n, point);
+    return p;
+}
+
+function plane_from_points(a: vec3, b: vec3, c: vec3): Plane {
+    var n = vec3_cross(vec3_sub(b, a), vec3_sub(c, a));
+    return plane_from_point_normal(a, n);
+}
+
+function plane_from_vec4(v: vec4): Plane {
+    return plane_from_normal_dist(vec4_xyz(v), v.w);
+}
+
+function plane_signed_dist(p: Plane, point: vec3): float {
+    return vec3_dot(p.normal, point) + p.d;
+}
+
+function plane_closest_point(p: Plane, point: vec3): vec3 {
+    var dist = plane_signed_dist(p, point);
+    return vec3_sub(point, vec3_scale(p.normal, dist));
+}
+
+// === AABB Helpers ===
+
+function aabb_from_min_max(min_pt: vec3, max_pt: vec3): AABB {
+    var b: AABB;
+    b.min = min_pt;
+    b.max = max_pt;
+    return b;
+}
+
+function aabb_from_center_extents(center: vec3, half_extents: vec3): AABB {
+    return aabb_from_min_max(vec3_sub(center, half_extents), vec3_add(center, half_extents));
+}
+
+function aabb_center(b: AABB): vec3 {
+    return vec3_scale(vec3_add(b.min, b.max), 0.5);
+}
+
+function aabb_extents(b: AABB): vec3 {
+    return vec3_scale(vec3_sub(b.max, b.min), 0.5);
+}
+
+function aabb_size(b: AABB): vec3 {
+    return vec3_sub(b.max, b.min);
+}
+
+function aabb_merge(a: AABB, b: AABB): AABB {
+    return aabb_from_min_max(vec3_min(a.min, b.min), vec3_max(a.max, b.max));
+}
+
+function aabb_expand_point(b: AABB, p: vec3): AABB {
+    return aabb_from_min_max(vec3_min(b.min, p), vec3_max(b.max, p));
+}
+
+function aabb_closest_point(b: AABB, p: vec3): vec3 {
+    return vec3_clamp(p, b.min, b.max);
+}
+
+// Transforms an AABB by an affine 4x4 matrix using Arvo's fast method (no need to transform all 8 corners)
+function aabb_transform(b: AABB, m: mat4): AABB {
+    var c0 = vec4_xyz(m.c get 0);
+    var c1 = vec4_xyz(m.c get 1);
+    var c2 = vec4_xyz(m.c get 2);
+    var new_min = vec4_xyz(m.c get 3);
+    var new_max = new_min;
+
+    // X column contribution
+    var xa = vec3_scale(c0, b.min.x);
+    var xb = vec3_scale(c0, b.max.x);
+    new_min = vec3_add(new_min, vec3_min(xa, xb));
+    new_max = vec3_add(new_max, vec3_max(xa, xb));
+
+    // Y column contribution
+    var ya = vec3_scale(c1, b.min.y);
+    var yb = vec3_scale(c1, b.max.y);
+    new_min = vec3_add(new_min, vec3_min(ya, yb));
+    new_max = vec3_add(new_max, vec3_max(ya, yb));
+
+    // Z column contribution
+    var za = vec3_scale(c2, b.min.z);
+    var zb = vec3_scale(c2, b.max.z);
+    new_min = vec3_add(new_min, vec3_min(za, zb));
+    new_max = vec3_add(new_max, vec3_max(za, zb));
+
+    return aabb_from_min_max(new_min, new_max);
+}
+
+// === Sphere Helpers ===
+
+function sphere_from(center: vec3, radius: float): Sphere {
+    var s: Sphere;
+    s.center = center;
+    s.radius = radius;
+    return s;
+}
+
+function sphere_closest_point(s: Sphere, p: vec3): vec3 {
+    var diff = vec3_sub(p, s.center);
+    var dist_sqr = vec3_len_sqr(diff);
+    if (dist_sqr <= s.radius * s.radius) {
+        return p;
+    }
+    return vec3_add(s.center, vec3_scale(diff, s.radius / sqrt(dist_sqr)));
+}
+
+// === Containment & Overlap Tests ===
+
+function aabb_contains_point(b: AABB, p: vec3): bool {
+    return p.x >= b.min.x and p.x <= b.max.x
+       and p.y >= b.min.y and p.y <= b.max.y
+       and p.z >= b.min.z and p.z <= b.max.z;
+}
+
+function aabb_contains_aabb(outer: AABB, inner: AABB): bool {
+    return inner.min.x >= outer.min.x and inner.max.x <= outer.max.x
+       and inner.min.y >= outer.min.y and inner.max.y <= outer.max.y
+       and inner.min.z >= outer.min.z and inner.max.z <= outer.max.z;
+}
+
+function aabb_intersects_aabb(a: AABB, b: AABB): bool {
+    return a.min.x <= b.max.x and a.max.x >= b.min.x
+       and a.min.y <= b.max.y and a.max.y >= b.min.y
+       and a.min.z <= b.max.z and a.max.z >= b.min.z;
+}
+
+function sphere_contains_point(s: Sphere, p: vec3): bool {
+    return vec3_dist_sqr(s.center, p) <= s.radius * s.radius;
+}
+
+function sphere_intersects_sphere(a: Sphere, b: Sphere): bool {
+    var r_sum = a.radius + b.radius;
+    return vec3_dist_sqr(a.center, b.center) <= r_sum * r_sum;
+}
+
+function sphere_intersects_aabb(s: Sphere, b: AABB): bool {
+    var closest = aabb_closest_point(b, s.center);
+    return vec3_dist_sqr(s.center, closest) <= s.radius * s.radius;
+}
+
+function sphere_intersects_plane(s: Sphere, p: Plane): bool {
+    return abs(plane_signed_dist(p, s.center)) <= s.radius;
+}
+
+function aabb_intersects_plane(b: AABB, p: Plane): bool {
+    var c = aabb_center(b);
+    var e = aabb_extents(b);
+    var r = e.x * abs(p.normal.x) + e.y * abs(p.normal.y) + e.z * abs(p.normal.z);
+    return abs(plane_signed_dist(p, c)) <= r;
+}
+
+// === Raycasting ===
+
+function ray_intersect_plane(r: Ray, p: Plane): RayHit {
+    var denom = vec3_dot(p.normal, r.dir);
+    if (abs(denom) <= MATH_EPSILON) {
+        return ray_hit_none();
+    }
+    var t = -(vec3_dot(p.normal, r.origin) + p.d) / denom;
+    if (t < 0.0) {
+        return ray_hit_none();
+    }
+
+    var res: RayHit;
+    res.hit = true;
+    res.distance = t;
+    res.point = ray_at(r, t);
+    if (denom < 0.0) {
+        res.normal = p.normal;
+    } else {
+        res.normal = vec3_neg(p.normal);
+    }
+    return res;
+}
+
+function ray_intersect_sphere(r: Ray, s: Sphere): RayHit {
+    var oc = vec3_sub(r.origin, s.center);
+    var b = vec3_dot(oc, r.dir);
+    var c = vec3_dot(oc, oc) - s.radius * s.radius;
+
+    // Ray origin outside sphere and pointing away
+    if (c > 0.0 and b > 0.0) {
+        return ray_hit_none();
+    }
+
+    var discr = b * b - c;
+    if (discr < 0.0) {
+        return ray_hit_none();
+    }
+
+    var sqrt_d = sqrt(discr);
+    var t = -b - sqrt_d;
+    // If ray started inside sphere, take the exit hit
+    if (t < 0.0) {
+        t = -b + sqrt_d;
+    }
+    if (t < 0.0) {
+        return ray_hit_none();
+    }
+
+    var res: RayHit;
+    res.hit = true;
+    res.distance = t;
+    res.point = ray_at(r, t);
+    res.normal = vec3_norm(vec3_sub(res.point, s.center));
+    return res;
+}
+
+// Ray vs AABB using Kay-Kajiya slab method with safe inverse direction (copysign)
+function ray_intersect_aabb(r: Ray, b: AABB): RayHit {
+    var inv_x = 1.0 / copysign(max(abs(r.dir.x), MATH_EPSILON), r.dir.x);
+    var inv_y = 1.0 / copysign(max(abs(r.dir.y), MATH_EPSILON), r.dir.y);
+    var inv_z = 1.0 / copysign(max(abs(r.dir.z), MATH_EPSILON), r.dir.z);
+
+    var tx1 = (b.min.x - r.origin.x) * inv_x;
+    var tx2 = (b.max.x - r.origin.x) * inv_x;
+    var tmin = min(tx1, tx2);
+    var tmax = max(tx1, tx2);
+
+    var ty1 = (b.min.y - r.origin.y) * inv_y;
+    var ty2 = (b.max.y - r.origin.y) * inv_y;
+    tmin = max(tmin, min(ty1, ty2));
+    tmax = min(tmax, max(ty1, ty2));
+
+    var tz1 = (b.min.z - r.origin.z) * inv_z;
+    var tz2 = (b.max.z - r.origin.z) * inv_z;
+    tmin = max(tmin, min(tz1, tz2));
+    tmax = min(tmax, max(tz1, tz2));
+
+    if (tmax < 0.0 or tmin > tmax) {
+        return ray_hit_none();
+    }
+
+    var t = tmin;
+    if (t < 0.0) {
+        t = tmax;
+    }
+
+    var hit_pt = ray_at(r, t);
+    var center = aabb_center(b);
+    var extents = aabb_extents(b);
+    var local = vec3_sub(hit_pt, center);
+
+    // Determine hit face normal from largest normalized axis component
+    var nx = abs(local.x / max(extents.x, MATH_EPSILON));
+    var ny = abs(local.y / max(extents.y, MATH_EPSILON));
+    var nz = abs(local.z / max(extents.z, MATH_EPSILON));
+
+    var normal = vec3_zero();
+    if (nx >= ny and nx >= nz) {
+        normal = vec3_from(copysign(1.0, local.x), 0.0, 0.0);
+    } else if (ny >= nx and ny >= nz) {
+        normal = vec3_from(0.0, copysign(1.0, local.y), 0.0);
+    } else {
+        normal = vec3_from(0.0, 0.0, copysign(1.0, local.z));
+    }
+
+    var res: RayHit;
+    res.hit = true;
+    res.distance = t;
+    res.point = hit_pt;
+    res.normal = normal;
+    return res;
+}
+
+// Ray vs Triangle using Moller-Trumbore algorithm
+function ray_intersect_triangle(r: Ray, v0: vec3, v1: vec3, v2: vec3): RayHit {
+    var edge1 = vec3_sub(v1, v0);
+    var edge2 = vec3_sub(v2, v0);
+    var h = vec3_cross(r.dir, edge2);
+    var a = vec3_dot(edge1, h);
+
+    if (abs(a) <= MATH_EPSILON) {
+        return ray_hit_none();
+    }
+
+    var f = 1.0 / a;
+    var s = vec3_sub(r.origin, v0);
+    var u = f * vec3_dot(s, h);
+    if (u < 0.0 or u > 1.0) {
+        return ray_hit_none();
+    }
+
+    var q = vec3_cross(s, edge1);
+    var v = f * vec3_dot(r.dir, q);
+    if (v < 0.0 or u + v > 1.0) {
+        return ray_hit_none();
+    }
+
+    var t = f * vec3_dot(edge2, q);
+    if (t <= MATH_EPSILON) {
+        return ray_hit_none();
+    }
+
+    var n = vec3_norm(vec3_cross(edge1, edge2));
+    if (vec3_dot(n, r.dir) > 0.0) {
+        n = vec3_neg(n);
+    }
+
+    var res: RayHit;
+    res.hit = true;
+    res.distance = t;
+    res.point = ray_at(r, t);
+    res.normal = n;
+    return res;
+}
