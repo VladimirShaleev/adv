@@ -8,28 +8,29 @@ namespace vm {
 class NativeManager;
 
 struct Collection {
-    enum ItemType : vm_uint8_t {
-        Unknown,
-        Trivial,
-        Managed
-    };
-
     struct Handle {
         vm_uint32_t handle;
     };
 
+    struct SlotInfo {
+        vm_uint16_t type : 4;
+        vm_uint16_t managedSlot : 12;
+    };
+
     template <size_t N>
-    using Page = std::array<vm_value_t, N>;
+    using Page = std::array<vm_uint32_t, N>;
     using Map16 = std::unordered_map<vm_value_t, Page<16>>;
     using Map32 = std::unordered_map<vm_value_t, Page<32>>;
     using Map64 = std::unordered_map<vm_value_t, Page<64>>;
     using Map128 = std::unordered_map<vm_value_t, Page<128>>;
-    using Vector = std::vector<vm_value_t>;
+    using Map256 = std::unordered_map<vm_value_t, Page<256>>;
+    using Vector = std::vector<vm_uint32_t>;
 
     vm_uint16_t itemSize{};
-    ItemType itemType{};
+    vm_uint16_t managedSlotCount{};
+    std::vector<SlotInfo> slotInfos{};
     vm_uint8_t gcIteration{};
-    std::variant<Vector, Map16, Map32, Map64, Map128> data;
+    std::variant<Vector, Map16, Map32, Map64, Map128, Map256> data;
 };
 
 using CollectionPool = utils::Pool<Collection, utils::StartWithOneIndex>;
@@ -50,7 +51,7 @@ public:
     [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
     [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
     [[nodiscard]] vm_sint32_t arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
-    [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
+    [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] vm_uint32_t getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
     bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
@@ -60,6 +61,9 @@ public:
 
     CollectionPool& collections() noexcept;
     void setGcIteration(vm_uint8_t gcIteration) noexcept;
+
+    [[nodiscard]] static vm_value_t valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept;
+    [[nodiscard]] static vm_uint32_t rawFromValue(const vm_value_t& value) noexcept;
 
 private:
     [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;

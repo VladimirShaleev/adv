@@ -260,11 +260,9 @@ public:
             if (itemSlots < itemSize) {
                 return 0;
             }
-            const auto source = _collectionManager.get(handle, key);
-            if (!source) {
+            if (!_collectionManager.get(handle, key, item)) {
                 return 0;
             }
-            std::copy_n(source, itemSize, item);
             return itemSize;
         }
         return 0;

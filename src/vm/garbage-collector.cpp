@@ -156,14 +156,26 @@ bool GarbageCollector::mark() noexcept {
             const auto collection = _collections.access(_queue[i]);
             std::visit([&](const auto& data) {
                 using Data = std::decay_t<decltype(data)>;
+                const auto& infos = collection->slotInfos;
                 if constexpr (std::is_same_v<Data, Collection::Vector>) {
-                    for (const auto& value : data) {
-                        enqueue(value);
+                    const size_t managedCount = collection->managedSlotCount;
+                    if (managedCount > 0) {
+                        const auto dataSize = data.size();
+                        const auto itemSize = collection->itemSize;
+                        for (size_t offset = 0; offset < dataSize; offset += itemSize) {
+                            for (size_t manageIndex = 0; manageIndex < managedCount; ++manageIndex) {
+                                const auto type = static_cast<vm_value_type_t>(infos[manageIndex].type);
+                                const size_t slot = offset + infos[manageIndex].managedSlot;
+                                enqueue(CollectionManager::valueFromRaw(type, data[slot]));
+                            }
+                        }
                     }
                 } else {
                     for (const auto& [_, values] : data) {
-                        for (size_t slot = 0; slot < collection->itemSize; ++slot) {
-                            enqueue(values[slot]);
+                        for (size_t manageIndex = 0; manageIndex < collection->managedSlotCount; ++manageIndex) {
+                            const auto type = static_cast<vm_value_type_t>(infos[manageIndex].type);
+                            const size_t slot = infos[manageIndex].managedSlot;
+                            enqueue(CollectionManager::valueFromRaw(type, values[slot]));
                         }
                     }
                 }
@@ -228,7 +240,7 @@ void GarbageCollector::enqueue(const vm_value_t& value) {
     if (handle != Undefined && _collections.contains(handle)) {
         const auto collection = _collections.access(handle);
         if (collection->gcIteration != _iteration) {
-            if (collection->itemType == Collection::Managed) {
+            if (collection->managedSlotCount > 0) {
                 _queue.push_back(handle);
             }
             collection->gcIteration = _iteration;
