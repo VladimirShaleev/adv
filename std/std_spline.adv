@@ -1,5 +1,54 @@
 import "std_vec3.adv";
 
+// === Arc-Length Calculation & Uniform-Speed Motion ===
+
+// Cumulative arc-length lookup table for constant-speed traversal along any curve
+struct SplineLut {
+    lengths: array float;
+    total_length: float;
+    segments: int;
+}
+
+// Maps a distance 'dist' in [0, lut.total_length] to a uniform curve parameter 't' in [0, 1]
+function spline_lut_dist_to_t(lut: SplineLut, dist: float): float {
+    if (lut.segments <= 0 or lut.total_length <= MATH_EPSILON) {
+        return 0.0;
+    }
+    if (dist <= 0.0) {
+        return 0.0;
+    }
+    if (dist >= lut.total_length) {
+        return 1.0;
+    }
+
+    // Binary search for the segment containing 'dist'
+    var low = 0;
+    var high = lut.segments;
+    while (low + 1 < high) {
+        var mid = (low + high) / 2;
+        if ((lut.lengths get mid) < dist) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+
+    var len_before = lut.lengths get low;
+    var len_after = lut.lengths get high;
+    var seg_len = len_after - len_before;
+    var frac = 0.0;
+    if (seg_len > MATH_EPSILON) {
+        frac = (dist - len_before) / seg_len;
+    }
+
+    return ((low as float) + frac) / (lut.segments as float);
+}
+
+// Maps normalized arc-length fraction 'u' in [0, 1] to uniform parameter 't' in [0, 1]
+function spline_lut_uniform_t(lut: SplineLut, u: float): float {
+    return spline_lut_dist_to_t(lut, saturate(u) * lut.total_length);
+}
+
 // === 1D Splines (float) ===
 
 function bezier_quad_float(p0: float, p1: float, p2: float, t: float): float {
@@ -93,6 +142,155 @@ function catmull_rom_tangent_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, t: flo
     return vec2_scale(sum, 0.5);
 }
 
+function bezier_quad_lut_vec2(p0: vec2, p1: vec2, p2: vec2, segments: int): SplineLut {
+    var lut: SplineLut;
+    var n = max_int(segments, 1);
+    lut.segments = n;
+
+    lut.lengths set n of 0.0;
+    lut.lengths set 0 of 0.0;
+
+    var prev = p0;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var t = (i as float) * inv_n;
+        var curr = bezier_quad_vec2(p0, p1, p2, t);
+        acc = acc + vec2_dist(prev, curr);
+        lut.lengths set i of acc;
+        prev = curr;
+        i = i + 1;
+    }
+
+    lut.total_length = acc;
+    return lut;
+}
+
+// Builds an arc-length lookup table for a 2D cubic Bezier curve
+function bezier_cubic_lut_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): SplineLut {
+    var lut: SplineLut;
+    var n = max_int(segments, 1);
+    lut.segments = n;
+
+    lut.lengths set n of 0.0;
+    lut.lengths set 0 of 0.0;
+
+    var prev = p0;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var t = (i as float) * inv_n;
+        var curr = bezier_cubic_vec2(p0, p1, p2, p3, t);
+        acc = acc + vec2_dist(prev, curr);
+        lut.lengths set i of acc;
+        prev = curr;
+        i = i + 1;
+    }
+
+    lut.total_length = acc;
+    return lut;
+}
+
+// Builds an arc-length lookup table for a 2D Catmull-Rom segment
+function catmull_rom_lut_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): SplineLut {
+    var lut: SplineLut;
+    var n = max_int(segments, 1);
+    lut.segments = n;
+
+    lut.lengths set n of 0.0;
+    lut.lengths set 0 of 0.0;
+
+    var prev = p1;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var t = (i as float) * inv_n;
+        var curr = catmull_rom_vec2(p0, p1, p2, p3, t);
+        acc = acc + vec2_dist(prev, curr);
+        lut.lengths set i of acc;
+        prev = curr;
+        i = i + 1;
+    }
+
+    lut.total_length = acc;
+    return lut;
+}
+
+function bezier_quad_length_vec2(p0: vec2, p1: vec2, p2: vec2, segments: int): float {
+    var n = max_int(segments, 1);
+    var prev = p0;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var curr = bezier_quad_vec2(p0, p1, p2, (i as float) * inv_n);
+        acc = acc + vec2_dist(prev, curr);
+        prev = curr;
+        i = i + 1;
+    }
+    return acc;
+}
+
+function bezier_cubic_length_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): float {
+    var n = max_int(segments, 1);
+    var prev = p0;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var curr = bezier_cubic_vec2(p0, p1, p2, p3, (i as float) * inv_n);
+        acc = acc + vec2_dist(prev, curr);
+        prev = curr;
+        i = i + 1;
+    }
+    return acc;
+}
+
+function catmull_rom_length_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): float {
+    var n = max_int(segments, 1);
+    var prev = p1;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var curr = catmull_rom_vec2(p0, p1, p2, p3, (i as float) * inv_n);
+        acc = acc + vec2_dist(prev, curr);
+        prev = curr;
+        i = i + 1;
+    }
+    return acc;
+}
+
+function bezier_quad_length_fast_vec2(p0: vec2, p1: vec2, p2: vec2): float {
+    var chord = vec2_dist(p0, p2);
+    var net = vec2_dist(p0, p1) + vec2_dist(p1, p2);
+    return (2.0 * chord + net) / 3.0;
+}
+
+function bezier_cubic_length_fast_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2): float {
+    var chord = vec2_dist(p0, p3);
+    var net = vec2_dist(p0, p1) + vec2_dist(p1, p2) + vec2_dist(p2, p3);
+    return (chord + net) * 0.5;
+}
+
+function catmull_rom_length_fast_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2): float {
+    var inv6 = 1.0 / 6.0;
+    var b0 = p1;
+    var b1 = vec2_add(p1, vec2_scale(vec2_sub(p2, p0), inv6));
+    var b2 = vec2_sub(p2, vec2_scale(vec2_sub(p3, p1), inv6));
+    var b3 = p2;
+    return bezier_cubic_length_fast_vec2(b0, b1, b2, b3);
+}
+
 // === 3D Splines & Tangents (vec3) ===
 
 function bezier_quad_vec3(p0: vec3, p1: vec3, p2: vec3, t: float): vec3 {
@@ -151,57 +349,7 @@ function catmull_rom_tangent_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, t: flo
     return vec3_scale(sum, 0.5);
 }
 
-// === Arc-Length Calculation & Uniform-Speed Motion ===
-
-// Cumulative arc-length lookup table for constant-speed traversal along any curve
-struct SplineLut {
-    lengths: array float;
-    total_length: float;
-    segments: int;
-}
-
-// Maps a distance 'dist' in [0, lut.total_length] to a uniform curve parameter 't' in [0, 1]
-function spline_lut_dist_to_t(lut: SplineLut, dist: float): float {
-    if (lut.segments <= 0 or lut.total_length <= MATH_EPSILON) {
-        return 0.0;
-    }
-    if (dist <= 0.0) {
-        return 0.0;
-    }
-    if (dist >= lut.total_length) {
-        return 1.0;
-    }
-
-    // Binary search for the segment containing 'dist'
-    var low = 0;
-    var high = lut.segments;
-    while (low + 1 < high) {
-        var mid = (low + high) / 2;
-        if ((lut.lengths get mid) < dist) {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-
-    var len_before = lut.lengths get low;
-    var len_after = lut.lengths get high;
-    var seg_len = len_after - len_before;
-    var frac = 0.0;
-    if (seg_len > MATH_EPSILON) {
-        frac = (dist - len_before) / seg_len;
-    }
-
-    return ((low as float) + frac) / (lut.segments as float);
-}
-
-// Maps normalized arc-length fraction 'u' in [0, 1] to uniform parameter 't' in [0, 1]
-function spline_lut_uniform_t(lut: SplineLut, u: float): float {
-    return spline_lut_dist_to_t(lut, saturate(u) * lut.total_length);
-}
-
-// Builds an arc-length lookup table for a 2D cubic Bezier curve
-function bezier_cubic_lut_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): SplineLut {
+function bezier_quad_lut_vec3(p0: vec3, p1: vec3, p2: vec3, segments: int): SplineLut {
     var lut: SplineLut;
     var n = max_int(segments, 1);
     lut.segments = n;
@@ -216,8 +364,8 @@ function bezier_cubic_lut_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments:
     var i = 1;
     while (i <= n) {
         var t = (i as float) * inv_n;
-        var curr = bezier_cubic_vec2(p0, p1, p2, p3, t);
-        acc = acc + vec2_dist(prev, curr);
+        var curr = bezier_quad_vec3(p0, p1, p2, t);
+        acc = acc + vec3_dist(prev, curr);
         lut.lengths set i of acc;
         prev = curr;
         i = i + 1;
@@ -255,33 +403,6 @@ function bezier_cubic_lut_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, segments:
     return lut;
 }
 
-// Builds an arc-length lookup table for a 2D Catmull-Rom segment
-function catmull_rom_lut_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): SplineLut {
-    var lut: SplineLut;
-    var n = max_int(segments, 1);
-    lut.segments = n;
-
-    lut.lengths set n of 0.0;
-    lut.lengths set 0 of 0.0;
-
-    var prev = p1;
-    var acc = 0.0;
-    var inv_n = 1.0 / (n as float);
-
-    var i = 1;
-    while (i <= n) {
-        var t = (i as float) * inv_n;
-        var curr = catmull_rom_vec2(p0, p1, p2, p3, t);
-        acc = acc + vec2_dist(prev, curr);
-        lut.lengths set i of acc;
-        prev = curr;
-        i = i + 1;
-    }
-
-    lut.total_length = acc;
-    return lut;
-}
-
 // Builds an arc-length lookup table for a 3D Catmull-Rom segment
 function catmull_rom_lut_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, segments: int): SplineLut {
     var lut: SplineLut;
@@ -309,7 +430,7 @@ function catmull_rom_lut_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, segments: 
     return lut;
 }
 
-function bezier_cubic_length_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segments: int): float {
+function bezier_quad_length_vec3(p0: vec3, p1: vec3, p2: vec3, segments: int): float {
     var n = max_int(segments, 1);
     var prev = p0;
     var acc = 0.0;
@@ -317,8 +438,8 @@ function bezier_cubic_length_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2, segmen
 
     var i = 1;
     while (i <= n) {
-        var curr = bezier_cubic_vec2(p0, p1, p2, p3, (i as float) * inv_n);
-        acc = acc + vec2_dist(prev, curr);
+        var curr = bezier_quad_vec3(p0, p1, p2, (i as float) * inv_n);
+        acc = acc + vec3_dist(prev, curr);
         prev = curr;
         i = i + 1;
     }
@@ -341,14 +462,40 @@ function bezier_cubic_length_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, segmen
     return acc;
 }
 
-function bezier_cubic_length_fast_vec2(p0: vec2, p1: vec2, p2: vec2, p3: vec2): float {
-    var chord = vec2_dist(p0, p3);
-    var net = vec2_dist(p0, p1) + vec2_dist(p1, p2) + vec2_dist(p2, p3);
-    return (chord + net) * 0.5;
+function catmull_rom_length_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3, segments: int): float {
+    var n = max_int(segments, 1);
+    var prev = p1;
+    var acc = 0.0;
+    var inv_n = 1.0 / (n as float);
+
+    var i = 1;
+    while (i <= n) {
+        var curr = catmull_rom_vec3(p0, p1, p2, p3, (i as float) * inv_n);
+        acc = acc + vec3_dist(prev, curr);
+        prev = curr;
+        i = i + 1;
+    }
+    return acc;
+}
+
+
+function bezier_quad_length_fast_vec3(p0: vec3, p1: vec3, p2: vec3): float {
+    var chord = vec3_dist(p0, p2);
+    var net = vec3_dist(p0, p1) + vec3_dist(p1, p2);
+    return (2.0 * chord + net) / 3.0;
 }
 
 function bezier_cubic_length_fast_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3): float {
     var chord = vec3_dist(p0, p3);
     var net = vec3_dist(p0, p1) + vec3_dist(p1, p2) + vec3_dist(p2, p3);
     return (chord + net) * 0.5;
+}
+
+function catmull_rom_length_fast_vec3(p0: vec3, p1: vec3, p2: vec3, p3: vec3): float {
+    var inv6 = 1.0 / 6.0;
+    var b0 = p1;
+    var b1 = vec3_add(p1, vec3_scale(vec3_sub(p2, p0), inv6));
+    var b2 = vec3_sub(p2, vec3_scale(vec3_sub(p3, p1), inv6));
+    var b3 = p2;
+    return bezier_cubic_length_fast_vec3(b0, b1, b2, b3);
 }
