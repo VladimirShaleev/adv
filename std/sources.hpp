@@ -37,7 +37,7 @@ inline constexpr std::array<std::pair<std::string_view, std::span<const std::uin
     std::make_pair(std::string_view{"std_rand"}, std::span<const std::uint8_t>{ std_rand_bytecode, std_rand_bytecode_size }),
     std::make_pair(std::string_view{"std_vec2"}, std::span<const std::uint8_t>{ std_vec2_bytecode, std_vec2_bytecode_size }),
     std::make_pair(std::string_view{"std_vec3"}, std::span<const std::uint8_t>{ std_vec3_bytecode, std_vec3_bytecode_size }),
-    std::make_pair(std::string_view{"std_vec4"}, std::span<const std::uint8_t>{ std_vec4_bytecode, std_vec4_bytecode_size }),
+    std::make_pair(std::string_view{"std_vec4"}, std::span<const std::uint8_t>{ std_vec4_bytecode, std_vec4_bytecode_size })
 };
 
 #endif // SOURCES_HPP
