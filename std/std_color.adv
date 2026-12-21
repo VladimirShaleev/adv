@@ -1,0 +1,242 @@
+import "std_vec4.adv";
+
+// Colors are represented as standard `vec4(r, g, b, a)`.
+
+// === Palette Constants ===
+
+var COLOR_TRANSPARENT = vec4_from(0.0, 0.0, 0.0, 0.0);
+var COLOR_BLACK       = vec4_from(0.0, 0.0, 0.0, 1.0);
+var COLOR_WHITE       = vec4_from(1.0, 1.0, 1.0, 1.0);
+var COLOR_GRAY        = vec4_from(0.5, 0.5, 0.5, 1.0);
+var COLOR_RED         = vec4_from(1.0, 0.0, 0.0, 1.0);
+var COLOR_GREEN       = vec4_from(0.0, 1.0, 0.0, 1.0);
+var COLOR_BLUE        = vec4_from(0.0, 0.0, 1.0, 1.0);
+var COLOR_YELLOW      = vec4_from(1.0, 1.0, 0.0, 1.0);
+var COLOR_CYAN        = vec4_from(0.0, 1.0, 1.0, 1.0);
+var COLOR_MAGENTA     = vec4_from(1.0, 0.0, 1.0, 1.0);
+var COLOR_ORANGE      = vec4_from(1.0, 0.5, 0.0, 1.0);
+
+// === Constructors & Hex Packing ===
+
+function color_rgba(r: float, g: float, b: float, a: float): vec4 {
+    return vec4_from(r, g, b, a);
+}
+
+function color_rgb(r: float, g: float, b: float): vec4 {
+    return vec4_from(r, g, b, 1.0);
+}
+
+function color_rgba8(r: int, g: int, b: int, a: int): vec4 {
+    var inv = 1.0 / 255.0;
+    return vec4_from((r as float) * inv, (g as float) * inv, (b as float) * inv, (a as float) * inv);
+}
+
+function color_rgb8(r: int, g: int, b: int): vec4 {
+    return color_rgba8(r, g, b, 255);
+}
+
+function color_from_hex(rgba: int): vec4 {
+    return color_rgba8((rgba >>> 24) & 255, (rgba >>> 16) & 255, (rgba >>> 8) & 255, rgba & 255);
+}
+
+function color_from_hex_rgb(rgb: int): vec4 {
+    return color_rgba8((rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255);
+}
+
+function color_to_hex(c: vec4): int {
+    var r = (round(saturate(c.x) * 255.0) as int) & 255;
+    var g = (round(saturate(c.y) * 255.0) as int) & 255;
+    var b = (round(saturate(c.z) * 255.0) as int) & 255;
+    var a = (round(saturate(c.w) * 255.0) as int) & 255;
+    return (r << 24) | (g << 16) | (b << 8) | a;
+}
+
+// === Color-Specific Operations ===
+
+function color_with_alpha(c: vec4, a: float): vec4 {
+    return vec4_from(c.x, c.y, c.z, a);
+}
+
+function color_premultiply(c: vec4): vec4 {
+    return vec4_from(c.x * c.w, c.y * c.w, c.z * c.w, c.w);
+}
+
+function color_alpha_blend(src: vec4, dst: vec4): vec4 {
+    var out_a = src.w + dst.w * (1.0 - src.w);
+    if (out_a <= MATH_EPSILON) {
+        return COLOR_TRANSPARENT;
+    }
+    var inv_a = 1.0 / out_a;
+    return vec4_from(
+        (src.x * src.w + dst.x * dst.w * (1.0 - src.w)) * inv_a,
+        (src.y * src.w + dst.y * dst.w * (1.0 - src.w)) * inv_a,
+        (src.z * src.w + dst.z * dst.w * (1.0 - src.w)) * inv_a,
+        out_a
+    );
+}
+
+function color_luminance(c: vec4): float {
+    return 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+}
+
+function color_grayscale(c: vec4): vec4 {
+    var l = color_luminance(c);
+    return vec4_from(l, l, l, c.w);
+}
+
+function color_invert(c: vec4): vec4 {
+    return vec4_from(1.0 - c.x, 1.0 - c.y, 1.0 - c.z, c.w);
+}
+
+// === HSV Color Space (h in [0, 360), s in [0, 1], v in [0, 1], returned as vec4(r, g, b, a)) ===
+
+function color_from_hsva(h: float, s: float, v: float, a: float): vec4 {
+    var hue = h - 360.0 * floor(h / 360.0);
+    var c = v * s;
+    var x = c * (1.0 - abs(mod(hue / 60.0, 2.0) - 1.0));
+    var m = v - c;
+
+    var r = 0.0;
+    var g = 0.0;
+    var b = 0.0;
+
+    if (hue < 60.0) {
+        r = c; g = x; b = 0.0;
+    } else if (hue < 120.0) {
+        r = x; g = c; b = 0.0;
+    } else if (hue < 180.0) {
+        r = 0.0; g = c; b = x;
+    } else if (hue < 240.0) {
+        r = 0.0; g = x; b = c;
+    } else if (hue < 300.0) {
+        r = x; g = 0.0; b = c;
+    } else {
+        r = c; g = 0.0; b = x;
+    }
+
+    return vec4_from(r + m, g + m, b + m, a);
+}
+
+function color_from_hsv(h: float, s: float, v: float): vec4 {
+    return color_from_hsva(h, s, v, 1.0);
+}
+
+// Converts vec4(r, g, b, a) to vec4(h, s, v, a)
+function color_to_hsv(c: vec4): vec4 {
+    var max_c = max(c.x, max(c.y, c.z));
+    var min_c = min(c.x, min(c.y, c.z));
+    var delta = max_c - min_c;
+
+    var h = 0.0;
+    var s = 0.0;
+    var v = max_c;
+
+    if (max_c > MATH_EPSILON) {
+        s = delta / max_c;
+    }
+
+    if (delta > MATH_EPSILON) {
+        if (max_c == c.x) {
+            h = 60.0 * mod((c.y - c.z) / delta, 6.0);
+        } else if (max_c == c.y) {
+            h = 60.0 * (((c.z - c.x) / delta) + 2.0);
+        } else {
+            h = 60.0 * (((c.x - c.y) / delta) + 4.0);
+        }
+        if (h < 0.0) {
+            h = h + 360.0;
+        }
+    }
+
+    return vec4_from(h, s, v, c.w);
+}
+
+// === Gamma Correction (sRGB <-> Linear, IEC 61966-2-1) ===
+
+function color_channel_srgb_to_linear(c: float): float {
+    if (c <= 0.04045) {
+        return c / 12.92;
+    }
+    return pow((c + 0.055) / 1.055, 2.4);
+}
+
+function color_channel_linear_to_srgb(c: float): float {
+    if (c <= 0.0031308) {
+        return c * 12.92;
+    }
+    return 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+}
+
+function color_srgb_to_linear(c: vec4): vec4 {
+    return vec4_from(
+        color_channel_srgb_to_linear(c.x),
+        color_channel_srgb_to_linear(c.y),
+        color_channel_srgb_to_linear(c.z),
+        c.w
+    );
+}
+
+function color_linear_to_srgb(c: vec4): vec4 {
+    return vec4_from(
+        color_channel_linear_to_srgb(c.x),
+        color_channel_linear_to_srgb(c.y),
+        color_channel_linear_to_srgb(c.z),
+        c.w
+    );
+}
+
+// === HDR Tone Mapping (maps [0, +inf) linear HDR color to [0, 1] LDR, preserves alpha) ===
+
+// Applies exposure stop adjustment (exposure in EV, 0.0 = neutral)
+function color_exposure(hdr: vec4, exposure: float): vec4 {
+    var scale = exp2(exposure);
+    return vec4_from(hdr.x * scale, hdr.y * scale, hdr.z * scale, hdr.w);
+}
+
+// Simple Reinhard tone mapping: c / (1 + c)
+function color_tonemap_reinhard(hdr: vec4): vec4 {
+    return vec4_from(
+        hdr.x / (1.0 + hdr.x),
+        hdr.y / (1.0 + hdr.y),
+        hdr.z / (1.0 + hdr.z),
+        hdr.w
+    );
+}
+
+// Narkowicz ACES Filmic approximation (industry standard for real-time 3D games)
+function color_channel_aces(x: float): float {
+    var num = x * (2.51 * x + 0.03);
+    var den = x * (2.43 * x + 0.59) + 0.14;
+    return saturate(num / den);
+}
+
+function color_tonemap_aces(hdr: vec4): vec4 {
+    return vec4_from(
+        color_channel_aces(hdr.x),
+        color_channel_aces(hdr.y),
+        color_channel_aces(hdr.z),
+        hdr.w
+    );
+}
+
+// Uncharted 2 (John Hable) filmic curve helper
+function color_channel_uncharted2_partial(x: float): float {
+    var a = 0.15;
+    var b = 0.50;
+    var c = 0.10;
+    var d = 0.20;
+    var e = 0.02;
+    var f = 0.30;
+    return ((x * (a * x + c * b) + d * e) / (x * (a * x + b) + d * f)) - e / f;
+}
+
+function color_tonemap_uncharted2(hdr: vec4, white_point: float): vec4 {
+    var exposure_bias = 2.0;
+    var white_scale = 1.0 / color_channel_uncharted2_partial(white_point);
+    return vec4_from(
+        saturate(color_channel_uncharted2_partial(hdr.x * exposure_bias) * white_scale),
+        saturate(color_channel_uncharted2_partial(hdr.y * exposure_bias) * white_scale),
+        saturate(color_channel_uncharted2_partial(hdr.z * exposure_bias) * white_scale),
+        hdr.w
+    );
+}
