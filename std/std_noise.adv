@@ -1,0 +1,341 @@
+import "std_vec3.adv";
+
+// === Deterministic Integer Hashes (Zero Heap Allocations, Safe int32 Literals) ===
+
+function noise_hash_1d(x: int, seed: int): int {
+    var h = x * 374761393 + seed * 668265263;
+    h = (h ^ (h >>> 13)) * 1274126177;
+    return h ^ (h >>> 16);
+}
+
+function noise_hash_2d(x: int, y: int, seed: int): int {
+    var h = x * 374761393 + y * 668265263 + seed * 2147483647;
+    h = (h ^ (h >>> 13)) * 1274126177;
+    return h ^ (h >>> 16);
+}
+
+function noise_hash_3d(x: int, y: int, z: int, seed: int): int {
+    // 2246822519u = -2048144777i32, 3266489917u = -1028477379i32
+    var h = x * 374761393 + y * 668265263 + z * -2048144777 + seed * -1028477379;
+    h = (h ^ (h >>> 13)) * 1274126177;
+    return h ^ (h >>> 16);
+}
+
+// Converts 32-bit hash to float in [0.0, 1.0)
+function noise_hash_to_float(h: int): float {
+    return ((h >>> 8) as float) * (1.0 / 16777216.0);
+}
+
+// Quintic Hermite interpolation curve: 6t^5 - 15t^4 + 10t^3 (C2 continuous)
+function noise_fade(t: float): float {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+// === White Noise (returns [0.0, 1.0)) ===
+
+function noise_white_1d(x: int, seed: int): float {
+    return noise_hash_to_float(noise_hash_1d(x, seed));
+}
+
+function noise_white_2d(x: int, y: int, seed: int): float {
+    return noise_hash_to_float(noise_hash_2d(x, y, seed));
+}
+
+function noise_white_3d(x: int, y: int, z: int, seed: int): float {
+    return noise_hash_to_float(noise_hash_3d(x, y, z, seed));
+}
+
+// === Value Noise (returns [0.0, 1.0]) ===
+
+function noise_value_1d(x: float, seed: int): float {
+    var fl = floor(x);
+    var ix = fl as int;
+    var u = noise_fade(x - fl);
+
+    var n0 = noise_white_1d(ix, seed);
+    var n1 = noise_white_1d(ix + 1, seed);
+    return lerp(n0, n1, u);
+}
+
+function noise_value_2d(p: vec2, seed: int): float {
+    var fl = vec2_floor(p);
+    var ix = fl.x as int;
+    var iy = fl.y as int;
+
+    var u = noise_fade(p.x - fl.x);
+    var v = noise_fade(p.y - fl.y);
+
+    var n00 = noise_white_2d(ix,     iy,     seed);
+    var n10 = noise_white_2d(ix + 1, iy,     seed);
+    var n01 = noise_white_2d(ix,     iy + 1, seed);
+    var n11 = noise_white_2d(ix + 1, iy + 1, seed);
+
+    return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v);
+}
+
+function noise_value_3d(p: vec3, seed: int): float {
+    var fl = vec3_floor(p);
+    var ix = fl.x as int;
+    var iy = fl.y as int;
+    var iz = fl.z as int;
+
+    var u = noise_fade(p.x - fl.x);
+    var v = noise_fade(p.y - fl.y);
+    var w = noise_fade(p.z - fl.z);
+
+    var n000 = noise_white_3d(ix,     iy,     iz,     seed);
+    var n100 = noise_white_3d(ix + 1, iy,     iz,     seed);
+    var n010 = noise_white_3d(ix,     iy + 1, iz,     seed);
+    var n110 = noise_white_3d(ix + 1, iy + 1, iz,     seed);
+    var n001 = noise_white_3d(ix,     iy,     iz + 1, seed);
+    var n101 = noise_white_3d(ix + 1, iy,     iz + 1, seed);
+    var n011 = noise_white_3d(ix,     iy + 1, iz + 1, seed);
+    var n111 = noise_white_3d(ix + 1, iy + 1, iz + 1, seed);
+
+    var y0 = lerp(lerp(n000, n100, u), lerp(n010, n110, u), v);
+    var y1 = lerp(lerp(n001, n101, u), lerp(n011, n111, u), v);
+    return lerp(y0, y1, w);
+}
+
+// === Gradient Helpers ===
+
+function noise_grad_2d(hash: int, dx: float, dy: float): float {
+    var h = hash & 7;
+    var u = dx;
+    var v = dy;
+    if (h >= 4) {
+        u = dy;
+        v = dx;
+    }
+    var res_u = u;
+    if ((h & 1) != 0) {
+        res_u = -u;
+    }
+    var res_v = 2.0 * v;
+    if ((h & 2) != 0) {
+        res_v = -2.0 * v;
+    }
+    return res_u + res_v;
+}
+
+function noise_grad_3d(hash: int, dx: float, dy: float, dz: float): float {
+    var h = hash & 15;
+    var u = dx;
+    if (h >= 8) {
+        u = dy;
+    }
+    var v = dy;
+    if (h >= 4) {
+        if (h == 12 or h == 14) {
+            v = dx;
+        } else {
+            v = dz;
+        }
+    }
+    var res_u = u;
+    if ((h & 1) != 0) {
+        res_u = -u;
+    }
+    var res_v = v;
+    if ((h & 2) != 0) {
+        res_v = -v;
+    }
+    return res_u + res_v;
+}
+
+// === Classic Perlin Gradient Noise (returns approx [-1.0, 1.0]) ===
+
+function noise_perlin_2d(p: vec2, seed: int): float {
+    var fl = vec2_floor(p);
+    var ix = fl.x as int;
+    var iy = fl.y as int;
+
+    var fx = p.x - fl.x;
+    var fy = p.y - fl.y;
+
+    var u = noise_fade(fx);
+    var v = noise_fade(fy);
+
+    var g00 = noise_grad_2d(noise_hash_2d(ix,     iy,     seed), fx,       fy);
+    var g10 = noise_grad_2d(noise_hash_2d(ix + 1, iy,     seed), fx - 1.0, fy);
+    var g01 = noise_grad_2d(noise_hash_2d(ix,     iy + 1, seed), fx,       fy - 1.0);
+    var g11 = noise_grad_2d(noise_hash_2d(ix + 1, iy + 1, seed), fx - 1.0, fy - 1.0);
+
+    return lerp(lerp(g00, g10, u), lerp(g01, g11, u), v) * 0.45;
+}
+
+function noise_perlin_3d(p: vec3, seed: int): float {
+    var fl = vec3_floor(p);
+    var ix = fl.x as int;
+    var iy = fl.y as int;
+    var iz = fl.z as int;
+
+    var fx = p.x - fl.x;
+    var fy = p.y - fl.y;
+    var fz = p.z - fl.z;
+
+    var u = noise_fade(fx);
+    var v = noise_fade(fy);
+    var w = noise_fade(fz);
+
+    var g000 = noise_grad_3d(noise_hash_3d(ix,     iy,     iz,     seed), fx,       fy,       fz);
+    var g100 = noise_grad_3d(noise_hash_3d(ix + 1, iy,     iz,     seed), fx - 1.0, fy,       fz);
+    var g010 = noise_grad_3d(noise_hash_3d(ix,     iy + 1, iz,     seed), fx,       fy - 1.0, fz);
+    var g110 = noise_grad_3d(noise_hash_3d(ix + 1, iy + 1, iz,     seed), fx - 1.0, fy - 1.0, fz);
+    var g001 = noise_grad_3d(noise_hash_3d(ix,     iy,     iz + 1, seed), fx,       fy,       fz - 1.0);
+    var g101 = noise_grad_3d(noise_hash_3d(ix + 1, iy,     iz + 1, seed), fx - 1.0, fy,       fz - 1.0);
+    var g011 = noise_grad_3d(noise_hash_3d(ix,     iy + 1, iz + 1, seed), fx,       fy - 1.0, fz - 1.0);
+    var g111 = noise_grad_3d(noise_hash_3d(ix + 1, iy + 1, iz + 1, seed), fx - 1.0, fy - 1.0, fz - 1.0);
+
+    var y0 = lerp(lerp(g000, g100, u), lerp(g010, g110, u), v);
+    var y1 = lerp(lerp(g001, g101, u), lerp(g011, g111, u), v);
+    return lerp(y0, y1, w);
+}
+
+// === 2D Simplex Noise (returns approx [-1.0, 1.0]) ===
+
+function noise_simplex_2d(p: vec2, seed: int): float {
+    var F2 = 0.36602540378; // 0.5 * (sqrt(3.0) - 1.0)
+    var G2 = 0.21132486540; // (3.0 - sqrt(3.0)) / 6.0
+
+    var s = (p.x + p.y) * F2;
+    var i = floor(p.x + s) as int;
+    var j = floor(p.y + s) as int;
+
+    var t = ((i + j) as float) * G2;
+    var x0 = p.x - ((i as float) - t);
+    var y0 = p.y - ((j as float) - t);
+
+    var i1 = 0;
+    var j1 = 1;
+    if (x0 > y0) {
+        i1 = 1;
+        j1 = 0;
+    }
+
+    var x1 = x0 - (i1 as float) + G2;
+    var y1 = y0 - (j1 as float) + G2;
+    var x2 = x0 - 1.0 + 2.0 * G2;
+    var y2 = y0 - 1.0 + 2.0 * G2;
+
+    var n0 = 0.0;
+    var t0 = 0.5 - x0 * x0 - y0 * y0;
+    if (t0 >= 0.0) {
+        t0 = t0 * t0;
+        n0 = t0 * t0 * noise_grad_2d(noise_hash_2d(i, j, seed), x0, y0);
+    }
+
+    var n1 = 0.0;
+    var t1 = 0.5 - x1 * x1 - y1 * y1;
+    if (t1 >= 0.0) {
+        t1 = t1 * t1;
+        n1 = t1 * t1 * noise_grad_2d(noise_hash_2d(i + i1, j + j1, seed), x1, y1);
+    }
+
+    var n2 = 0.0;
+    var t2 = 0.5 - x2 * x2 - y2 * y2;
+    if (t2 >= 0.0) {
+        t2 = t2 * t2;
+        n2 = t2 * t2 * noise_grad_2d(noise_hash_2d(i + 1, j + 1, seed), x2, y2);
+    }
+
+    return 45.0 * (n0 + n1 + n2);
+}
+
+// === Fractal Brownian Motion (fBm) & Ridged Noise ===
+
+// Multi-octave 2D Perlin fBm (typical defaults: octaves = 4, lacunarity = 2.0, gain = 0.5)
+function noise_fbm_2d(p: vec2, octaves: int, lacunarity: float, gain: float, seed: int): float {
+    var sum = 0.0;
+    var amp = 0.5;
+    var freq = 1.0;
+    var norm = 0.0;
+
+    var i = 0;
+    while (i < octaves) {
+        sum = sum + amp * noise_perlin_2d(vec2_scale(p, freq), seed + i * 1013);
+        norm = norm + amp;
+        freq = freq * lacunarity;
+        amp = amp * gain;
+        i = i + 1;
+    }
+
+    if (norm <= MATH_EPSILON) {
+        return 0.0;
+    }
+    return sum / norm;
+}
+
+// Multi-octave 3D Perlin fBm
+function noise_fbm_3d(p: vec3, octaves: int, lacunarity: float, gain: float, seed: int): float {
+    var sum = 0.0;
+    var amp = 0.5;
+    var freq = 1.0;
+    var norm = 0.0;
+
+    var i = 0;
+    while (i < octaves) {
+        sum = sum + amp * noise_perlin_3d(vec3_scale(p, freq), seed + i * 1013);
+        norm = norm + amp;
+        freq = freq * lacunarity;
+        amp = amp * gain;
+        i = i + 1;
+    }
+
+    if (norm <= MATH_EPSILON) {
+        return 0.0;
+    }
+    return sum / norm;
+}
+
+// Ridged multifractal 2D noise (returns [0.0, 1.0], ideal for mountain ridges and lightning)
+function noise_ridged_2d(p: vec2, octaves: int, lacunarity: float, gain: float, seed: int): float {
+    var sum = 0.0;
+    var amp = 0.5;
+    var freq = 1.0;
+    var weight = 1.0;
+    var norm = 0.0;
+
+    var i = 0;
+    while (i < octaves) {
+        var signal = 1.0 - abs(noise_perlin_2d(vec2_scale(p, freq), seed + i * 1013));
+        signal = signal * signal * weight;
+        weight = saturate(signal * 2.0);
+        sum = sum + signal * amp;
+        norm = norm + amp;
+        freq = freq * lacunarity;
+        amp = amp * gain;
+        i = i + 1;
+    }
+
+    if (norm <= MATH_EPSILON) {
+        return 0.0;
+    }
+    return sum / norm;
+}
+
+// Ridged multifractal 3D noise (returns [0.0, 1.0], ideal for 3D caves, cliffs, and volumetric effects)
+function noise_ridged_3d(p: vec3, octaves: int, lacunarity: float, gain: float, seed: int): float {
+    var sum = 0.0;
+    var amp = 0.5;
+    var freq = 1.0;
+    var weight = 1.0;
+    var norm = 0.0;
+
+    var i = 0;
+    while (i < octaves) {
+        var signal = 1.0 - abs(noise_perlin_3d(vec3_scale(p, freq), seed + i * 1013));
+        signal = signal * signal * weight;
+        weight = saturate(signal * 2.0);
+        sum = sum + signal * amp;
+        norm = norm + amp;
+        freq = freq * lacunarity;
+        amp = amp * gain;
+        i = i + 1;
+    }
+
+    if (norm <= MATH_EPSILON) {
+        return 0.0;
+    }
+    return sum / norm;
+}

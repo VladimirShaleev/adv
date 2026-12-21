@@ -19,6 +19,7 @@
 #include "std_mat3.hpp"
 #include "std_mat4.hpp"
 #include "std_math.hpp"
+#include "std_noise.hpp"
 #include "std_quat.hpp"
 #include "std_rand.hpp"
 #include "std_rect.hpp"
@@ -27,7 +28,7 @@
 #include "std_vec3.hpp"
 #include "std_vec4.hpp"
 
-inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 20> std_sources = {
+inline constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t>>, 21> std_sources = {
     std::make_pair(std::string_view{"std"}, std::span<const std::uint8_t>{ std_bytecode, std_bytecode_size }),
     std::make_pair(std::string_view{"std_bit"}, std::span<const std::uint8_t>{ std_bit_bytecode, std_bit_bytecode_size }),
     std::make_pair(std::string_view{"std_color"}, std::span<const std::uint8_t>{ std_color_bytecode, std_color_bytecode_size }),
@@ -41,6 +42,7 @@ inline constexpr std::array<std::pair<std::string_view, std::span<const std::uin
     std::make_pair(std::string_view{"std_mat3"}, std::span<const std::uint8_t>{ std_mat3_bytecode, std_mat3_bytecode_size }),
     std::make_pair(std::string_view{"std_mat4"}, std::span<const std::uint8_t>{ std_mat4_bytecode, std_mat4_bytecode_size }),
     std::make_pair(std::string_view{"std_math"}, std::span<const std::uint8_t>{ std_math_bytecode, std_math_bytecode_size }),
+    std::make_pair(std::string_view{"std_noise"}, std::span<const std::uint8_t>{ std_noise_bytecode, std_noise_bytecode_size }),
     std::make_pair(std::string_view{"std_quat"}, std::span<const std::uint8_t>{ std_quat_bytecode, std_quat_bytecode_size }),
     std::make_pair(std::string_view{"std_rand"}, std::span<const std::uint8_t>{ std_rand_bytecode, std_rand_bytecode_size }),
     std::make_pair(std::string_view{"std_rect"}, std::span<const std::uint8_t>{ std_rect_bytecode, std_rect_bytecode_size }),
