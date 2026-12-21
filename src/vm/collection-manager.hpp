@@ -8,6 +8,12 @@ namespace vm {
 class NativeManager;
 
 struct Collection {
+    enum ItemType : vm_uint8_t {
+        Unknown,
+        Trivial,
+        Managed
+    };
+
     struct Handle {
         vm_uint32_t handle;
     };
@@ -21,6 +27,7 @@ struct Collection {
     using Vector = std::vector<vm_value_t>;
 
     vm_uint16_t itemSize{};
+    ItemType itemType{};
     vm_uint8_t gcIteration{};
     std::variant<Vector, Map16, Map32, Map64, Map128> data;
 };
@@ -42,11 +49,9 @@ public:
     [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
     [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
     [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
-    [[nodiscard]] vm_sint32_t
-    arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
+    [[nodiscard]] vm_sint32_t arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
     [[nodiscard]] const vm_value_t* get(Collection::Handle handle, const vm_value_t& key) noexcept;
-    [[nodiscard]] vm_uint32_t
-    getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
+    [[nodiscard]] vm_uint32_t getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
     bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
@@ -59,34 +64,24 @@ public:
 private:
     [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
 
-    static void
-    builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionRemove(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionLength(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionCopy(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionClear(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionRemove(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionLength(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionCopy(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionClear(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinArraySort(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinArrayReverse(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinArrayReverse(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinArrayBoundSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinArrayLowerbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinArrayUpperbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinArrayLowerbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinArrayUpperbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinArrayBound(vm_t vm, vm_thread_h thread, vm_data_t data, bool upper);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinCollectionGetSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionGet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionGet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinCollectionSetSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void
-    builtinCollectionSet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
+    static void builtinCollectionSet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinMapKeys(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinMapValues(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinNewArray(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);

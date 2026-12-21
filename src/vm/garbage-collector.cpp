@@ -8,14 +8,15 @@ GarbageCollector::GarbageCollector(
     FutureManager& futures,
     const ScriptThreadPool& threads,
     const std::vector<vm_thread_h>& threadHandles) noexcept
-    : _globals(globals), _collectionManager(collections), _futureManager(futures),
-      _collections(collections.collections()), _futures(futures.futures()), _threads(threads),
-      _threadHandles(threadHandles) {
+    : _globals(globals), _collectionManager(collections), _futureManager(futures), _collections(collections.collections()),
+      _futures(futures.futures()), _threads(threads), _threadHandles(threadHandles) {
     _collectionManager.setGcIteration(_iteration);
     _futureManager.setGcIteration(_iteration);
 }
 
-GarbageCollector::~GarbageCollector() { shutdown(); }
+GarbageCollector::~GarbageCollector() {
+    shutdown();
+}
 
 bool GarbageCollector::run() {
 #ifdef ADV_GC_MULTITHREADED
@@ -29,8 +30,7 @@ bool GarbageCollector::run() {
         return true;
     }
 #endif
-    const bool due =
-        _state == State::Sweep || std::chrono::steady_clock::now() - _lastGc >= std::chrono::milliseconds(_intervalMs);
+    const bool due = _state == State::Sweep || std::chrono::steady_clock::now() - _lastGc >= std::chrono::milliseconds(_intervalMs);
     if (!due) {
         return true;
     }
@@ -58,9 +58,13 @@ void GarbageCollector::shutdown() {
 #endif
 }
 
-vm_uint32_t GarbageCollector::interval() const noexcept { return _intervalMs; }
+vm_uint32_t GarbageCollector::interval() const noexcept {
+    return _intervalMs;
+}
 
-void GarbageCollector::setInterval(vm_uint32_t intervalMs) noexcept { _intervalMs = intervalMs; }
+void GarbageCollector::setInterval(vm_uint32_t intervalMs) noexcept {
+    _intervalMs = intervalMs;
+}
 
 bool GarbageCollector::multithreaded() const noexcept {
 #ifdef ADV_GC_MULTITHREADED
@@ -79,7 +83,9 @@ bool GarbageCollector::setMultithreaded(bool enabled) noexcept {
 #endif
 }
 
-bool GarbageCollector::failed() const noexcept { return _failed; }
+bool GarbageCollector::failed() const noexcept {
+    return _failed;
+}
 
 void GarbageCollector::reportFailure(vm_t vm, vm_logger_callback_t logger, vm_data_t data) {
     if (_failed && !_failureReported) {
@@ -107,20 +113,20 @@ void GarbageCollector::fetchStatistics(vm_statistics_t& statistics) const noexce
     statistics.gc_sweep_time_ns = _sweepTimeNs.load(std::memory_order_relaxed);
 }
 
-const vm_uint8_t& GarbageCollector::iteration() const noexcept { return _iteration; }
+const vm_uint8_t& GarbageCollector::iteration() const noexcept {
+    return _iteration;
+}
 
 vm_uint64_t GarbageCollector::collectionBytes(const Collection& collection) noexcept {
-    return std::visit(
-        [](const auto& data) -> vm_uint64_t {
-            using Data = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<Data, Collection::Vector>) {
-                return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_value_t);
-            } else {
-                return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
-                       static_cast<vm_uint64_t>(data.bucket_count()) * sizeof(void*);
-            }
-        },
-        collection.data);
+    return std::visit([](const auto& data) -> vm_uint64_t {
+        using Data = std::decay_t<decltype(data)>;
+        if constexpr (std::is_same_v<Data, Collection::Vector>) {
+            return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_value_t);
+        } else {
+            return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
+                   static_cast<vm_uint64_t>(data.bucket_count()) * sizeof(void*);
+        }
+    }, collection.data);
 }
 
 bool GarbageCollector::mark() noexcept {
@@ -148,22 +154,20 @@ bool GarbageCollector::mark() noexcept {
         }
         for (size_t i = 0; i < _queue.size(); ++i) {
             const auto collection = _collections.access(_queue[i]);
-            std::visit(
-                [&](const auto& data) {
-                    using Data = std::decay_t<decltype(data)>;
-                    if constexpr (std::is_same_v<Data, Collection::Vector>) {
-                        for (const auto& value : data) {
-                            enqueue(value);
-                        }
-                    } else {
-                        for (const auto& [_, values] : data) {
-                            for (size_t slot = 0; slot < collection->itemSize; ++slot) {
-                                enqueue(values[slot]);
-                            }
+            std::visit([&](const auto& data) {
+                using Data = std::decay_t<decltype(data)>;
+                if constexpr (std::is_same_v<Data, Collection::Vector>) {
+                    for (const auto& value : data) {
+                        enqueue(value);
+                    }
+                } else {
+                    for (const auto& [_, values] : data) {
+                        for (size_t slot = 0; slot < collection->itemSize; ++slot) {
+                            enqueue(values[slot]);
                         }
                     }
-                },
-                collection->data);
+                }
+            }, collection->data);
         }
     } catch (const std::bad_alloc&) {
         return false;
@@ -191,8 +195,7 @@ void GarbageCollector::sweep() noexcept {
     _heapFreedBytes.store(freedBytes, std::memory_order_relaxed);
     _markTimeNs.store(_pendingMarkTimeNs, std::memory_order_relaxed);
     _sweepTimeNs.store(
-        static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count()),
-        std::memory_order_relaxed);
+        static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count()), std::memory_order_relaxed);
     _hasStatistics.store(true, std::memory_order_release);
     _lastGc = std::chrono::steady_clock::now();
     _state = State::Idle;
@@ -205,8 +208,7 @@ void GarbageCollector::advance() {
         const auto start = std::chrono::steady_clock::now();
         if (mark()) {
             const auto elapsed = std::chrono::steady_clock::now() - start;
-            _pendingMarkTimeNs =
-                static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+            _pendingMarkTimeNs = static_cast<vm_uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
             _state = State::Sweep;
         } else {
             _failed = true;
@@ -226,7 +228,9 @@ void GarbageCollector::enqueue(const vm_value_t& value) {
     if (handle != Undefined && _collections.contains(handle)) {
         const auto collection = _collections.access(handle);
         if (collection->gcIteration != _iteration) {
-            _queue.push_back(handle);
+            if (collection->itemType == Collection::Managed) {
+                _queue.push_back(handle);
+            }
             collection->gcIteration = _iteration;
         }
     }
