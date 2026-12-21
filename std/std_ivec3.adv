@@ -1,0 +1,150 @@
+import "std_vec3.adv";
+import "std_ivec2.adv";
+
+struct ivec3 {
+    x: int;
+    y: int;
+    z: int;
+}
+
+// === Constructors & Conversions ===
+
+function ivec3_zero(): ivec3 {
+    var result: ivec3;
+    return result;
+}
+
+function ivec3_one(): ivec3 {
+    return ivec3_from(1, 1, 1);
+}
+
+function ivec3_from(x: int, y: int, z: int): ivec3 {
+    var result: ivec3;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    return result;
+}
+
+function ivec3_from_scalar(v: int): ivec3 {
+    return ivec3_from(v, v, v);
+}
+
+function ivec3_from_ivec2(v: ivec2, z: int): ivec3 {
+    return ivec3_from(v.x, v.y, z);
+}
+
+function ivec3_from_vec3(v: vec3): ivec3 {
+    return ivec3_from(v.x as int, v.y as int, v.z as int);
+}
+
+function ivec3_to_vec3(v: ivec3): vec3 {
+    return vec3_from(v.x as float, v.y as float, v.z as float);
+}
+
+// === Cardinal Directions ===
+
+function ivec3_up(): ivec3      { return ivec3_from(0, 1, 0); }
+function ivec3_down(): ivec3    { return ivec3_from(0, -1, 0); }
+function ivec3_left(): ivec3    { return ivec3_from(-1, 0, 0); }
+function ivec3_right(): ivec3   { return ivec3_from(1, 0, 0); }
+function ivec3_forward(): ivec3 { return ivec3_from(0, 0, -1); }
+function ivec3_back(): ivec3    { return ivec3_from(0, 0, 1); }
+
+// === Swizzles ===
+
+function ivec3_xy(v: ivec3): ivec2 {
+    return ivec2_from(v.x, v.y);
+}
+
+function ivec3_xz(v: ivec3): ivec2 {
+    return ivec2_from(v.x, v.z);
+}
+
+// === Arithmetic ===
+
+function ivec3_add(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+
+function ivec3_sub(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function ivec3_mul(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(a.x * b.x, a.y * b.y, a.z * b.z);
+}
+
+function ivec3_div(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(a.x / b.x, a.y / b.y, a.z / b.z);
+}
+
+function ivec3_mod(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(a.x % b.x, a.y % b.y, a.z % b.z);
+}
+
+function ivec3_scale(v: ivec3, s: int): ivec3 {
+    return ivec3_from(v.x * s, v.y * s, v.z * s);
+}
+
+function ivec3_add_scalar(v: ivec3, s: int): ivec3 {
+    return ivec3_from(v.x + s, v.y + s, v.z + s);
+}
+
+function ivec3_neg(v: ivec3): ivec3 {
+    return ivec3_from(-v.x, -v.y, -v.z);
+}
+
+// === Component-wise utilities & clamping ===
+
+function ivec3_abs(v: ivec3): ivec3 {
+    return ivec3_from(abs_int(v.x), abs_int(v.y), abs_int(v.z));
+}
+
+function ivec3_min(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(min_int(a.x, b.x), min_int(a.y, b.y), min_int(a.z, b.z));
+}
+
+function ivec3_max(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(max_int(a.x, b.x), max_int(a.y, b.y), max_int(a.z, b.z));
+}
+
+function ivec3_clamp(v: ivec3, min_val: ivec3, max_val: ivec3): ivec3 {
+    return ivec3_max(min_val, ivec3_min(v, max_val));
+}
+
+function ivec3_sign(v: ivec3): ivec3 {
+    return ivec3_from(sign_int(v.x), sign_int(v.y), sign_int(v.z));
+}
+
+// === Grid Geometry & Linear Algebra ===
+
+function ivec3_dot(a: ivec3, b: ivec3): int {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function ivec3_cross(a: ivec3, b: ivec3): ivec3 {
+    return ivec3_from(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    );
+}
+
+function ivec3_len_sqr(v: ivec3): int {
+    return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+
+function ivec3_dist_sqr(a: ivec3, b: ivec3): int {
+    return ivec3_len_sqr(ivec3_sub(b, a));
+}
+
+// L1 distance (6-way voxel neighbor steps)
+function ivec3_manhattan_dist(a: ivec3, b: ivec3): int {
+    return abs_int(a.x - b.x) + abs_int(a.y - b.y) + abs_int(a.z - b.z);
+}
+
+// L-infinity distance (26-way cubic neighborhood)
+function ivec3_chebyshev_dist(a: ivec3, b: ivec3): int {
+    return max_int(abs_int(a.x - b.x), max_int(abs_int(a.y - b.y), abs_int(a.z - b.z)));
+}

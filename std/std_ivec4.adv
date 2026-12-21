@@ -1,0 +1,137 @@
+import "std_vec4.adv";
+import "std_ivec3.adv";
+
+struct ivec4 {
+    x: int;
+    y: int;
+    z: int;
+    w: int;
+}
+
+// === Constructors & Conversions ===
+
+function ivec4_zero(): ivec4 {
+    var result: ivec4;
+    return result;
+}
+
+function ivec4_one(): ivec4 {
+    return ivec4_from(1, 1, 1, 1);
+}
+
+function ivec4_from(x: int, y: int, z: int, w: int): ivec4 {
+    var result: ivec4;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    result.w = w;
+    return result;
+}
+
+function ivec4_from_scalar(v: int): ivec4 {
+    return ivec4_from(v, v, v, v);
+}
+
+function ivec4_from_ivec2(v: ivec2, z: int, w: int): ivec4 {
+    return ivec4_from(v.x, v.y, z, w);
+}
+
+function ivec4_from_ivec2_pair(xy: ivec2, zw: ivec2): ivec4 {
+    return ivec4_from(xy.x, xy.y, zw.x, zw.y);
+}
+
+function ivec4_from_ivec3(v: ivec3, w: int): ivec4 {
+    return ivec4_from(v.x, v.y, v.z, w);
+}
+
+function ivec4_from_vec4(v: vec4): ivec4 {
+    return ivec4_from(v.x as int, v.y as int, v.z as int, v.w as int);
+}
+
+function ivec4_to_vec4(v: ivec4): vec4 {
+    return vec4_from(v.x as float, v.y as float, v.z as float, v.w as float);
+}
+
+// === Swizzles ===
+
+function ivec4_xyz(v: ivec4): ivec3 {
+    return ivec3_from(v.x, v.y, v.z);
+}
+
+function ivec4_xy(v: ivec4): ivec2 {
+    return ivec2_from(v.x, v.y);
+}
+
+function ivec4_zw(v: ivec4): ivec2 {
+    return ivec2_from(v.z, v.w);
+}
+
+// === Arithmetic ===
+
+function ivec4_add(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+}
+
+function ivec4_sub(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+}
+
+function ivec4_mul(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+}
+
+function ivec4_div(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w);
+}
+
+function ivec4_mod(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(a.x % b.x, a.y % b.y, a.z % b.z, a.w % b.w);
+}
+
+function ivec4_scale(v: ivec4, s: int): ivec4 {
+    return ivec4_from(v.x * s, v.y * s, v.z * s, v.w * s);
+}
+
+function ivec4_add_scalar(v: ivec4, s: int): ivec4 {
+    return ivec4_from(v.x + s, v.y + s, v.z + s, v.w + s);
+}
+
+function ivec4_neg(v: ivec4): ivec4 {
+    return ivec4_from(-v.x, -v.y, -v.z, -v.w);
+}
+
+// === Component-wise utilities & clamping ===
+
+function ivec4_abs(v: ivec4): ivec4 {
+    return ivec4_from(abs_int(v.x), abs_int(v.y), abs_int(v.z), abs_int(v.w));
+}
+
+function ivec4_min(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(min_int(a.x, b.x), min_int(a.y, b.y), min_int(a.z, b.z), min_int(a.w, b.w));
+}
+
+function ivec4_max(a: ivec4, b: ivec4): ivec4 {
+    return ivec4_from(max_int(a.x, b.x), max_int(a.y, b.y), max_int(a.z, b.z), max_int(a.w, b.w));
+}
+
+function ivec4_clamp(v: ivec4, min_val: ivec4, max_val: ivec4): ivec4 {
+    return ivec4_max(min_val, ivec4_min(v, max_val));
+}
+
+function ivec4_sign(v: ivec4): ivec4 {
+    return ivec4_from(sign_int(v.x), sign_int(v.y), sign_int(v.z), sign_int(v.w));
+}
+
+// === Linear Algebra ===
+
+function ivec4_dot(a: ivec4, b: ivec4): int {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+function ivec4_len_sqr(v: ivec4): int {
+    return v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+}
+
+function ivec4_dist_sqr(a: ivec4, b: ivec4): int {
+    return ivec4_len_sqr(ivec4_sub(b, a));
+}

@@ -1,0 +1,154 @@
+import "std_vec2.adv";
+
+struct ivec2 {
+    x: int;
+    y: int;
+}
+
+// === Constructors & Conversions ===
+
+function ivec2_zero(): ivec2 {
+    var result: ivec2;
+    return result;
+}
+
+function ivec2_one(): ivec2 {
+    return ivec2_from(1, 1);
+}
+
+function ivec2_from(x: int, y: int): ivec2 {
+    var result: ivec2;
+    result.x = x;
+    result.y = y;
+    return result;
+}
+
+function ivec2_from_scalar(v: int): ivec2 {
+    return ivec2_from(v, v);
+}
+
+function ivec2_from_vec2(v: vec2): ivec2 {
+    return ivec2_from(v.x as int, v.y as int);
+}
+
+function ivec2_to_vec2(v: ivec2): vec2 {
+    return vec2_from(v.x as float, v.y as float);
+}
+
+// === Cardinal Directions ===
+
+function ivec2_up(): ivec2 {
+    return ivec2_from(0, 1);
+}
+
+function ivec2_down(): ivec2 {
+    return ivec2_from(0, -1);
+}
+
+function ivec2_left(): ivec2 {
+    return ivec2_from(-1, 0);
+}
+
+function ivec2_right(): ivec2 {
+    return ivec2_from(1, 0);
+}
+
+// === Swizzles ===
+
+function ivec2_yx(v: ivec2): ivec2 {
+    return ivec2_from(v.y, v.x);
+}
+
+// === Arithmetic ===
+
+function ivec2_add(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(a.x + b.x, a.y + b.y);
+}
+
+function ivec2_sub(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(a.x - b.x, a.y - b.y);
+}
+
+function ivec2_mul(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(a.x * b.x, a.y * b.y);
+}
+
+function ivec2_div(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(a.x / b.x, a.y / b.y);
+}
+
+function ivec2_mod(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(a.x % b.x, a.y % b.y);
+}
+
+function ivec2_scale(v: ivec2, s: int): ivec2 {
+    return ivec2_from(v.x * s, v.y * s);
+}
+
+function ivec2_add_scalar(v: ivec2, s: int): ivec2 {
+    return ivec2_from(v.x + s, v.y + s);
+}
+
+function ivec2_neg(v: ivec2): ivec2 {
+    return ivec2_from(-v.x, -v.y);
+}
+
+// === Component-wise utilities & clamping ===
+
+function ivec2_abs(v: ivec2): ivec2 {
+    return ivec2_from(abs_int(v.x), abs_int(v.y));
+}
+
+function ivec2_min(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(min_int(a.x, b.x), min_int(a.y, b.y));
+}
+
+function ivec2_max(a: ivec2, b: ivec2): ivec2 {
+    return ivec2_from(max_int(a.x, b.x), max_int(a.y, b.y));
+}
+
+function ivec2_clamp(v: ivec2, min_val: ivec2, max_val: ivec2): ivec2 {
+    return ivec2_max(min_val, ivec2_min(v, max_val));
+}
+
+function ivec2_sign(v: ivec2): ivec2 {
+    return ivec2_from(sign_int(v.x), sign_int(v.y));
+}
+
+// === Grid Geometry & Linear Algebra ===
+
+function ivec2_dot(a: ivec2, b: ivec2): int {
+    return a.x * b.x + a.y * b.y;
+}
+
+function ivec2_cross(a: ivec2, b: ivec2): int {
+    return a.x * b.y - a.y * b.x;
+}
+
+function ivec2_len_sqr(v: ivec2): int {
+    return v.x * v.x + v.y * v.y;
+}
+
+function ivec2_dist_sqr(a: ivec2, b: ivec2): int {
+    return ivec2_len_sqr(ivec2_sub(b, a));
+}
+
+// L1 distance (4-way grid steps, ideal for A* heuristics)
+function ivec2_manhattan_dist(a: ivec2, b: ivec2): int {
+    return abs_int(a.x - b.x) + abs_int(a.y - b.y);
+}
+
+// L-infinity distance (8-way king moves)
+function ivec2_chebyshev_dist(a: ivec2, b: ivec2): int {
+    return max_int(abs_int(a.x - b.x), abs_int(a.y - b.y));
+}
+
+// 90-degree counter-clockwise rotation (matches vec2_perp)
+function ivec2_perp(v: ivec2): ivec2 {
+    return ivec2_from(-v.y, v.x);
+}
+
+// 90-degree clockwise rotation
+function ivec2_perp_cw(v: ivec2): ivec2 {
+    return ivec2_from(v.y, -v.x);
+}

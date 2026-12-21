@@ -56,22 +56,6 @@ function vec3_xz(v: vec3): vec2 {
     return vec2_from(v.x, v.z);
 }
 
-function vec3_yz(v: vec3): vec2 {
-    return vec2_from(v.y, v.z);
-}
-
-function vec3_yx(v: vec3): vec2 {
-    return vec2_from(v.y, v.x);
-}
-
-function vec3_zx(v: vec3): vec2 {
-    return vec2_from(v.z, v.x);
-}
-
-function vec3_zy(v: vec3): vec2 {
-    return vec2_from(v.z, v.y);
-}
-
 // === Arithmetic ===
 
 function vec3_add(a: vec3, b: vec3): vec3 {
