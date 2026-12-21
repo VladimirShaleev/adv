@@ -8,9 +8,6 @@ var MATH_HALF_PI     = MATH_PI / 2.0;
 var MATH_INV_PI      = 1.0 / MATH_PI;
 var MATH_DEG_TO_RAD  = MATH_PI / 180.0;
 var MATH_RAD_TO_DEG  = 180.0 / MATH_PI;
-var MATH_INF         = 0.0;
-var MATH_NEG_INF     = 0.0;
-var MATH_NAN         = 0.0;
 
 // === Common Functions ===
 
@@ -45,9 +42,9 @@ native ldexp(x: float, exp: int): float;
 native float_to_bits(value: float): int;
 native bits_to_float(bits: int): float;
 
-MATH_INF     = bits_to_float(2139095040);
-MATH_NEG_INF = bits_to_float(-8388608);
-MATH_NAN     = bits_to_float(2143289344);
+var MATH_INF     = bits_to_float(2139095040);
+var MATH_NEG_INF = bits_to_float(-8388608);
+var MATH_NAN     = bits_to_float(2143289344);
 
 function clamp(x: float, min_val: float, max_val: float): float {
     return min(max(x, min_val), max_val);

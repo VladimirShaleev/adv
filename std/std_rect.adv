@@ -1,0 +1,187 @@
+import "std_ivec4.adv";
+
+// 2D axis-aligned rectangle defined by minimum corner 'pos' and dimensions 'size'
+struct Rect {
+    pos: vec2;
+    size: vec2;
+}
+
+// === Constructors & Conversions ===
+
+function rect_zero(): Rect {
+    var r: Rect;
+    return r;
+}
+
+function rect_from(x: float, y: float, width: float, height: float): Rect {
+    var r: Rect;
+    r.pos = vec2_from(x, y);
+    r.size = vec2_from(width, height);
+    return r;
+}
+
+function rect_from_pos_size(pos: vec2, size: vec2): Rect {
+    var r: Rect;
+    r.pos = pos;
+    r.size = size;
+    return r;
+}
+
+function rect_from_min_max(min_pt: vec2, max_pt: vec2): Rect {
+    return rect_from_pos_size(min_pt, vec2_sub(max_pt, min_pt));
+}
+
+function rect_from_center(center: vec2, size: vec2): Rect {
+    var half = vec2_scale(size, 0.5);
+    return rect_from_pos_size(vec2_sub(center, half), size);
+}
+
+function rect_from_ivec4(v: ivec4): Rect {
+    return rect_from(v.x as float, v.y as float, v.z as float, v.w as float);
+}
+
+function rect_to_ivec4(r: Rect): ivec4 {
+    return ivec4_from(r.pos.x as int, r.pos.y as int, r.size.x as int, r.size.y as int);
+}
+
+// === Properties & Corners ===
+
+function rect_min(r: Rect): vec2 {
+    return r.pos;
+}
+
+function rect_max(r: Rect): vec2 {
+    return vec2_add(r.pos, r.size);
+}
+
+function rect_center(r: Rect): vec2 {
+    return vec2_add(r.pos, vec2_scale(r.size, 0.5));
+}
+
+function rect_half_size(r: Rect): vec2 {
+    return vec2_scale(r.size, 0.5);
+}
+
+function rect_area(r: Rect): float {
+    return max(0.0, r.size.x) * max(0.0, r.size.y);
+}
+
+function rect_perimeter(r: Rect): float {
+    return 2.0 * (max(0.0, r.size.x) + max(0.0, r.size.y));
+}
+
+function rect_is_empty(r: Rect): bool {
+    return r.size.x <= 0.0 or r.size.y <= 0.0;
+}
+
+// Ensures size is non-negative by flipping pos if width or height is negative
+function rect_normalize(r: Rect): Rect {
+    var min_x = r.pos.x;
+    var max_x = r.pos.x + r.size.x;
+    if (r.size.x < 0.0) {
+        min_x = max_x;
+        max_x = r.pos.x;
+    }
+
+    var min_y = r.pos.y;
+    var max_y = r.pos.y + r.size.y;
+    if (r.size.y < 0.0) {
+        min_y = max_y;
+        max_y = r.pos.y;
+    }
+
+    return rect_from(min_x, min_y, max_x - min_x, max_y - min_y);
+}
+
+// === Transformations & Combining ===
+
+function rect_translate(r: Rect, offset: vec2): Rect {
+    return rect_from_pos_size(vec2_add(r.pos, offset), r.size);
+}
+
+// Expands (or shrinks if negative) all sides equally by 'margin'
+function rect_expand(r: Rect, margin: float): Rect {
+    return rect_from(
+        r.pos.x - margin,
+        r.pos.y - margin,
+        r.size.x + margin * 2.0,
+        r.size.y + margin * 2.0
+    );
+}
+
+function rect_expand_vec2(r: Rect, margin: vec2): Rect {
+    return rect_from_pos_size(
+        vec2_sub(r.pos, margin),
+        vec2_add(r.size, vec2_scale(margin, 2.0))
+    );
+}
+
+// Smallest bounding rectangle containing both 'a' and 'b'
+function rect_union(a: Rect, b: Rect): Rect {
+    var min_pt = vec2_min(rect_min(a), rect_min(b));
+    var max_pt = vec2_max(rect_max(a), rect_max(b));
+    return rect_from_min_max(min_pt, max_pt);
+}
+
+// Overlapping region of 'a' and 'b' (returns rect_zero() if they do not overlap)
+function rect_intersection(a: Rect, b: Rect): Rect {
+    var min_pt = vec2_max(rect_min(a), rect_min(b));
+    var max_pt = vec2_min(rect_max(a), rect_max(b));
+    if (max_pt.x <= min_pt.x or max_pt.y <= min_pt.y) {
+        return rect_zero();
+    }
+    return rect_from_min_max(min_pt, max_pt);
+}
+
+// === Queries, Containment & Overlaps ===
+
+function rect_closest_point(r: Rect, p: vec2): vec2 {
+    return vec2_clamp(p, rect_min(r), rect_max(r));
+}
+
+// Converts point 'p' to normalized UV coordinates [0, 1] inside 'r'
+function rect_point_to_uv(r: Rect, p: vec2): vec2 {
+    var u = 0.0;
+    var v = 0.0;
+    if (abs(r.size.x) > MATH_EPSILON) {
+        u = (p.x - r.pos.x) / r.size.x;
+    }
+    if (abs(r.size.y) > MATH_EPSILON) {
+        v = (p.y - r.pos.y) / r.size.y;
+    }
+    return vec2_from(u, v);
+}
+
+// Converts normalized UV coordinates [0, 1] to a point inside 'r'
+function rect_uv_to_point(r: Rect, uv: vec2): vec2 {
+    return vec2_add(r.pos, vec2_mul(r.size, uv));
+}
+
+function rect_contains_point(r: Rect, p: vec2): bool {
+    var max_pt = rect_max(r);
+    return p.x >= r.pos.x and p.x <= max_pt.x
+       and p.y >= r.pos.y and p.y <= max_pt.y;
+}
+
+function rect_contains_rect(outer: Rect, inner: Rect): bool {
+    var o_max = rect_max(outer);
+    var i_max = rect_max(inner);
+    return inner.pos.x >= outer.pos.x and i_max.x <= o_max.x
+       and inner.pos.y >= outer.pos.y and i_max.y <= o_max.y;
+}
+
+function rect_intersects_rect(a: Rect, b: Rect): bool {
+    var a_max = rect_max(a);
+    var b_max = rect_max(b);
+    return a.pos.x <= b_max.x and a_max.x >= b.pos.x
+       and a.pos.y <= b_max.y and a_max.y >= b.pos.y;
+}
+
+function rect_intersects_circle(r: Rect, center: vec2, radius: float): bool {
+    var closest = rect_closest_point(r, center);
+    return vec2_dist_sqr(center, closest) <= radius * radius;
+}
+
+function rect_approx_eq(a: Rect, b: Rect, eps: float): bool {
+    return vec2_approx_eq(a.pos, b.pos, eps) and vec2_approx_eq(a.size, b.size, eps);
+}
