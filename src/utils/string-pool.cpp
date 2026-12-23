@@ -17,7 +17,9 @@ struct StringPool::Impl {
         hashTable.resize(hashTableCapacity, EmptySlot);
     }
 
-    void resize(size_t newCapacity) { buffer.resize(newCapacity); }
+    void resize(size_t newCapacity) {
+        buffer.resize(newCapacity);
+    }
 
     std::string_view get(vm_string_h str) const noexcept {
         if (str.handle < slotCount) {
@@ -84,6 +86,14 @@ struct StringPool::Impl {
         return std::make_pair(std::nullopt, bucket);
     }
 
+    size_t memoryUsed() const noexcept {
+        return buffer.size() + slots.size() * sizeof(Slot) + hashTable.size() * sizeof(uint32_t) + sizeof(Impl);
+    }
+
+    size_t memoryReserved() const noexcept {
+        return buffer.capacity() + slots.capacity() * sizeof(Slot) + hashTable.capacity() * sizeof(uint32_t) + sizeof(Impl);
+    }
+
     void growHash() {
         const auto oldCapacity = (uint32_t)hashTable.size();
         const auto newCapacity = oldCapacity * 2;
@@ -126,22 +136,35 @@ struct StringPool::Impl {
     std::vector<uint32_t> hashTable;
 };
 
-StringPool::StringPool(size_t slotCapacity, size_t bufferCapacity, size_t hashTableCapacity)
-    : _impl(std::make_shared<Impl>()) {
+StringPool::StringPool(size_t slotCapacity, size_t bufferCapacity, size_t hashTableCapacity) : _impl(std::make_shared<Impl>()) {
     _impl->init(slotCapacity, bufferCapacity, hashTableCapacity);
 }
 
 StringPool::~StringPool() = default;
 
-std::string_view StringPool::operator[](vm_string_h str) const noexcept { return _impl->get(str); }
+std::string_view StringPool::operator[](vm_string_h str) const noexcept {
+    return _impl->get(str);
+}
 
-std::string_view StringPool::get(vm_string_h str) const noexcept { return _impl->get(str); }
+std::string_view StringPool::get(vm_string_h str) const noexcept {
+    return _impl->get(str);
+}
 
 std::optional<vm_string_h> StringPool::find(std::string_view str) const noexcept {
     const auto [result, _] = _impl->find(str);
     return result;
 }
 
-vm_string_h StringPool::insert(std::string_view str) { return _impl->insert(str); }
+vm_string_h StringPool::insert(std::string_view str) {
+    return _impl->insert(str);
+}
+
+std::size_t StringPool::memoryUsed() const noexcept {
+    return _impl->memoryUsed();
+}
+
+std::size_t StringPool::memoryReserved() const noexcept {
+    return _impl->memoryReserved();
+}
 
 } // namespace utils

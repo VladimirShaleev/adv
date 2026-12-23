@@ -149,7 +149,7 @@ struct hash<vm_value_t> {
 
 namespace utils {
 
-inline constexpr vm_uint32_t PrimitiveCount = VM_VALUE_TYPE_ARRAY;
+inline constexpr vm_uint32_t PrimitiveCount = VM_VALUE_TYPE_FUTURE;
 inline constexpr vm_uint32_t ExportTypeBits = 4;
 inline constexpr vm_uint32_t ExportTypeBaseMask = (1u << ExportTypeBits) - 1;
 inline constexpr vm_uint32_t ExportTypeStructure = VM_VALUE_TYPE_COUNT_ENUMS;
@@ -170,9 +170,13 @@ inline constexpr std::string_view BuiltinMapValues = "__builtin_map_values";
 inline constexpr std::string_view BuiltinNewArray = "__builtin_new_array";
 inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
-[[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept { return type & ExportTypeBaseMask; }
+[[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept {
+    return type & ExportTypeBaseMask;
+}
 
-[[nodiscard]] constexpr vm_uint32_t exportTypeDataOffset(vm_uint32_t type) noexcept { return type >> ExportTypeBits; }
+[[nodiscard]] constexpr vm_uint32_t exportTypeDataOffset(vm_uint32_t type) noexcept {
+    return type >> ExportTypeBits;
+}
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportStructureType(vm_uint32_t dataOffset) noexcept {
     return (dataOffset << ExportTypeBits) | ExportTypeStructure;
@@ -350,8 +354,7 @@ template <typename AliasedType, typename Type>
     return result;
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE vm_script_export_struct_t
-swapBytes(const vm_script_export_struct_t& exportStruct) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE vm_script_export_struct_t swapBytes(const vm_script_export_struct_t& exportStruct) noexcept {
     if (std::endian::native == std::endian::little) {
         return exportStruct;
     }
@@ -402,8 +405,7 @@ swapBytes(const vm_script_export_struct_t& exportStruct) noexcept {
     return result;
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE vm_script_export_native_t
-swapBytes(const vm_script_export_native_t& exportNative) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE vm_script_export_native_t swapBytes(const vm_script_export_native_t& exportNative) noexcept {
     if (std::endian::native == std::endian::little) {
         return exportNative;
     }
@@ -449,8 +451,7 @@ swapBytes(const vm_script_export_native_t& exportNative) noexcept {
     return val;
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE std::string_view
-readString(vm_uint32_t offset, std::span<const uint8_t> data) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE std::string_view readString(vm_uint32_t offset, std::span<const uint8_t> data) noexcept {
     const auto strLen = readUint16(data, offset);
     if (offset + strLen <= data.size()) {
         return std::string_view((const char*)data.data() + offset, strLen);
@@ -531,69 +532,58 @@ struct Offset<vm_script_table_t> {
 
 template <>
 struct Offset<SectionData> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<SectionText> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_var_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_struct_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_field_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_param_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_func_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<vm_script_export_native_t> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 template <>
 struct Offset<NativeParam> {
-    [[nodiscard]] static std::pair<size_t, size_t>
-    offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
+    [[nodiscard]] static std::pair<size_t, size_t> offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept;
 };
 
 } // namespace internal
 
 template <typename Section>
-[[nodiscard]] UTILS_FORCE_INLINE Section
-read(std::span<const vm_uint8_t> bytecode, size_t i = 0, size_t j = 0) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE Section read(std::span<const vm_uint8_t> bytecode, size_t i = 0, size_t j = 0) noexcept {
     const auto [offset, size] = internal::Offset<Section>::offset(bytecode, i, j);
     return internal::Result<Section>::get(bytecode, offset, size);
 }
@@ -626,9 +616,7 @@ UTILS_FORCE_INLINE std::pair<size_t, size_t>
 internal::Offset<vm_script_export_var_t>::offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept {
     const auto [offset, _] = internal::Offset<vm_script_export_t>::offset(bytecode, 0, 0);
     const auto exports = read<vm_script_export_t>(bytecode);
-    return {
-        offset + sizeof(vm_script_export_t) + exports.struct_size + sizeof(vm_script_export_var_t) * i,
-        sizeof(vm_script_export_var_t)};
+    return {offset + sizeof(vm_script_export_t) + exports.struct_size + sizeof(vm_script_export_var_t) * i, sizeof(vm_script_export_var_t)};
 }
 
 UTILS_FORCE_INLINE std::pair<size_t, size_t>
@@ -637,10 +625,8 @@ internal::Offset<vm_script_export_struct_t>::offset(std::span<const vm_uint8_t> 
     const auto [exportOffset, _] = Offset<vm_script_export_t>::offset(bytecode, 0, 0);
     size_t structOffset = exportOffset + sizeof(vm_script_export_t);
     for (size_t index = 0; index < i; ++index) {
-        const auto structure =
-            Result<vm_script_export_struct_t>::get(bytecode, structOffset, sizeof(vm_script_export_struct_t));
-        structOffset += sizeof(vm_script_export_struct_t) +
-                        static_cast<size_t>(structure.field_count) * sizeof(vm_script_export_field_t);
+        const auto structure = Result<vm_script_export_struct_t>::get(bytecode, structOffset, sizeof(vm_script_export_struct_t));
+        structOffset += sizeof(vm_script_export_struct_t) + static_cast<size_t>(structure.field_count) * sizeof(vm_script_export_field_t);
     }
     return {structOffset, sizeof(vm_script_export_struct_t)};
 }
@@ -648,20 +634,15 @@ internal::Offset<vm_script_export_struct_t>::offset(std::span<const vm_uint8_t> 
 UTILS_FORCE_INLINE std::pair<size_t, size_t>
 internal::Offset<vm_script_export_field_t>::offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept {
     const auto [structOffset, _] = Offset<vm_script_export_struct_t>::offset(bytecode, i, 0);
-    const auto structure =
-        Result<vm_script_export_struct_t>::get(bytecode, structOffset, sizeof(vm_script_export_struct_t));
+    const auto structure = Result<vm_script_export_struct_t>::get(bytecode, structOffset, sizeof(vm_script_export_struct_t));
     assert(j < structure.field_count);
-    return {
-        structOffset + sizeof(vm_script_export_struct_t) + sizeof(vm_script_export_field_t) * j,
-        sizeof(vm_script_export_field_t)};
+    return {structOffset + sizeof(vm_script_export_struct_t) + sizeof(vm_script_export_field_t) * j, sizeof(vm_script_export_field_t)};
 }
 
 UTILS_FORCE_INLINE std::pair<size_t, size_t>
 internal::Offset<vm_script_export_param_t>::offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept {
     const auto [offset, _] = Offset<vm_script_export_func_t>::offset(bytecode, i, 0);
-    return {
-        offset + sizeof(vm_script_export_func_t) + sizeof(vm_script_export_param_t) * j,
-        sizeof(vm_script_export_param_t)};
+    return {offset + sizeof(vm_script_export_func_t) + sizeof(vm_script_export_param_t) * j, sizeof(vm_script_export_param_t)};
 }
 
 UTILS_FORCE_INLINE std::pair<size_t, size_t>
@@ -670,8 +651,7 @@ internal::Offset<vm_script_export_func_t>::offset(std::span<const vm_uint8_t> by
     const auto [exportOffset, _] = Offset<vm_script_export_t>::offset(bytecode, 0, 0);
     size_t funcOffset = exportOffset + sizeof(vm_script_export_t) + exports.struct_size + exports.var_size;
     for (size_t f = 0; f < i; ++f) {
-        const auto params =
-            Result<vm_script_export_func_t>::get(bytecode, funcOffset, sizeof(vm_script_export_func_t)).param_count;
+        const auto params = Result<vm_script_export_func_t>::get(bytecode, funcOffset, sizeof(vm_script_export_func_t)).param_count;
         funcOffset += sizeof(vm_script_export_func_t) + params * sizeof(vm_script_export_param_t);
     }
     return {funcOffset, sizeof(vm_script_export_func_t)};
@@ -681,12 +661,9 @@ UTILS_FORCE_INLINE std::pair<size_t, size_t>
 internal::Offset<vm_script_export_native_t>::offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept {
     const auto [offset, _] = Offset<vm_script_export_t>::offset(bytecode, 0, 0);
     const auto exports = read<vm_script_export_t>(bytecode);
-    auto nativeOffset =
-        offset + sizeof(vm_script_export_t) + exports.struct_size + exports.var_size + exports.func_size;
+    auto nativeOffset = offset + sizeof(vm_script_export_t) + exports.struct_size + exports.var_size + exports.func_size;
     for (size_t n = 0; n < i; ++n) {
-        const auto params =
-            Result<vm_script_export_native_t>::get(bytecode, nativeOffset, sizeof(vm_script_export_native_t))
-                .param_count;
+        const auto params = Result<vm_script_export_native_t>::get(bytecode, nativeOffset, sizeof(vm_script_export_native_t)).param_count;
         nativeOffset += sizeof(vm_script_export_native_t) + params * sizeof(vm_script_export_param_t);
     }
     return {nativeOffset, sizeof(vm_script_export_native_t)};
@@ -695,9 +672,7 @@ internal::Offset<vm_script_export_native_t>::offset(std::span<const vm_uint8_t> 
 UTILS_FORCE_INLINE std::pair<size_t, size_t>
 internal::Offset<NativeParam>::offset(std::span<const vm_uint8_t> bytecode, size_t i, size_t j) noexcept {
     const auto [offset, _] = Offset<vm_script_export_native_t>::offset(bytecode, i, 0);
-    return {
-        offset + sizeof(vm_script_export_native_t) + sizeof(vm_script_export_param_t) * j,
-        sizeof(vm_script_export_param_t)};
+    return {offset + sizeof(vm_script_export_native_t) + sizeof(vm_script_export_param_t) * j, sizeof(vm_script_export_param_t)};
 }
 
 [[nodiscard]] inline std::string escape(std::string_view input) {
@@ -787,7 +762,9 @@ namespace embind {
     val::global(err).new_(val::u8string(message)).throw_();
 }
 
-[[noreturn]] UTILS_FORCE_INLINE void throwReadOnly() { throwError("TypeError", "Property is read-only"); }
+[[noreturn]] UTILS_FORCE_INLINE void throwReadOnly() {
+    throwError("TypeError", "Property is read-only");
+}
 
 [[nodiscard]] UTILS_FORCE_INLINE std::vector<vm_uint8_t> readByteBuffer(const emscripten::val& input) {
     using namespace emscripten;
@@ -822,6 +799,7 @@ namespace embind {
 
 } // namespace utils
 
+#include "aligned-allocator.hpp"
 #include "flat-map.hpp"
 #include "object.hpp"
 #include "pool.hpp"

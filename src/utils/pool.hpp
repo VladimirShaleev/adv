@@ -8,8 +8,12 @@ namespace utils {
 template <typename T>
 struct SimpleIndex {
     using handle_type = T::Handle;
-    [[nodiscard]] handle_type pack(handle_type handle) const noexcept { return handle; }
-    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return handle; }
+    [[nodiscard]] handle_type pack(handle_type handle) const noexcept {
+        return handle;
+    }
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
+        return handle;
+    }
 };
 
 template <typename T, template <typename> class Index = SimpleIndex>
@@ -31,14 +35,15 @@ public:
         reserve(poolSize);
     }
 
-    ~Pool() { clear(); }
+    ~Pool() {
+        clear();
+    }
 
     Pool(const Pool&) = delete;
 
     Pool& operator=(const Pool&) = delete;
 
-    Pool(Pool&& other) noexcept
-        : _capacity(other._capacity), _head(other._head), _handles(other._handles), _values(other._values) {
+    Pool(Pool&& other) noexcept : _capacity(other._capacity), _head(other._head), _handles(other._handles), _values(other._values) {
         other._capacity = 0;
         other._head = 0;
         other._handles = nullptr;
@@ -60,11 +65,17 @@ public:
         return *this;
     }
 
-    [[nodiscard]] bool empty() const noexcept { return size() == 0; }
+    [[nodiscard]] bool empty() const noexcept {
+        return size() == 0;
+    }
 
-    [[nodiscard]] size_type size() const noexcept { return _head; }
+    [[nodiscard]] size_type size() const noexcept {
+        return _head;
+    }
 
-    [[nodiscard]] size_type capacity() const noexcept { return _capacity; }
+    [[nodiscard]] size_type capacity() const noexcept {
+        return _capacity;
+    }
 
     void reserve(size_type newPoolSize) {
         if (newPoolSize <= _capacity) {
@@ -189,8 +200,19 @@ public:
         }
     }
 
+    [[nodiscard]] size_t memoryUsed() const noexcept {
+        return _head * (sizeof(Value) + sizeof(handle_type));
+    }
+
+    [[nodiscard]] size_t memoryReserved() const noexcept {
+        return _capacity * (sizeof(Value) + sizeof(handle_type));
+    }
+
 private:
-    void checkInit() const noexcept { assert(_values && "memory not allocated"); }
+    void checkInit() const noexcept {
+        assert(_values && "memory not allocated");
+    }
+
     void checkHandle(handle_type handle) const noexcept {
         assert(_head > 0 && "invalid handle");
         assert(handle.handle < _capacity && "invalid handle");
@@ -220,7 +242,9 @@ struct IncreaseIndex {
         return {handle.handle | curr};
     }
 
-    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return {handle.handle & lowMask}; }
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
+        return {handle.handle & lowMask};
+    }
 
     static constexpr base_type shift = sizeof(base_type) * 4;
     static constexpr ubase_type lowMask = (ubase_type{1} << shift) - 1;
@@ -231,8 +255,12 @@ struct IncreaseIndex {
 template <typename T>
 struct StartWithOneIndex {
     using handle_type = T::Handle;
-    [[nodiscard]] handle_type pack(handle_type handle) noexcept { return {handle.handle + 1}; }
-    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept { return {handle.handle - 1}; }
+    [[nodiscard]] handle_type pack(handle_type handle) noexcept {
+        return {handle.handle + 1};
+    }
+    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
+        return {handle.handle - 1};
+    }
 };
 
 } // namespace utils

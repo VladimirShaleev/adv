@@ -121,7 +121,7 @@ vm_uint64_t GarbageCollector::collectionBytes(const Collection& collection) noex
     return std::visit([](const auto& data) -> vm_uint64_t {
         using Data = std::decay_t<decltype(data)>;
         if constexpr (std::is_same_v<Data, Collection::Vector>) {
-            return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_value_t);
+            return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_uint32_t);
         } else {
             return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
                    static_cast<vm_uint64_t>(data.bucket_count()) * sizeof(void*);
@@ -156,26 +156,29 @@ bool GarbageCollector::mark() noexcept {
             const auto collection = _collections.access(_queue[i]);
             std::visit([&](const auto& data) {
                 using Data = std::decay_t<decltype(data)>;
-                const auto& infos = collection->slotInfos;
-                if constexpr (std::is_same_v<Data, Collection::Vector>) {
-                    const size_t managedCount = collection->managedSlotCount;
-                    if (managedCount > 0) {
+                if (collection->managedIndices != Undefined) {
+                    auto& itemInfoManager = _collectionManager.itemInfoManager();
+                    auto itemTypes = itemInfoManager.view(collection->itemTypes);
+                    auto managedIndices = itemInfoManager.view(collection->managedIndices);
+                    if constexpr (std::is_same_v<Data, Collection::Vector>) {
                         const auto dataSize = data.size();
                         const auto itemSize = collection->itemSize;
                         for (size_t offset = 0; offset < dataSize; offset += itemSize) {
-                            for (size_t manageIndex = 0; manageIndex < managedCount; ++manageIndex) {
-                                const auto type = static_cast<vm_value_type_t>(infos[manageIndex].type);
-                                const size_t slot = offset + infos[manageIndex].managedSlot;
+                            for (size_t m = 0; m < managedIndices.size(); ++m) {
+                                const auto managedIndex = ItemInfoManager::managedIndex(managedIndices, m);
+                                const auto type = ItemInfoManager::type(itemTypes, managedIndex);
+                                const auto slot = offset + managedIndex;
                                 enqueue(CollectionManager::valueFromRaw(type, data[slot]));
                             }
                         }
-                    }
-                } else {
-                    for (const auto& [_, values] : data) {
-                        for (size_t manageIndex = 0; manageIndex < collection->managedSlotCount; ++manageIndex) {
-                            const auto type = static_cast<vm_value_type_t>(infos[manageIndex].type);
-                            const size_t slot = infos[manageIndex].managedSlot;
-                            enqueue(CollectionManager::valueFromRaw(type, values[slot]));
+                    } else {
+                        for (const auto& [_, values] : data) {
+                            for (size_t m = 0; m < managedIndices.size(); ++m) {
+                                const auto managedIndex = ItemInfoManager::managedIndex(managedIndices, m);
+                                const auto type = ItemInfoManager::type(itemTypes, managedIndex);
+                                const auto slot = managedIndex;
+                                enqueue(CollectionManager::valueFromRaw(type, values[slot]));
+                            }
                         }
                     }
                 }
@@ -189,7 +192,7 @@ bool GarbageCollector::mark() noexcept {
 
 void GarbageCollector::sweep() noexcept {
     const auto start = std::chrono::steady_clock::now();
-    const auto reservedBytes = static_cast<vm_uint64_t>(_collections.capacity()) * sizeof(Collection);
+    const auto reservedBytes = _collectionManager.memoryReserved();
     vm_uint64_t usedBytes{};
     vm_uint64_t freedBytes{};
     _collections.forEachOccupied([&](auto handle, const auto& collection) {
@@ -240,7 +243,7 @@ void GarbageCollector::enqueue(const vm_value_t& value) {
     if (handle != Undefined && _collections.contains(handle)) {
         const auto collection = _collections.access(handle);
         if (collection->gcIteration != _iteration) {
-            if (collection->managedSlotCount > 0) {
+            if (collection->managedIndices != Undefined) {
                 _queue.push_back(handle);
             }
             collection->gcIteration = _iteration;

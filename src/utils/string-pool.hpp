@@ -15,6 +15,9 @@ public:
     [[nodiscard]] std::optional<vm_string_h> find(std::string_view str) const noexcept;
     vm_string_h insert(std::string_view str);
 
+    [[nodiscard]] std::size_t memoryUsed() const noexcept;
+    [[nodiscard]] std::size_t memoryReserved() const noexcept;
+
 private:
     struct Impl;
     std::shared_ptr<Impl> _impl;

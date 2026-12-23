@@ -20,13 +20,12 @@
 namespace {
 
 vm_script_h loadSchedulerScript(vm_t vm, std::string_view module, std::string_view instructions) {
-    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule " +
-                               std::string(module) + " 0\nnative record()\n.text\n" + std::string(instructions);
+    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule " + std::string(module) +
+                               " 0\nnative record()\n.text\n" + std::string(instructions);
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     EXPECT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
-    return vm_load_script_from_memory(
-        vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
+    return vm_load_script_from_memory(vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
 }
 
 } // namespace
@@ -42,14 +41,13 @@ TEST(VM, PreservesNonzeroResumeWhenBudgetRunsOut) {
             vm,
             "record",
             [](vm_t, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
-                static_cast<std::vector<vm_thread_h>*>(data)->push_back(thread);
-            },
+        static_cast<std::vector<vm_thread_h>*>(data)->push_back(thread);
+    },
             &calls)
             .handle,
         0);
     const auto firstScript = loadSchedulerScript(vm, "resume_first", "yield\ncall_native record\nhalt\n");
-    const auto secondScript =
-        loadSchedulerScript(vm, "resume_second", "call_native record\ncall_native record\nhalt\n");
+    const auto secondScript = loadSchedulerScript(vm, "resume_second", "call_native record\ncall_native record\nhalt\n");
     ASSERT_NE(firstScript.handle, 0);
     ASSERT_NE(secondScript.handle, 0);
     const auto firstThread = vm_run_thread(vm, firstScript);
@@ -126,8 +124,8 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     vm::ScriptThreadPool threads;
     std::vector<vm_thread_h> handles;
     vm::GarbageCollector collector(globals, collections, futures, threads, handles);
-    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING
-                               "\n.export\nmodule gc_roots 0\nvar root: array int\n.text\nhalt\n";
+    const std::string source =
+        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_roots 0\nvar root: array int\n.text\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
@@ -164,14 +162,7 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     const auto values = collections.mapItems(map, false);
     ASSERT_TRUE(collector.run());
     for (const auto handle :
-         {root.handle,
-          map.handle,
-          child.handle,
-          stackRoot.handle,
-          afterMark.handle,
-          copy.handle,
-          slice.handle,
-          values.handle}) {
+         {root.handle, map.handle, child.handle, stackRoot.handle, afterMark.handle, copy.handle, slice.handle, values.handle}) {
         EXPECT_TRUE(collections.isValidHandle({handle}));
     }
     EXPECT_FALSE(collections.isValidHandle({unreachable.handle}));
@@ -253,19 +244,17 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     vector.resize(1);
     vector.reserve(8);
     const auto garbageArray = collections.newArray(1);
-    auto& garbageVector =
-        std::get<vm::Collection::Vector>(collections.collections().access({garbageArray.handle})->data);
+    auto& garbageVector = std::get<vm::Collection::Vector>(collections.collections().access({garbageArray.handle})->data);
     garbageVector.resize(3);
     const auto map = collections.newMap(17);
     const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     const vm_value_t values[17]{};
     ASSERT_TRUE(collections.set({map.handle}, key, values));
     const auto& mapData = std::get<vm::Collection::Map32>(collections.collections().access({map.handle})->data);
-    const auto arrayBytes = static_cast<vm_uint64_t>(vector.capacity()) * sizeof(vm_value_t);
-    const auto garbageArrayBytes = static_cast<vm_uint64_t>(garbageVector.capacity()) * sizeof(vm_value_t);
-    const auto mapBytes =
-        static_cast<vm_uint64_t>(mapData.size()) * (sizeof(vm::Collection::Map32::value_type) + sizeof(void*)) +
-        static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
+    const auto arrayBytes = static_cast<vm_uint64_t>(vector.capacity()) * sizeof(vm_uint32_t);
+    const auto garbageArrayBytes = static_cast<vm_uint64_t>(garbageVector.capacity()) * sizeof(vm_uint32_t);
+    const auto mapBytes = static_cast<vm_uint64_t>(mapData.size()) * (sizeof(vm::Collection::Map32::value_type) + sizeof(void*)) +
+                          static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = array};
 
     vm_statistics_t statistics{};
@@ -281,14 +270,13 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_EQ(statistics.gc_mark_time_ns, 0);
     EXPECT_EQ(statistics.gc_sweep_time_ns, 0);
     const auto createdBetweenPhases = collections.newArray(1);
-    auto& newVector =
-        std::get<vm::Collection::Vector>(collections.collections().access({createdBetweenPhases.handle})->data);
+    auto& newVector = std::get<vm::Collection::Vector>(collections.collections().access({createdBetweenPhases.handle})->data);
     newVector.resize(5);
-    const auto newArrayBytes = static_cast<vm_uint64_t>(newVector.capacity()) * sizeof(vm_value_t);
+    const auto newArrayBytes = static_cast<vm_uint64_t>(newVector.capacity()) * sizeof(vm_uint32_t);
     ASSERT_TRUE(collector.run());
     collector.fetchStatistics(statistics);
     ASSERT_TRUE(statistics.gc_heap_has_statistics);
-    EXPECT_EQ(statistics.gc_heap_reserved_bytes, collections.collections().capacity() * sizeof(vm::Collection));
+    EXPECT_EQ(statistics.gc_heap_reserved_bytes, collections.memoryReserved());
     EXPECT_EQ(statistics.gc_heap_used_bytes, arrayBytes + newArrayBytes);
     EXPECT_EQ(statistics.gc_heap_freed_bytes, garbageArrayBytes + mapBytes);
     EXPECT_TRUE(collections.isValidHandle({createdBetweenPhases.handle}));
@@ -308,7 +296,7 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_EQ(statistics.gc_heap_freed_bytes, newArrayBytes);
 }
 
-/*TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
+TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
     vm::Cache cache;
     vm::CollectionManager collections(cache);
     vm::FutureManager futures;
@@ -324,10 +312,10 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
 
     const auto root = collections.newArray(1);
     thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = root};
-    auto& values = std::get<vm::Collection::Vector>(collections.collections().access({root.handle})->data);
-    values.resize(100000, thread->stack[0]);
     for (int i = 0; i < 10000; ++i) {
-        ASSERT_NE(collections.newArray(1).handle, 0);
+        vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
+        vm_value_t arr{.type = VM_VALUE_TYPE_ARRAY, .arr = collections.newArray(1).handle};
+        ASSERT_NE(collections.set(vm::Collection::Handle{root.handle}, index, &arr), 0);
     }
 
     const auto markStart = std::chrono::steady_clock::now();
@@ -348,7 +336,7 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_GT(statistics.gc_sweep_time_ns, 0);
     EXPECT_LE(statistics.gc_mark_time_ns, std::chrono::duration_cast<std::chrono::nanoseconds>(markElapsed).count());
     EXPECT_LE(statistics.gc_sweep_time_ns, std::chrono::duration_cast<std::chrono::nanoseconds>(sweepElapsed).count());
-} TODO */
+}
 
 #ifdef ADV_GC_MULTITHREADED
 TEST(GarbageCollector, ReadsStatisticsWithoutWaitingForGcLock) {
@@ -383,7 +371,7 @@ TEST(GarbageCollector, ReadsStatisticsWithoutWaitingForGcLock) {
     reader.join();
     EXPECT_TRUE(finishedWhileLocked);
     EXPECT_TRUE(statistics.gc_heap_has_statistics);
-    EXPECT_EQ(statistics.gc_heap_reserved_bytes, collections.collections().capacity() * sizeof(vm::Collection));
+    EXPECT_EQ(statistics.gc_heap_reserved_bytes, collections.memoryReserved());
 }
 #endif
 
@@ -437,11 +425,10 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     EXPECT_EQ(vm_reflect_native_func(vm, complex), nullptr);
     EXPECT_EQ(reflectionBytes(), emptyBytes);
 
-    const std::string source =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_stats 0\n"
-        "struct Pair { x: int; lookup: map string of array int; }\n"
-        "native complex(value: array map string of Pair): map int of array Pair\n"
-        "native simple_(value: int): int\n.text\nhalt\n";
+    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_stats 0\n"
+                               "struct Pair { x: int; lookup: map string of array int; }\n"
+                               "native complex(value: array map string of Pair): map int of array Pair\n"
+                               "native simple_(value: int): int\n.text\nhalt\n";
     ASSERT_NE(vm_load_script_from_memory(vm, source.data(), static_cast<vm_uint32_t>(source.size())).handle, 0);
     EXPECT_EQ(reflectionBytes(), emptyBytes);
 
@@ -454,14 +441,11 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     deferred(vm_destroy(comparisonVm));
     const auto comparisonNative = vm_register_native(comparisonVm, "complex", callback, nullptr);
     ASSERT_NE(comparisonNative.handle, 0);
-    ASSERT_NE(
-        vm_load_script_from_memory(comparisonVm, source.data(), static_cast<vm_uint32_t>(source.size())).handle, 0);
+    ASSERT_NE(vm_load_script_from_memory(comparisonVm, source.data(), static_cast<vm_uint32_t>(source.size())).handle, 0);
     ASSERT_NE(vm_reflect_native_func(comparisonVm, comparisonNative), nullptr);
     vm_statistics_t comparisonStatistics{};
     vm_get_statistics(comparisonVm, &comparisonStatistics);
-    EXPECT_GE(
-        comparisonStatistics.reflection_bytes,
-        simpleBytes + 4 * (sizeof(vm_reflect_collection_t) + sizeof(vm_reflect_type_t)));
+    EXPECT_GE(comparisonStatistics.reflection_bytes, simpleBytes + 4 * (sizeof(vm_reflect_collection_t) + sizeof(vm_reflect_type_t)));
 
     ASSERT_NE(vm_reflect_native_func(vm, complex), nullptr);
     const auto bothBytes = reflectionBytes();
@@ -472,11 +456,9 @@ TEST(VM, MemoryStatisticsTrackNativeReflectionCache) {
     vm_unregister_native(vm, complex);
     EXPECT_EQ(reflectionBytes(), bothBytes);
 
-    const std::string replacement =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_replacement 0\n"
-        "native complex(value: int): int\n.text\nhalt\n";
-    ASSERT_NE(
-        vm_load_script_from_memory(vm, replacement.data(), static_cast<vm_uint32_t>(replacement.size())).handle, 0);
+    const std::string replacement = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule reflection_replacement 0\n"
+                                    "native complex(value: int): int\n.text\nhalt\n";
+    ASSERT_NE(vm_load_script_from_memory(vm, replacement.data(), static_cast<vm_uint32_t>(replacement.size())).handle, 0);
     const auto remainingBytes = reflectionBytes();
     EXPECT_GE(remainingBytes, simpleBytes);
     EXPECT_LT(remainingBytes, bothBytes);
@@ -498,8 +480,8 @@ TEST(VM, MemoryStatisticsTrackLoadedModuleBytecode) {
     EXPECT_EQ(statistics.module_bytecode_bytes, 0);
 
     const auto makeBytecode = [](std::string_view module, std::string_view instructions) {
-        const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule " +
-                                   std::string(module) + " 0\n.text\n" + std::string(instructions);
+        const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule " + std::string(module) +
+                                   " 0\n.text\n" + std::string(instructions);
         utils::TranslateResult result{};
         auto bytecode = utils::translateTextToBinary(source, result);
         EXPECT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
@@ -595,16 +577,15 @@ TEST(VM, MemoryStatisticsTrackMaterializedGlobalSlots) {
     deferred(vm_destroy(vm));
     vm_set_gc_multithreaded(vm, false);
     vm_set_max_iterations_per_step(vm, 1);
-    const std::string source =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule stats_globals 0\n"
-        "struct Pair { x: int; y: bool; }\n"
-        "var scalar: int\nvar pair: Pair\n.text\n"
-        "push_global scalar\npush_global pair.x\npush_global pair.y\nhalt\n";
+    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule stats_globals 0\n"
+                               "struct Pair { x: int; y: bool; }\n"
+                               "var scalar: int\nvar pair: Pair\n.text\n"
+                               "push_global scalar\npush_global pair.x\npush_global pair.y\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
-    const auto script = vm_load_script_from_memory(
-        vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script =
+        vm_load_script_from_memory(vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(vm, script).handle, 0);
 
@@ -696,15 +677,15 @@ TEST(VM, GarbageCollectionRunsBetweenTicksWithNativeCallbacks) {
             vm,
             "record",
             [](vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t, vm_data_t data) {
-                const auto array = vm_value_new_array(vm, 1);
-                const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
-                const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = 42};
-                EXPECT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
-                EXPECT_EQ(vm_value_collection_length(vm, &array), 1);
-                auto& result = *static_cast<Result*>(data);
-                result.reused |= !result.seen.insert(array.arr.handle).second;
-                ++result.calls;
-            },
+        const auto array = vm_value_new_array(vm, 1);
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+        const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = 42};
+        EXPECT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
+        EXPECT_EQ(vm_value_collection_length(vm, &array), 1);
+        auto& result = *static_cast<Result*>(data);
+        result.reused |= !result.seen.insert(array.arr.handle).second;
+        ++result.calls;
+    },
             &result)
             .handle,
         0);
@@ -730,9 +711,7 @@ TEST(VM, GarbageCollectionWorkerSetting) {
     deferred(vm_destroy(vm));
     std::string message;
     vm_set_logger(
-        vm,
-        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; },
-        &message);
+        vm, [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; }, &message);
     vm_set_gc_multithreaded(vm, false);
     EXPECT_FALSE(vm_get_gc_multithreaded(vm));
     vm_set_gc_multithreaded(vm, true);
@@ -766,8 +745,8 @@ TEST(VM, SynchronousGarbageCollectionSweepsAfterTheNextTick) {
             vm,
             "record",
             [](vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t, vm_data_t data) {
-                static_cast<std::vector<vm_array_h>*>(data)->push_back(vm_value_new_array(vm, 1).arr);
-            },
+        static_cast<std::vector<vm_array_h>*>(data)->push_back(vm_value_new_array(vm, 1).arr);
+    },
             &created)
             .handle,
         0);
@@ -796,12 +775,12 @@ TEST(VM, SynchronousGarbageCollectionPreservesGlobalAndStackRoots) {
             vm,
             "make",
             [](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) {
-                const auto array = vm_value_new_array(vm, 1);
-                const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
-                const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = 42};
-                EXPECT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
-                vm_set_thread_result(vm, thread, 0, &array);
-            },
+        const auto array = vm_value_new_array(vm, 1);
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+        const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = 42};
+        EXPECT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
+        vm_set_thread_result(vm, thread, 0, &array);
+    },
             nullptr)
             .handle,
         0);
@@ -810,26 +789,25 @@ TEST(VM, SynchronousGarbageCollectionPreservesGlobalAndStackRoots) {
             vm,
             "check",
             [](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
-                const auto array = vm_get_thread_arg(vm, thread, 0);
-                const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
-                vm_value_t value{};
-                ASSERT_EQ(vm_value_collection_get(vm, &array, &index, &value, 1), 1);
-                EXPECT_EQ(value.i32, 42);
-                ++*static_cast<int*>(data);
-            },
+        const auto array = vm_get_thread_arg(vm, thread, 0);
+        const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+        vm_value_t value{};
+        ASSERT_EQ(vm_value_collection_get(vm, &array, &index, &value, 1), 1);
+        EXPECT_EQ(value.i32, 42);
+        ++*static_cast<int*>(data);
+    },
             &checked)
             .handle,
         0);
-    const std::string source =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_vm 1\nvar root: array int\n"
-        "native make(): array int\nnative check(value: array int)\n.text\n"
-        "call_native make\npop_global root\ncall_native make\npop_local 0\n"
-        "push 20\nwait\npush_global root\ncall_native check\npush_local 0\ncall_native check\nhalt\n";
+    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_vm 1\nvar root: array int\n"
+                               "native make(): array int\nnative check(value: array int)\n.text\n"
+                               "call_native make\npop_global root\ncall_native make\npop_local 0\n"
+                               "push 20\nwait\npush_global root\ncall_native check\npush_local 0\ncall_native check\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
-    const auto script = vm_load_script_from_memory(
-        vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script =
+        vm_load_script_from_memory(vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(vm, script).handle, 0);
     ASSERT_TRUE(vm_tick(vm, 0));
@@ -861,16 +839,13 @@ TEST(VM, ReportsGarbageCollectionFailure) {
     vm_set_max_iterations_per_step(vm, 0);
     std::string message;
     vm_set_logger(
-        vm,
-        [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; },
-        &message);
-    const std::string source =
-        ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_invalid_stack 257\n.text\nhalt\n";
+        vm, [](vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t text, vm_data_t data) { *static_cast<std::string*>(data) = text; }, &message);
+    const std::string source = ".header\nformat: ADVT\nversion: " VM_VERSION_STRING "\n.export\nmodule gc_invalid_stack 257\n.text\nhalt\n";
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
-    const auto script = vm_load_script_from_memory(
-        vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script =
+        vm_load_script_from_memory(vm, reinterpret_cast<const vm_char_t*>(bytecode.data()), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(vm, script).handle, 0);
     EXPECT_FALSE(vm_tick(vm, 0));
@@ -890,37 +865,29 @@ TEST(VM, Test) {
     auto script = vm_load_script_from_file(vm, "D:\\Development\\Projects\\adv\\build\\win64-debug\\test.adb");
     EXPECT_NE(script, Undefined);
 
-    vm_register_native(
-        vm,
-        "c_func",
-        [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
-            const auto a = vm_get_thread_arg(vm, thread, 0);
-            const auto b = vm_get_thread_arg(vm, thread, 1);
-            assert(a.type == VM_VALUE_TYPE_FLOAT);
-            assert(b.type == VM_VALUE_TYPE_STRING);
-            vm_uint32_t len{};
-            auto strPtr = vm_get_string(vm, b.str, &len);
-            std::string_view str{strPtr, len};
-            std::cout << str << std::endl;
+    vm_register_native(vm, "c_func", [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
+        const auto a = vm_get_thread_arg(vm, thread, 0);
+        const auto b = vm_get_thread_arg(vm, thread, 1);
+        assert(a.type == VM_VALUE_TYPE_FLOAT);
+        assert(b.type == VM_VALUE_TYPE_STRING);
+        vm_uint32_t len{};
+        auto strPtr = vm_get_string(vm, b.str, &len);
+        std::string_view str{strPtr, len};
+        std::cout << str << std::endl;
 
-            auto resultStr = std::to_string(a.f32) + ' ' + std::string(str);
-            vm_value_t result{.type = VM_VALUE_TYPE_STRING, .str = vm_intern_string(vm, resultStr.c_str())};
-            vm_set_thread_result(vm, thread, 0, &result);
-        },
-        nullptr);
+        auto resultStr = std::to_string(a.f32) + ' ' + std::string(str);
+        vm_value_t result{.type = VM_VALUE_TYPE_STRING, .str = vm_intern_string(vm, resultStr.c_str())};
+        vm_set_thread_result(vm, thread, 0, &result);
+    }, nullptr);
 
-    vm_register_native(
-        vm,
-        "sec",
-        [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
-            std::time_t now = std::time(nullptr);
-            std::tm* local_time = std::localtime(&now);
-            vm_value_t result{};
-            result.type = VM_VALUE_TYPE_INT;
-            result.i32 = local_time->tm_sec;
-            vm_set_thread_result(vm, thread, 0, &result);
-        },
-        nullptr);
+    vm_register_native(vm, "sec", [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
+        std::time_t now = std::time(nullptr);
+        std::tm* local_time = std::localtime(&now);
+        vm_value_t result{};
+        result.type = VM_VALUE_TYPE_INT;
+        result.i32 = local_time->tm_sec;
+        vm_set_thread_result(vm, thread, 0, &result);
+    }, nullptr);
 
     vm_set_max_iterations_per_step(vm, 1);
     auto thread = vm_run_thread(vm, script);

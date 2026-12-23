@@ -26,7 +26,9 @@ struct ReflectionResult {
 struct VmGuard {
     vm_t vm{};
 
-    ~VmGuard() { vm_destroy(vm); }
+    ~VmGuard() {
+        vm_destroy(vm);
+    }
 };
 
 void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data) {
@@ -55,25 +57,17 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     const auto childActive = vm_get_thread_arg(vm, thread, 3);
     const auto active = vm_get_thread_arg(vm, thread, 4);
     const auto invalidArg = vm_get_thread_arg(vm, thread, 0x10000);
-    result.valid = std::string_view(outer->fields[0].name) == "child" &&
-                   std::string_view(inner->fields[0].name) == "count" &&
-                   inner->fields[0].type.primitive_type == VM_VALUE_TYPE_INT &&
-                   inner->fields[0].slot_index == 0 && inner->fields[0].slot_count == 1 &&
-                   inner->fields[1].slot_index == 1 && inner->fields[1].slot_count == 1 &&
-                   func->params[1].slot_index == 1 && func->params[1].slot_count == 3 &&
-                   func->params[0].slot_index == 0 && func->params[0].slot_count == 1 &&
-                   outer->fields[0].slot_index == 0 && outer->fields[0].slot_count == 2 &&
-                   std::string_view(outer->fields[1].name) == "active" &&
-                   outer->fields[1].type.primitive_type == VM_VALUE_TYPE_BOOL &&
-                   outer->fields[1].slot_index == 2 && outer->fields[1].slot_count == 1 &&
-                   func->params[2].slot_index == 4 && func->params[2].slot_count == 1 &&
-                   func->return_type->structure == outer &&
-                   func->return_slot_count == outer->slot_count &&
-                   invalidArg.type == VM_VALUE_TYPE_UNKNOWN &&
-                   prefix.type == VM_VALUE_TYPE_INT && prefix.i32 == 7 &&
-                   count.type == VM_VALUE_TYPE_INT && count.i32 == 42 &&
-                   extra.type == VM_VALUE_TYPE_FLOAT && extra.f32 == 1.5f &&
-                   childActive.type == VM_VALUE_TYPE_BOOL && childActive.b &&
+    result.valid = std::string_view(outer->fields[0].name) == "child" && std::string_view(inner->fields[0].name) == "count" &&
+                   inner->fields[0].type.primitive_type == VM_VALUE_TYPE_INT && inner->fields[0].slot_index == 0 &&
+                   inner->fields[0].slot_count == 1 && inner->fields[1].slot_index == 1 && inner->fields[1].slot_count == 1 &&
+                   func->params[1].slot_index == 1 && func->params[1].slot_count == 3 && func->params[0].slot_index == 0 &&
+                   func->params[0].slot_count == 1 && outer->fields[0].slot_index == 0 && outer->fields[0].slot_count == 2 &&
+                   std::string_view(outer->fields[1].name) == "active" && outer->fields[1].type.primitive_type == VM_VALUE_TYPE_BOOL &&
+                   outer->fields[1].slot_index == 2 && outer->fields[1].slot_count == 1 && func->params[2].slot_index == 4 &&
+                   func->params[2].slot_count == 1 && func->return_type->structure == outer &&
+                   func->return_slot_count == outer->slot_count && invalidArg.type == VM_VALUE_TYPE_UNKNOWN &&
+                   prefix.type == VM_VALUE_TYPE_INT && prefix.i32 == 7 && count.type == VM_VALUE_TYPE_INT && count.i32 == 42 &&
+                   extra.type == VM_VALUE_TYPE_FLOAT && extra.f32 == 1.5f && childActive.type == VM_VALUE_TYPE_BOOL && childActive.b &&
                    active.type == VM_VALUE_TYPE_BOOL && !active.b;
 
     const vm_value_t returnCount{.type = VM_VALUE_TYPE_INT, .i32 = 1};
@@ -105,8 +99,7 @@ void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t,
 
     const auto& mapType = func->params[1].type;
     const auto* mapOfArray = mapType.collection;
-    const auto* arrayOfStruct =
-        mapOfArray && mapOfArray->value_type ? mapOfArray->value_type->collection : nullptr;
+    const auto* arrayOfStruct = mapOfArray && mapOfArray->value_type ? mapOfArray->value_type->collection : nullptr;
     const auto* packet = arrayOfStruct && arrayOfStruct->value_type ? arrayOfStruct->value_type->structure : nullptr;
 
     const auto* packetType = func->params[2].type.structure;
@@ -115,24 +108,18 @@ void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t,
     const auto* lookupArray = lookupMap && lookupMap->value_type ? lookupMap->value_type->collection : nullptr;
     const auto* returnMap = func->return_type ? func->return_type->collection : nullptr;
     const auto* returnArray = returnMap && returnMap->value_type ? returnMap->value_type->collection : nullptr;
-    result.valid = array && !array->is_map && arrayType.primitive_type == VM_VALUE_TYPE_UNKNOWN &&
-            map && map->is_map && array->value_type &&
-            array->value_type->primitive_type == VM_VALUE_TYPE_STRING &&
-            point && std::string_view(point->name) == "Point" && point->slot_count == 1 &&
-            mapOfArray && mapOfArray->is_map && mapType.primitive_type == VM_VALUE_TYPE_INT &&
-            arrayOfStruct && !arrayOfStruct->is_map && packet &&
-            std::string_view(packet->name) == "Packet" && packet->slot_count == 2 &&
-            packetType && std::string_view(packetType->name) == "Packet" && packetType->field_count == 2 &&
-            packetType->slot_count == 2 && packetType->fields[0].slot_count == 1 &&
-            packetType->fields[0].type.collection && !packetType->fields[0].type.collection->is_map &&
-            packetType->fields[1].slot_index == 1 && packetType->fields[1].slot_count == 1 &&
-            lookupMap && lookupMap->is_map && lookupArray && !lookupArray->is_map &&
-            returnMap && returnMap->is_map && func->return_type->primitive_type == VM_VALUE_TYPE_FLOAT &&
-            returnArray && !returnArray->is_map && returnArray->value_type &&
-            returnArray->value_type->structure == point && func->return_slot_count == 1 &&
-            func->params[0].slot_index == 0 && func->params[0].slot_count == 1 &&
-            func->params[1].slot_index == 1 && func->params[1].slot_count == 1 &&
-            func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
+    result.valid =
+        array && !array->is_map && arrayType.primitive_type == VM_VALUE_TYPE_UNKNOWN && map && map->is_map && array->value_type &&
+        array->value_type->primitive_type == VM_VALUE_TYPE_STRING && point && std::string_view(point->name) == "Point" &&
+        point->slot_count == 1 && mapOfArray && mapOfArray->is_map && mapType.primitive_type == VM_VALUE_TYPE_INT && arrayOfStruct &&
+        !arrayOfStruct->is_map && packet && std::string_view(packet->name) == "Packet" && packet->slot_count == 2 && packetType &&
+        std::string_view(packetType->name) == "Packet" && packetType->field_count == 2 && packetType->slot_count == 2 &&
+        packetType->fields[0].slot_count == 1 && packetType->fields[0].type.collection && !packetType->fields[0].type.collection->is_map &&
+        packetType->fields[1].slot_index == 1 && packetType->fields[1].slot_count == 1 && lookupMap && lookupMap->is_map && lookupArray &&
+        !lookupArray->is_map && returnMap && returnMap->is_map && func->return_type->primitive_type == VM_VALUE_TYPE_FLOAT && returnArray &&
+        !returnArray->is_map && returnArray->value_type && returnArray->value_type->structure == point && func->return_slot_count == 1 &&
+        func->params[0].slot_index == 0 && func->params[0].slot_count == 1 && func->params[1].slot_index == 1 &&
+        func->params[1].slot_count == 1 && func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
 }
 
 void verifyNativeResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
@@ -161,17 +148,16 @@ void returnNonCanonicalTrue(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_
 }
 
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
-    constexpr char sourceText[] =
-        "struct Inner { count: int; extra: float; }\n"
-        "struct Outer { child: Inner; active: bool; }\n"
-        "native inspect(prefix: int, value: Outer, active: bool): Outer;\n"
-        "native verify(value: int);\n"
-        "var value: Outer;\n"
-        "value.child.count = 42;\n"
-        "value.child.extra = 1.5;\n"
-        "value.active = true;\n"
-        "var result = inspect(7, value, false);\n"
-        "verify(result.child.count);\n";
+    constexpr char sourceText[] = "struct Inner { count: int; extra: float; }\n"
+                                  "struct Outer { child: Inner; active: bool; }\n"
+                                  "native inspect(prefix: int, value: Outer, active: bool): Outer;\n"
+                                  "native verify(value: int);\n"
+                                  "var value: Outer;\n"
+                                  "value.child.count = 42;\n"
+                                  "value.child.extra = 1.5;\n"
+                                  "value.active = true;\n"
+                                  "var result = inspect(7, value, false);\n"
+                                  "verify(result.child.count);\n";
     adv_source_t source{"reflection.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -196,8 +182,7 @@ TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     vm_register_native(vm, "inspect", inspectNative, &reflection);
     vm_register_native(vm, "verify", verifyNativeResult, &reflection);
 
-    const auto script = vm_load_script_from_memory(
-        vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     const auto thread = vm_run_thread(vm, script);
     ASSERT_NE(thread.handle, 0);
@@ -241,8 +226,7 @@ TEST(VM, ReflectsNestedArrayAndMapTypes) {
     result.target = vm_register_native(guard.vm, "inspect", nullptr, nullptr);
     ASSERT_NE(result.target.handle, 0);
     ASSERT_NE(vm_register_native(guard.vm, "trigger", triggerCollectionReflection, &result).handle, 0);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     const auto thread = vm_run_thread(guard.vm, script);
     ASSERT_NE(thread.handle, 0);
@@ -279,8 +263,7 @@ TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
     RuntimeLog log;
     vm_set_logger(guard.vm, captureRuntimeLog, &log);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
 
     const auto thread = vm_run_thread(guard.vm, script);
@@ -292,44 +275,50 @@ TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
 }
 
 TEST(VM, RunsCollectionBuiltins) {
-    constexpr char sourceText[] =
-        "native verifyBool(value: bool);\n"
-        "native verifyInt(value: int);\n"
-        "var items: array int;\n"
-        "items set 0 of 11;\n"
-        "items set 1 of 22;\n"
-        "var valuesCopy = items copy;\n"
-        "verifyBool(items contains 0);\n"
-        "verifyBool(items contains 2);\n"
-        "verifyInt(items length);\n"
-        "verifyBool(items remove 0);\n"
-        "verifyBool(items contains 0);\n"
-        "verifyBool(items contains 1);\n"
-        "verifyInt(items length);\n"
-        "verifyInt(items get 1);\n"
-        "verifyBool(items remove 0);\n"
-        "verifyBool(valuesCopy contains 0);\n"
-        "verifyInt(valuesCopy length);\n"
-        "items clear;\n"
-        "verifyInt(items length);\n"
-        "verifyInt(valuesCopy get 1);\n"
-        "var valuesCopy2 = valuesCopy copy;\n"
-        "verifyInt(valuesCopy2 length);\n"
-        "var entries: map string of int;\n"
-        "entries set \"key\" of 33;\n"
-        "var entriesCopy = entries copy;\n"
-        "verifyBool(entries contains \"key\");\n"
-        "verifyInt(entries length);\n"
-        "verifyBool(entries remove \"key\");\n"
-        "verifyBool(entries contains \"key\");\n"
-        "verifyInt(entries length);\n"
-        "verifyBool(entriesCopy contains \"key\");\n"
-        "verifyInt(entriesCopy get \"key\");\n"
-        "entries set \"other\" of 44;\n"
-        "entries clear;\n"
-        "verifyInt(entries length);\n"
-        "verifyBool(entriesCopy remove \"missing\");\n"
-        "verifyInt(entriesCopy length);\n";
+    constexpr char sourceText[] = "native verifyBool(value: bool);\n"
+                                  "native verifyInt(value: int);\n"
+                                  "var items: array int;\n"
+                                  "items set 1 of 22;\n"
+                                  "verifyBool(items contains 0);\n"
+                                  "verifyBool(items contains 1);\n"
+                                  "verifyBool(items contains 2);\n"
+                                  "verifyInt(items get 0);\n"
+                                  "items set 0 of 11;\n"
+                                  "verifyInt(items get 0);\n"
+                                  "var valuesCopy = items copy;\n"
+                                  "verifyBool(items contains 0);\n"
+                                  "verifyBool(items contains 2);\n"
+                                  "verifyInt(items length);\n"
+                                  "verifyBool(items remove 0);\n"
+                                  "verifyBool(items contains 0);\n"
+                                  "verifyBool(items contains 1);\n"
+                                  "verifyInt(items length);\n"
+                                  "verifyInt(items get 0);\n"
+                                  "verifyBool(items remove 0);\n"
+                                  "verifyBool(valuesCopy contains 0);\n"
+                                  "verifyInt(valuesCopy length);\n"
+                                  "verifyInt(items length);\n"
+                                  "verifyInt(valuesCopy get 1);\n"
+                                  "var valuesCopy2 = valuesCopy copy;\n"
+                                  "verifyInt(valuesCopy2 length);\n"
+                                  "valuesCopy clear;\n"
+                                  "verifyInt(valuesCopy length);\n"
+                                  "verifyInt(valuesCopy2 length);\n"
+                                  "var entries: map string of int;\n"
+                                  "entries set \"key\" of 33;\n"
+                                  "var entriesCopy = entries copy;\n"
+                                  "verifyBool(entries contains \"key\");\n"
+                                  "verifyInt(entries length);\n"
+                                  "verifyBool(entries remove \"key\");\n"
+                                  "verifyBool(entries contains \"key\");\n"
+                                  "verifyInt(entries length);\n"
+                                  "verifyBool(entriesCopy contains \"key\");\n"
+                                  "verifyInt(entriesCopy get \"key\");\n"
+                                  "entries set \"other\" of 44;\n"
+                                  "entries clear;\n"
+                                  "verifyInt(entries length);\n"
+                                  "verifyBool(entriesCopy remove \"missing\");\n"
+                                  "verifyInt(entriesCopy length);\n";
     adv_source_t source{"collections.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -352,24 +341,22 @@ TEST(VM, RunsCollectionBuiltins) {
     std::vector<vm_value_t> results;
     ASSERT_NE(vm_register_native(guard.vm, "verifyBool", captureCollectionResult, &results).handle, 0);
     ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     const auto thread = vm_run_thread(guard.vm, script);
     ASSERT_NE(thread.handle, 0);
     while (vm_tick(guard.vm, 16)) {
     }
 
-    ASSERT_EQ(results.size(), 24u);
+    ASSERT_EQ(results.size(), 31u);
     const std::vector<std::pair<vm_value_type_t, vm_sint32_t>> expected = {
-        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_INT, 2},
-        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_BOOL, 1},
-        {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_INT, 22},  {VM_VALUE_TYPE_BOOL, 0},
-        {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_INT, 0},
-        {VM_VALUE_TYPE_INT, 22},  {VM_VALUE_TYPE_INT, 2},   {VM_VALUE_TYPE_BOOL, 1},
-        {VM_VALUE_TYPE_INT, 1},   {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_BOOL, 0},
-        {VM_VALUE_TYPE_INT, 0},   {VM_VALUE_TYPE_BOOL, 1},  {VM_VALUE_TYPE_INT, 33},
-        {VM_VALUE_TYPE_INT, 0},   {VM_VALUE_TYPE_BOOL, 0},  {VM_VALUE_TYPE_INT, 1}};
+        {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 0}, {VM_VALUE_TYPE_INT, 0},  {VM_VALUE_TYPE_INT, 11},
+        {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 0}, {VM_VALUE_TYPE_INT, 2},  {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 1},
+        {VM_VALUE_TYPE_BOOL, 0}, {VM_VALUE_TYPE_INT, 1},  {VM_VALUE_TYPE_INT, 22}, {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 1},
+        {VM_VALUE_TYPE_INT, 2},  {VM_VALUE_TYPE_INT, 0},  {VM_VALUE_TYPE_INT, 22}, {VM_VALUE_TYPE_INT, 2},  {VM_VALUE_TYPE_INT, 0},
+        {VM_VALUE_TYPE_INT, 2},  {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_INT, 1},  {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_BOOL, 0},
+        {VM_VALUE_TYPE_INT, 0},  {VM_VALUE_TYPE_BOOL, 1}, {VM_VALUE_TYPE_INT, 33}, {VM_VALUE_TYPE_INT, 0},  {VM_VALUE_TYPE_BOOL, 0},
+        {VM_VALUE_TYPE_INT, 1}};
     for (size_t i = 0; i < expected.size(); ++i) {
         EXPECT_EQ(results[i].type, expected[i].first) << "result index " << i;
         if (results[i].type == VM_VALUE_TYPE_BOOL) {
@@ -381,20 +368,19 @@ TEST(VM, RunsCollectionBuiltins) {
 }
 
 TEST(VM, PreservesNestedCollectionItems) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; }\n"
-        "native verifyInt(value: int);\n"
-        "var point: Point;\n"
-        "point.x = 7;\n"
-        "var points: map string of Point;\n"
-        "points set \"first\" of point;\n"
-        "var items: array map string of Point;\n"
-        "items set 0 of points;\n"
-        "verifyInt(items length);\n"
-        "var copiedPoints = items get 0;\n"
-        "verifyInt(copiedPoints length);\n"
-        "var copiedPoint = copiedPoints get \"first\";\n"
-        "verifyInt(copiedPoint.x);\n";
+    constexpr char sourceText[] = "struct Point { x: int; }\n"
+                                  "native verifyInt(value: int);\n"
+                                  "var point: Point;\n"
+                                  "point.x = 7;\n"
+                                  "var points: map string of Point;\n"
+                                  "points set \"first\" of point;\n"
+                                  "var items: array map string of Point;\n"
+                                  "items set 0 of points;\n"
+                                  "verifyInt(items length);\n"
+                                  "var copiedPoints = items get 0;\n"
+                                  "verifyInt(copiedPoints length);\n"
+                                  "var copiedPoint = copiedPoints get \"first\";\n"
+                                  "verifyInt(copiedPoint.x);\n";
     adv_source_t source{"nested-collections.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
 
     adv_options_t options{};
@@ -416,8 +402,7 @@ TEST(VM, PreservesNestedCollectionItems) {
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
     std::vector<vm_value_t> results;
     ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
     while (vm_tick(guard.vm, 16)) {
@@ -430,29 +415,28 @@ TEST(VM, PreservesNestedCollectionItems) {
 }
 
 TEST(VM, RunsMapKeysAndValuesBuiltins) {
-    constexpr char sourceText[] =
-        "struct Point { x: int; y: int; }\n"
-        "native verifyInt(value: int);\n"
-        "var entries: map int of Point;\n"
-        "var point: Point;\n"
-        "point.x = 11; point.y = 22;\n"
-        "entries set 7 of point;\n"
-        "var item_keys = entries keys;\n"
-        "var item_values = entries values;\n"
-        "entries clear;\n"
-        "verifyInt(item_keys length);\n"
-        "verifyInt(item_values length);\n"
-        "verifyInt(item_keys get 0);\n"
-        "var copied: Point = item_values get 0;\n"
-        "verifyInt(copied.x);\n"
-        "verifyInt(copied.y);\n"
-        "var nested: array int;\n"
-        "nested set 0 of 99;\n"
-        "var nested_map: map string of array int;\n"
-        "nested_map set \"key\" of nested;\n"
-        "var nested_values = nested_map values;\n"
-        "var result_array = nested_values get 0;\n"
-        "verifyInt(result_array get 0);\n";
+    constexpr char sourceText[] = "struct Point { x: int; y: int; }\n"
+                                  "native verifyInt(value: int);\n"
+                                  "var entries: map int of Point;\n"
+                                  "var point: Point;\n"
+                                  "point.x = 11; point.y = 22;\n"
+                                  "entries set 7 of point;\n"
+                                  "var item_keys = entries keys;\n"
+                                  "var item_values = entries values;\n"
+                                  "entries clear;\n"
+                                  "verifyInt(item_keys length);\n"
+                                  "verifyInt(item_values length);\n"
+                                  "verifyInt(item_keys get 0);\n"
+                                  "var copied: Point = item_values get 0;\n"
+                                  "verifyInt(copied.x);\n"
+                                  "verifyInt(copied.y);\n"
+                                  "var nested: array int;\n"
+                                  "nested set 0 of 99;\n"
+                                  "var nested_map: map string of array int;\n"
+                                  "nested_map set \"key\" of nested;\n"
+                                  "var nested_values = nested_map values;\n"
+                                  "var result_array = nested_values get 0;\n"
+                                  "verifyInt(result_array get 0);\n";
     adv_source_t source{"map-items.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -485,34 +469,33 @@ TEST(VM, RunsMapKeysAndValuesBuiltins) {
 }
 
 TEST(VM, RunsArraySortBuiltin) {
-    constexpr char sourceText[] =
-        "native verifyInt(value: int);\n"
-        "native verifyBool(value: bool);\n"
-        "native nonCanonicalTrue(): bool;\n"
-        "struct Record { flag: bool; number: int; }\n"
-        "var numbers: array int;\n"
-        "numbers set 0 of 10;\n"
-        "numbers set 1 of -1;\n"
-        "numbers set 2 of 2;\n"
-        "numbers sort;\n"
-        "verifyInt(numbers get 0);\n"
-        "verifyInt(numbers get 1);\n"
-        "verifyInt(numbers get 2);\n"
-        "var flags: array bool;\n"
-        "flags set 0 of true; flags set 1 of false; flags set 2 of nonCanonicalTrue();\n"
-        "flags sort;\n"
-        "verifyBool(flags get 0); verifyBool(flags get 1); verifyBool(flags get 2);\n"
-        "var a: Record; var b: Record; var c: Record;\n"
-        "a.flag = true; a.number = 1; b.number = 2; c.number = 1;\n"
-        "var records: array Record;\n"
-        "records set 0 of a; records set 1 of b; records set 2 of c;\n"
-        "records sort;\n"
-        "var first = records get 0; var second = records get 1; var third = records get 2;\n"
-        "verifyInt(first.number); verifyInt(second.number); verifyInt(third.number);\n"
-        "verifyBool(third.flag);\n"
-        "var noncanonical = nonCanonicalTrue();\n"
-        "verifyBool(false < noncanonical and noncanonical > false and noncanonical == true);\n"
-        "verifyBool(noncanonical <= true and noncanonical >= true and not (noncanonical < true));\n";
+    constexpr char sourceText[] = "native verifyInt(value: int);\n"
+                                  "native verifyBool(value: bool);\n"
+                                  "native nonCanonicalTrue(): bool;\n"
+                                  "struct Record { flag: bool; number: int; }\n"
+                                  "var numbers: array int;\n"
+                                  "numbers set 0 of 10;\n"
+                                  "numbers set 1 of -1;\n"
+                                  "numbers set 2 of 2;\n"
+                                  "numbers sort;\n"
+                                  "verifyInt(numbers get 0);\n"
+                                  "verifyInt(numbers get 1);\n"
+                                  "verifyInt(numbers get 2);\n"
+                                  "var flags: array bool;\n"
+                                  "flags set 0 of true; flags set 1 of false; flags set 2 of nonCanonicalTrue();\n"
+                                  "flags sort;\n"
+                                  "verifyBool(flags get 0); verifyBool(flags get 1); verifyBool(flags get 2);\n"
+                                  "var a: Record; var b: Record; var c: Record;\n"
+                                  "a.flag = true; a.number = 1; b.number = 2; c.number = 1;\n"
+                                  "var records: array Record;\n"
+                                  "records set 0 of a; records set 1 of b; records set 2 of c;\n"
+                                  "records sort;\n"
+                                  "var first = records get 0; var second = records get 1; var third = records get 2;\n"
+                                  "verifyInt(first.number); verifyInt(second.number); verifyInt(third.number);\n"
+                                  "verifyBool(third.flag);\n"
+                                  "var noncanonical = nonCanonicalTrue();\n"
+                                  "verifyBool(false < noncanonical and noncanonical > false and noncanonical == true);\n"
+                                  "verifyBool(noncanonical <= true and noncanonical >= true and not (noncanonical < true));\n";
     adv_source_t source{"array-sort.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -561,24 +544,23 @@ TEST(VM, RunsArraySortBuiltin) {
 }
 
 TEST(VM, RunsArrayReverseBuiltin) {
-    constexpr char sourceText[] =
-        "native verifyInt(value: int);\n"
-        "struct Pair { first: int; second: int; }\n"
-        "var numbers: array int;\n"
-        "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 3;\n"
-        "numbers reverse;\n"
-        "verifyInt(numbers get 0); verifyInt(numbers get 1); verifyInt(numbers get 2);\n"
-        "var pairs: array Pair;\n"
-        "var a: Pair; var b: Pair; var c: Pair;\n"
-        "a.first = 1; a.second = 10;\n"
-        "b.first = 2; b.second = 20;\n"
-        "c.first = 3; c.second = 30;\n"
-        "pairs set 0 of a; pairs set 1 of b; pairs set 2 of c;\n"
-        "pairs reverse;\n"
-        "var first = pairs get 0; var middle = pairs get 1; var last = pairs get 2;\n"
-        "verifyInt(first.first); verifyInt(first.second);\n"
-        "verifyInt(middle.first); verifyInt(middle.second);\n"
-        "verifyInt(last.first); verifyInt(last.second);\n";
+    constexpr char sourceText[] = "native verifyInt(value: int);\n"
+                                  "struct Pair { first: int; second: int; }\n"
+                                  "var numbers: array int;\n"
+                                  "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 3;\n"
+                                  "numbers reverse;\n"
+                                  "verifyInt(numbers get 0); verifyInt(numbers get 1); verifyInt(numbers get 2);\n"
+                                  "var pairs: array Pair;\n"
+                                  "var a: Pair; var b: Pair; var c: Pair;\n"
+                                  "a.first = 1; a.second = 10;\n"
+                                  "b.first = 2; b.second = 20;\n"
+                                  "c.first = 3; c.second = 30;\n"
+                                  "pairs set 0 of a; pairs set 1 of b; pairs set 2 of c;\n"
+                                  "pairs reverse;\n"
+                                  "var first = pairs get 0; var middle = pairs get 1; var last = pairs get 2;\n"
+                                  "verifyInt(first.first); verifyInt(first.second);\n"
+                                  "verifyInt(middle.first); verifyInt(middle.second);\n"
+                                  "verifyInt(last.first); verifyInt(last.second);\n";
     adv_source_t source{"array-reverse.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -597,8 +579,7 @@ TEST(VM, RunsArrayReverseBuiltin) {
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
     std::vector<vm_value_t> results;
     ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
     while (vm_tick(guard.vm, 16)) {
@@ -613,37 +594,36 @@ TEST(VM, RunsArrayReverseBuiltin) {
 }
 
 TEST(VM, RunsArrayLowerboundAndUpperboundBuiltins) {
-    constexpr char sourceText[] =
-        "native verifyInt(value: int);\n"
-        "struct Point { x: int; y: int; }\n"
-        "var numbers: array int;\n"
-        "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 2; numbers set 3 of 4;\n"
-        "numbers sort;\n"
-        "verifyInt(numbers lowerbound 2);\n"
-        "verifyInt(numbers upperbound 2);\n"
-        "verifyInt(numbers lowerbound 3);\n"
-        "verifyInt(numbers upperbound 3);\n"
-        "verifyInt(numbers lowerbound 0);\n"
-        "verifyInt(numbers upperbound 9);\n"
-        "var flags: array bool;\n"
-        "flags set 0 of true; flags set 1 of false; flags sort;\n"
-        "verifyInt(flags lowerbound false);\n"
-        "verifyInt(flags upperbound false);\n"
-        "verifyInt(flags lowerbound true);\n"
-        "verifyInt(flags upperbound true);\n"
-        "var points: array Point;\n"
-        "var first: Point; var second: Point; var third: Point; var target: Point;\n"
-        "first.x = 2; first.y = 0;\n"
-        "second.x = 1; second.y = 9;\n"
-        "third.x = 1; third.y = 3;\n"
-        "target.x = 1; target.y = 9;\n"
-        "points set 0 of first; points set 1 of second; points set 2 of third;\n"
-        "points sort;\n"
-        "verifyInt(points lowerbound target);\n"
-        "verifyInt(points upperbound target);\n"
-        "target.y = 4;\n"
-        "verifyInt(points lowerbound target);\n"
-        "verifyInt(points upperbound target);\n";
+    constexpr char sourceText[] = "native verifyInt(value: int);\n"
+                                  "struct Point { x: int; y: int; }\n"
+                                  "var numbers: array int;\n"
+                                  "numbers set 0 of 1; numbers set 1 of 2; numbers set 2 of 2; numbers set 3 of 4;\n"
+                                  "numbers sort;\n"
+                                  "verifyInt(numbers lowerbound 2);\n"
+                                  "verifyInt(numbers upperbound 2);\n"
+                                  "verifyInt(numbers lowerbound 3);\n"
+                                  "verifyInt(numbers upperbound 3);\n"
+                                  "verifyInt(numbers lowerbound 0);\n"
+                                  "verifyInt(numbers upperbound 9);\n"
+                                  "var flags: array bool;\n"
+                                  "flags set 0 of true; flags set 1 of false; flags sort;\n"
+                                  "verifyInt(flags lowerbound false);\n"
+                                  "verifyInt(flags upperbound false);\n"
+                                  "verifyInt(flags lowerbound true);\n"
+                                  "verifyInt(flags upperbound true);\n"
+                                  "var points: array Point;\n"
+                                  "var first: Point; var second: Point; var third: Point; var target: Point;\n"
+                                  "first.x = 2; first.y = 0;\n"
+                                  "second.x = 1; second.y = 9;\n"
+                                  "third.x = 1; third.y = 3;\n"
+                                  "target.x = 1; target.y = 9;\n"
+                                  "points set 0 of first; points set 1 of second; points set 2 of third;\n"
+                                  "points sort;\n"
+                                  "verifyInt(points lowerbound target);\n"
+                                  "verifyInt(points upperbound target);\n"
+                                  "target.y = 4;\n"
+                                  "verifyInt(points lowerbound target);\n"
+                                  "verifyInt(points upperbound target);\n";
     adv_source_t source{"array-bounds.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -662,8 +642,7 @@ TEST(VM, RunsArrayLowerboundAndUpperboundBuiltins) {
     ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
     std::vector<vm_value_t> results;
     ASSERT_NE(vm_register_native(guard.vm, "verifyInt", captureCollectionResult, &results).handle, 0);
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
     while (vm_tick(guard.vm, 16)) {
@@ -791,7 +770,7 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     EXPECT_EQ(output[0].i32, 11);
     EXPECT_EQ(output[1].i32, 21);
 
-    const vm_value_t sourceKey{.type = VM_VALUE_TYPE_INT, .i32 = 1};
+    const vm_value_t sourceKey{.type = VM_VALUE_TYPE_INT, .i32 = 2};
     EXPECT_TRUE(vm_value_collection_remove(vm, &array, &sourceKey));
     EXPECT_EQ(vm_value_collection_get(vm, &array, &sourceKey, output, 2), 0);
     EXPECT_EQ(vm_value_collection_get(vm, &slice, &firstKey, output, 2), 2);
@@ -806,10 +785,10 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     EXPECT_EQ(vm_value_collection_set(vm, &invalidArray, &firstKey, output, 2), 0);
     EXPECT_EQ(vm_value_collection_copy(vm, &invalidArray).type, VM_VALUE_TYPE_UNKNOWN);
 
-    const auto emptySlice = vm_value_array_slice(vm, &array, 3, 0);
+    const auto emptySlice = vm_value_array_slice(vm, &array, 2, 0);
     ASSERT_EQ(emptySlice.type, VM_VALUE_TYPE_ARRAY);
     EXPECT_EQ(vm_value_collection_length(vm, &emptySlice), 0);
-    EXPECT_EQ(vm_value_array_slice(vm, &array, 2, 2).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_array_slice(vm, &array, 2, 2).type, VM_VALUE_TYPE_ARRAY);
 
     const auto map = vm_value_new_map(vm, 1);
     ASSERT_EQ(map.type, VM_VALUE_TYPE_MAP);
@@ -818,17 +797,14 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
 
     const vm_value_t mapKeyA{.type = VM_VALUE_TYPE_INT, .i32 = 7};
     const vm_value_t mapKeyB{.type = VM_VALUE_TYPE_INT, .i32 = 9};
-    const vm_value_t mapValueA[2] = {
-        {.type = VM_VALUE_TYPE_INT, .i32 = 70}, {.type = VM_VALUE_TYPE_INT, .i32 = 700}};
-    const vm_value_t mapValueB[2] = {
-        {.type = VM_VALUE_TYPE_INT, .i32 = 90}, {.type = VM_VALUE_TYPE_INT, .i32 = 900}};
+    const vm_value_t mapValueA[2] = {{.type = VM_VALUE_TYPE_INT, .i32 = 70}, {.type = VM_VALUE_TYPE_INT, .i32 = 700}};
+    const vm_value_t mapValueB[2] = {{.type = VM_VALUE_TYPE_INT, .i32 = 90}, {.type = VM_VALUE_TYPE_INT, .i32 = 900}};
     auto wideMap = vm_value_new_map(vm, 2);
     ASSERT_EQ(wideMap.type, VM_VALUE_TYPE_MAP);
     ASSERT_EQ(vm_value_collection_set(vm, &wideMap, &mapKeyA, mapValueA, 2), 2);
     ASSERT_EQ(vm_value_collection_set(vm, &wideMap, &mapKeyB, mapValueB, 2), 2);
 
-    vm_value_t mapKeys[2] = {
-        {.type = VM_VALUE_TYPE_INT, .i32 = -1}, {.type = VM_VALUE_TYPE_INT, .i32 = -1}};
+    vm_value_t mapKeys[2] = {{.type = VM_VALUE_TYPE_INT, .i32 = -1}, {.type = VM_VALUE_TYPE_INT, .i32 = -1}};
     EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 1), 0);
     EXPECT_EQ(mapKeys[0].i32, -1);
     EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 2), 2);
@@ -901,8 +877,7 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     for (vm_sint32_t i = 0; i < 3; ++i) {
         const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
         const vm_value_t value[] = {
-            {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][0]},
-            {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][1]}};
+            {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][0]}, {.type = VM_VALUE_TYPE_INT, .i32 = structureValues[i][1]}};
         ASSERT_EQ(vm_value_collection_set(vm, &structures, &index, value, 2), 2);
     }
     ASSERT_TRUE(vm_value_array_sort(vm, &structures));
@@ -926,7 +901,7 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     const vm_value_t index0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     const vm_value_t index1{.type = VM_VALUE_TYPE_INT, .i32 = 1};
     const vm_value_t index2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
-    EXPECT_FALSE(vm_value_collection_contains(vm, &sparse, &index0));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index0));
     EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index1));
     EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index2));
     vm_value_t sparseValue{};
@@ -936,7 +911,7 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     EXPECT_EQ(sparseValue.i32, 9);
 
     auto booleans = vm_value_new_array(vm, 1);
-    const vm_value_t boolValue0{.type = VM_VALUE_TYPE_BOOL, .b = -1};
+    const vm_value_t boolValue0{.type = VM_VALUE_TYPE_BOOL, .b = -2};
     const vm_value_t boolValue1{.type = VM_VALUE_TYPE_BOOL, .b = false};
     ASSERT_EQ(vm_value_collection_set(vm, &booleans, &index0, &boolValue0, 1), 1);
     ASSERT_EQ(vm_value_collection_set(vm, &booleans, &index1, &boolValue1, 1), 1);
@@ -946,7 +921,7 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     EXPECT_EQ(sortedBool.type, VM_VALUE_TYPE_BOOL);
     EXPECT_FALSE(sortedBool.b);
     ASSERT_EQ(vm_value_collection_get(vm, &booleans, &index1, &sortedBool, 1), 1);
-    EXPECT_EQ(sortedBool.b, -1);
+    EXPECT_EQ(sortedBool.b, 1);
 
     auto booleanKeys = vm_value_new_map(vm, 1);
     const vm_value_t canonicalTrue{.type = VM_VALUE_TYPE_BOOL, .b = true};
@@ -979,9 +954,7 @@ TEST(VM, PublicArrayReversePreservesItemsAndSparseSlots) {
     const vm_sint32_t values[][2] = {{1, 10}, {2, 20}, {3, 30}};
     for (vm_sint32_t i = 0; i < 3; ++i) {
         const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
-        const vm_value_t item[] = {
-            {.type = VM_VALUE_TYPE_INT, .i32 = values[i][0]},
-            {.type = VM_VALUE_TYPE_INT, .i32 = values[i][1]}};
+        const vm_value_t item[] = {{.type = VM_VALUE_TYPE_INT, .i32 = values[i][0]}, {.type = VM_VALUE_TYPE_INT, .i32 = values[i][1]}};
         ASSERT_EQ(vm_value_collection_set(vm, &array, &index, item, 2), 2);
     }
     ASSERT_TRUE(vm_value_array_reverse(vm, &array));
@@ -1006,7 +979,7 @@ TEST(VM, PublicArrayReversePreservesItemsAndSparseSlots) {
     vm_value_t item{};
     ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index0, &item, 1), 1);
     EXPECT_EQ(item.i32, 9);
-    EXPECT_FALSE(vm_value_collection_contains(vm, &sparse, &index1));
+    EXPECT_EQ(vm_value_collection_length(vm, &sparse), 3);
     ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index2, &item, 1), 1);
     EXPECT_EQ(item.i32, 7);
 
@@ -1064,14 +1037,11 @@ TEST(VM, PublicArrayBoundsReturnInsertionPositions) {
     for (vm_sint32_t i = 0; i < 3; ++i) {
         const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
         const vm_value_t record[] = {
-            {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][0]},
-            {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][1]}};
+            {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][0]}, {.type = VM_VALUE_TYPE_INT, .i32 = recordValues[i][1]}};
         ASSERT_EQ(vm_value_collection_set(vm, &records, &index, record, 2), 2);
     }
     ASSERT_TRUE(vm_value_array_sort(vm, &records));
-    const vm_value_t target[] = {
-        {.type = VM_VALUE_TYPE_INT, .i32 = 1},
-        {.type = VM_VALUE_TYPE_INT, .i32 = 9}};
+    const vm_value_t target[] = {{.type = VM_VALUE_TYPE_INT, .i32 = 1}, {.type = VM_VALUE_TYPE_INT, .i32 = 9}};
     EXPECT_EQ(vm_value_array_lowerbound(vm, &records, target, 2), 1);
     EXPECT_EQ(vm_value_array_upperbound(vm, &records, target, 2), 2);
 }
@@ -1103,15 +1073,14 @@ TEST(VM, ResumesThreadAfterInstructionBudgetIsExhausted) {
             guard.vm,
             "record",
             [](vm_t, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
-                static_cast<std::vector<vm_thread_h>*>(data)->push_back(thread);
-            },
+        static_cast<std::vector<vm_thread_h>*>(data)->push_back(thread);
+    },
             &calls)
             .handle,
         0);
     vm_set_max_iterations_per_step(guard.vm, 1);
 
-    const auto script = vm_load_script_from_memory(
-        guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
     ASSERT_NE(script.handle, 0);
     const auto firstThread = vm_run_thread(guard.vm, script);
     const auto secondThread = vm_run_thread(guard.vm, script);

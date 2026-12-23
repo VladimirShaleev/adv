@@ -7,28 +7,78 @@ namespace vm {
 
 class NativeManager;
 
+class ItemInfoManager {
+public:
+    struct ItemInfo {
+        vm_string_h itemTypes;
+        vm_string_h managedIndices;
+    };
+
+    ItemInfo getInfo(std::span<const vm_value_t> values) {
+        char types[256]{};
+        char managed[256]{};
+        size_t managedCount = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            types[i] = static_cast<char>(values[i].type);
+            if (values[i].type >= VM_VALUE_TYPE_ARRAY && values[i].type <= VM_VALUE_TYPE_MAP) {
+                managed[managedCount++] = static_cast<char>(i + 1);
+            }
+        }
+        std::string_view typeView(types, values.size());
+        std::string_view managedView(managed, managedCount);
+        return ItemInfo{_types.insert(typeView), _types.insert(managedView)};
+    }
+
+    std::string_view view(vm_string_h typeHandle) const noexcept {
+        return _types[typeHandle];
+    }
+
+    [[nodiscard]] size_t memoryUsed() const noexcept {
+        return _types.memoryUsed();
+    }
+
+    [[nodiscard]] size_t memoryReserved() const noexcept {
+        return _types.memoryReserved();
+    }
+
+    [[nodiscard]] static vm_value_type_t type(std::string_view types, size_t index) noexcept {
+        return index < types.size() ? static_cast<vm_value_type_t>(types[index]) : VM_VALUE_TYPE_UNKNOWN;
+    }
+
+    [[nodiscard]] static size_t managedIndex(std::string_view managed, size_t index) noexcept {
+        return index < managed.size() ? static_cast<size_t>(managed[index]) - 1 : 255;
+    }
+
+private:
+    utils::StringPool _types;
+};
+
 struct Collection {
     struct Handle {
         vm_uint32_t handle;
     };
 
-    struct SlotInfo {
-        vm_uint16_t type : 4;
-        vm_uint16_t managedSlot : 12;
-    };
-
     template <size_t N>
     using Page = std::array<vm_uint32_t, N>;
-    using Map16 = std::unordered_map<vm_value_t, Page<16>>;
-    using Map32 = std::unordered_map<vm_value_t, Page<32>>;
-    using Map64 = std::unordered_map<vm_value_t, Page<64>>;
-    using Map128 = std::unordered_map<vm_value_t, Page<128>>;
-    using Map256 = std::unordered_map<vm_value_t, Page<256>>;
-    using Vector = std::vector<vm_uint32_t>;
+
+    template <size_t N>
+    using MapN = std::unordered_map<
+        vm_value_t,
+        Page<N>,
+        std::hash<vm_value_t>,
+        std::equal_to<vm_value_t>,
+        utils::AlignedAllocator<std::pair<const vm_value_t, Page<N>>>>;
+
+    using Map16 = MapN<16>;
+    using Map32 = MapN<32>;
+    using Map64 = MapN<64>;
+    using Map128 = MapN<128>;
+    using Map256 = MapN<256>;
+    using Vector = std::vector<vm_uint32_t, utils::AlignedAllocator<vm_uint32_t>>;
 
     vm_uint16_t itemSize{};
-    vm_uint16_t managedSlotCount{};
-    std::vector<SlotInfo> slotInfos{};
+    vm_string_h itemTypes{};
+    vm_string_h managedIndices{};
     vm_uint8_t gcIteration{};
     std::variant<Vector, Map16, Map32, Map64, Map128, Map256> data;
 };
@@ -60,7 +110,11 @@ public:
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
 
     CollectionPool& collections() noexcept;
+    ItemInfoManager& itemInfoManager() noexcept;
     void setGcIteration(vm_uint8_t gcIteration) noexcept;
+
+    [[nodiscard]] size_t memoryUsed() const noexcept;
+    [[nodiscard]] size_t memoryReserved() const noexcept;
 
     [[nodiscard]] static vm_value_t valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept;
     [[nodiscard]] static vm_uint32_t rawFromValue(const vm_value_t& value) noexcept;
@@ -94,6 +148,7 @@ private:
     Cache& _cache;
     vm_uint8_t _gcIteration{};
     CollectionPool _collections;
+    ItemInfoManager _itemInfoManager;
 };
 
 } // namespace vm

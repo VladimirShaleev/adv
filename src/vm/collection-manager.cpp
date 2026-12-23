@@ -7,22 +7,21 @@ CollectionManager::CollectionManager(Cache& cache) noexcept : _cache(cache) {
 }
 
 void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept {
-    auto _ = nativeManager.registerFunc(utils::BuiltinCollectionContains, builtinCollectionContains, this);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionRemove, builtinCollectionRemove, this);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionLength, builtinCollectionLength, this);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionCopy, builtinCollectionCopy, this);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionClear, builtinCollectionClear, this);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionGet, builtinCollectionGet, this, builtinCollectionGetSlots);
-    _ = nativeManager.registerFunc(utils::BuiltinCollectionSet, builtinCollectionSet, this, builtinCollectionSetSlots);
-    _ = nativeManager.registerFunc(utils::BuiltinMapKeys, builtinMapKeys, this);
-    _ = nativeManager.registerFunc(utils::BuiltinMapValues, builtinMapValues, this);
-    _ = nativeManager.registerFunc(utils::BuiltinArraySort, builtinArraySort, this);
-    _ = nativeManager.registerFunc(utils::BuiltinArrayReverse, builtinArrayReverse, this);
-    _ = nativeManager.registerFunc(utils::BuiltinArrayLowerbound, builtinArrayLowerbound, this, builtinArrayBoundSlots);
-    _ = nativeManager.registerFunc(utils::BuiltinArrayUpperbound, builtinArrayUpperbound, this, builtinArrayBoundSlots);
-    _ = nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
-    _ = nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
-    _ = _;
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionContains, builtinCollectionContains, this);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionRemove, builtinCollectionRemove, this);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionLength, builtinCollectionLength, this);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionCopy, builtinCollectionCopy, this);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionClear, builtinCollectionClear, this);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionGet, builtinCollectionGet, this, builtinCollectionGetSlots);
+    (void)nativeManager.registerFunc(utils::BuiltinCollectionSet, builtinCollectionSet, this, builtinCollectionSetSlots);
+    (void)nativeManager.registerFunc(utils::BuiltinMapKeys, builtinMapKeys, this);
+    (void)nativeManager.registerFunc(utils::BuiltinMapValues, builtinMapValues, this);
+    (void)nativeManager.registerFunc(utils::BuiltinArraySort, builtinArraySort, this);
+    (void)nativeManager.registerFunc(utils::BuiltinArrayReverse, builtinArrayReverse, this);
+    (void)nativeManager.registerFunc(utils::BuiltinArrayLowerbound, builtinArrayLowerbound, this, builtinArrayBoundSlots);
+    (void)nativeManager.registerFunc(utils::BuiltinArrayUpperbound, builtinArrayUpperbound, this, builtinArrayBoundSlots);
+    (void)nativeManager.registerFunc(utils::BuiltinNewArray, builtinNewArray, this);
+    (void)nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
 }
 
 bool CollectionManager::isValidHandle(Collection::Handle handle) const noexcept {
@@ -55,16 +54,13 @@ bool CollectionManager::remove(Collection::Handle handle, const vm_value_t& key)
     std::visit([&](auto& data) {
         using CollectionType = std::decay_t<decltype(data)>;
         if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
+            const size_t itemSize = collection->itemSize;
             if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
-                const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
-                const auto end = offset + collection->itemSize;
+                const auto offset = static_cast<size_t>(key.i32) * itemSize;
+                const auto end = offset + itemSize;
                 if (end <= data.size()) {
-                    auto item = data.data() + static_cast<size_t>(offset);
-                    // TODO:
-                    // if (item->type != VM_VALUE_TYPE_UNKNOWN) {
-                    //     std::memset(item, 0, collection->itemSize * sizeof(vm_value_t));
-                    //     result = true;
-                    // }
+                    data.erase(data.begin() + offset, data.begin() + offset + itemSize);
+                    result = true;
                 }
             }
         } else {
@@ -113,8 +109,11 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
 
     const auto itemSize = sourceCollection->itemSize;
     const auto itemCountInSource = itemSize == 0 ? 0 : source->size() / itemSize;
-    if (startItem > itemCountInSource || itemCount > itemCountInSource - startItem) {
-        return Undefined;
+    if (startItem > itemCountInSource) {
+        startItem = itemCountInSource;
+        itemCount = 0;
+    } else if (itemCount > itemCountInSource - startItem) {
+        itemCount = itemCountInSource - startItem;
     }
 
     const auto startSlot = static_cast<uint64_t>(startItem) * itemSize;
@@ -124,6 +123,8 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
 
     auto [sliceHandle, destination] = _collections.obtainAndAccess();
     destination->itemSize = itemSize;
+    destination->itemTypes = sourceCollection->itemTypes;
+    destination->managedIndices = sourceCollection->managedIndices;
     destination->gcIteration = _gcIteration;
     destination->data = std::move(sliced);
     return {sliceHandle.handle};
@@ -147,10 +148,9 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
     if (items->size() % itemSize != 0) {
         return false;
     }
-    if (collection->managedSlotCount > 0) {
+    if (collection->managedIndices != Undefined) {
         return false;
     }
-
     const auto itemCount = items->size() / itemSize;
     if (itemCount <= 1) {
         return true;
@@ -161,12 +161,12 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
         for (size_t i = 0; i < itemCount; ++i) {
             order[i] = i;
         }
-        auto& infos = collection->slotInfos;
+        auto itemTypes = _itemInfoManager.view(collection->itemTypes);
         std::sort(order.begin(), order.end(), [&](size_t lhsIndex, size_t rhsIndex) {
             const auto lhsOffset = lhsIndex * itemSize;
             const auto rhsOffset = rhsIndex * itemSize;
             for (size_t slot = 0; slot < itemSize; ++slot) {
-                const auto type = static_cast<vm_value_type_t>(infos[slot].type);
+                const auto type = _itemInfoManager.type(itemTypes, slot);
                 const auto lhs = valueFromRaw(type, (*items)[lhsOffset + slot]);
                 const auto rhs = valueFromRaw(type, (*items)[rhsOffset + slot]);
                 const auto result = compareValues(lhs, rhs);
@@ -240,7 +240,7 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
     if (items->size() % itemSize != 0) {
         return -1;
     }
-    if (collection->managedSlotCount > 0) {
+    if (collection->managedIndices != Undefined) {
         return -1;
     }
     const auto itemCount = items->size() / itemSize;
@@ -249,13 +249,14 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
     }
     size_t first = 0;
     size_t last = itemCount;
-    const auto& infos = collection->slotInfos;
+    const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
     while (first < last) {
         const auto middle = (first + last) / 2;
         const auto offset = middle * itemSize;
         int comparison = 0;
         for (vm_uint16_t slot = 0; slot < itemSize; ++slot) {
-            const auto& lhs = valueFromRaw(static_cast<vm_value_type_t>(infos[slot].type), (*items)[offset + slot]);
+            const auto type = _itemInfoManager.type(itemTypes, slot);
+            const auto& lhs = valueFromRaw(type, (*items)[offset + slot]);
             comparison = compareValues(lhs, value[slot]);
             if (comparison != 0) {
                 break;
@@ -278,15 +279,16 @@ bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm
     auto hasResult = false;
     std::visit([&](auto& data) {
         using CollectionType = std::decay_t<decltype(data)>;
-        auto& infos = collection->slotInfos;
+        const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
         if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
             if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
                 const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
                 const auto end = offset + collection->itemSize;
-                if (end <= data.size() && infos[0].type != VM_VALUE_TYPE_UNKNOWN) {
+                if (end <= data.size()) {
                     for (size_t i = 0; i < collection->itemSize; ++i) {
+                        const auto type = _itemInfoManager.type(itemTypes, i);
                         const vm_uint32_t raw = data[static_cast<size_t>(offset) + i];
-                        *dest++ = valueFromRaw(static_cast<vm_value_type_t>(infos[i].type), raw);
+                        *dest++ = valueFromRaw(type, raw);
                         hasResult = true;
                     }
                 }
@@ -295,12 +297,11 @@ bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm
             auto it = data.find(key);
             if (it != data.end()) {
                 auto dataPtr = it->second.data();
-                if (infos[0].type != VM_VALUE_TYPE_UNKNOWN) {
-                    for (size_t i = 0; i < collection->itemSize; ++i) {
-                        const vm_uint32_t raw = dataPtr[i];
-                        *dest++ = valueFromRaw(static_cast<vm_value_type_t>(infos[i].type), raw);
-                        hasResult = true;
-                    }
+                for (size_t i = 0; i < collection->itemSize; ++i) {
+                    const vm_uint32_t raw = dataPtr[i];
+                    const auto type = _itemInfoManager.type(itemTypes, i);
+                    *dest++ = valueFromRaw(type, raw);
+                    hasResult = true;
                 }
             }
         }
@@ -341,34 +342,54 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
     auto collection = _collections.access(handle);
     auto written = false;
     try {
-        if (collection->slotInfos.empty()) {
-            collection->slotInfos.resize(collection->itemSize);
+        if (collection->itemTypes == Undefined) {
+            const auto info = _itemInfoManager.getInfo({value, static_cast<size_t>(collection->itemSize)});
+            collection->itemTypes = info.itemTypes;
+            collection->managedIndices = info.managedIndices;
+        } else {
+            const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
             for (size_t i = 0; i < collection->itemSize; ++i) {
-                collection->slotInfos[i].type = static_cast<vm_uint16_t>(value[i].type);
-                if (value[i].type >= utils::PrimitiveCount) {
-                    collection->slotInfos[collection->managedSlotCount++].managedSlot = static_cast<vm_uint16_t>(i);
+                const auto type = _itemInfoManager.type(itemTypes, i);
+                if (value[i].type != type) {
+                    return false;
                 }
             }
         }
         std::visit([&](auto& data) {
             using CollectionType = std::decay_t<decltype(data)>;
             const size_t itemSize = collection->itemSize;
-            auto& infos = collection->slotInfos;
             if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
                 if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && itemSize > 0) {
                     const auto offset = static_cast<uint64_t>(key.i32) * itemSize;
                     const auto end = offset + itemSize;
-                    if (end <= data.max_size()) {
-                        if (end > data.size()) {
-                            data.resize(static_cast<size_t>(end));
-                        }
-                        for (size_t i = 0; i < itemSize; ++i) {
-                            if (value[i].type == infos[i].type) {
-                                data[static_cast<size_t>(offset) + i] = rawFromValue(value[i]);
-                                written = true;
+                    if (end > data.size()) {
+                        const auto oldSize = data.size();
+                        data.resize(static_cast<size_t>(end));
+                        if (collection->managedIndices != Undefined) {
+                            const auto newSize = end - itemSize;
+                            auto managedIndicesView = _itemInfoManager.view(collection->managedIndices);
+                            for (size_t item = oldSize; item < newSize; item += itemSize) {
+                                for (size_t m = 0; m < managedIndicesView.size(); ++m) {
+                                    const auto slot = _itemInfoManager.managedIndex(managedIndicesView, m);
+                                    const auto prototypeHandle = Collection::Handle{
+                                        value[slot].type == VM_VALUE_TYPE_ARRAY ? value[slot].arr.handle : value[slot].map.handle};
+                                    if (prototypeHandle != Undefined) {
+                                        const auto prototype = _collections.access(prototypeHandle);
+                                        const auto handle = value[slot].type == VM_VALUE_TYPE_ARRAY ? newArray(prototype->itemSize).handle
+                                                                                                    : newMap(prototype->itemSize).handle;
+                                        auto collection = _collections.access(Collection::Handle{handle});
+                                        collection->itemTypes = prototype->itemTypes;
+                                        collection->managedIndices = prototype->managedIndices;
+                                        data[item + slot] = handle;
+                                    }
+                                }
                             }
                         }
                     }
+                    for (size_t i = 0; i < itemSize; ++i) {
+                        data[static_cast<size_t>(offset) + i] = rawFromValue(value[i]);
+                    }
+                    written = true;
                 }
             } else {
                 if (key.type > VM_VALUE_TYPE_UNKNOWN && key.type < utils::PrimitiveCount) {
@@ -376,11 +397,9 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                     auto [it, _] = data.emplace(key, PageType{});
                     auto dataPtr = it->second.data();
                     for (size_t i = 0; i < itemSize; ++i) {
-                        if (value[i].type == infos[i].type) {
-                            dataPtr[i] = rawFromValue(value[i]);
-                            written = true;
-                        }
+                        dataPtr[i] = rawFromValue(value[i]);
                     }
+                    written = true;
                 }
             }
         }, collection->data);
@@ -423,11 +442,11 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
     destination->gcIteration = _gcIteration;
     destination->data = std::move(items);
     if (keys) {
-        destination->slotInfos.resize(1);
-        destination->slotInfos[0].type = keyType;
+        const vm_value_t keyValue = {.type = keyType};
+        destination->itemTypes = _itemInfoManager.getInfo({&keyValue, 1}).itemTypes;
     } else {
-        destination->managedSlotCount = source->managedSlotCount;
-        destination->slotInfos = source->slotInfos;
+        destination->itemTypes = source->itemTypes;
+        destination->managedIndices = source->managedIndices;
     }
     return {arrayHandle.handle};
 }
@@ -482,8 +501,20 @@ CollectionPool& CollectionManager::collections() noexcept {
     return _collections;
 }
 
+ItemInfoManager& CollectionManager::itemInfoManager() noexcept {
+    return _itemInfoManager;
+}
+
 void CollectionManager::setGcIteration(vm_uint8_t gcIteration) noexcept {
     _gcIteration = gcIteration;
+}
+
+size_t CollectionManager::memoryUsed() const noexcept {
+    return _collections.memoryUsed() + _itemInfoManager.memoryUsed();
+}
+
+size_t CollectionManager::memoryReserved() const noexcept {
+    return _collections.memoryReserved() + _itemInfoManager.memoryReserved();
 }
 
 vm_value_t CollectionManager::valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept {
