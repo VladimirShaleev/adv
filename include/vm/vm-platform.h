@@ -125,6 +125,7 @@ typedef float       vm_float32_t; /**< 32 bit float point. */
 typedef double      vm_float64_t; /**< 64 bit float point. */
 typedef const char* vm_utf8_t;    /**< utf8 string. */
 typedef void*       vm_data_t;    /**< pointer to data. */
+typedef const void* vm_cdata_t;   /**< const pointer to data. */
 /** @} */
 
 /** @} */

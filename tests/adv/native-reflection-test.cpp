@@ -805,9 +805,9 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     ASSERT_EQ(vm_value_collection_set(vm, &wideMap, &mapKeyB, mapValueB, 2), 2);
 
     vm_value_t mapKeys[2] = {{.type = VM_VALUE_TYPE_INT, .i32 = -1}, {.type = VM_VALUE_TYPE_INT, .i32 = -1}};
-    EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 1), 0);
+    EXPECT_EQ(vm_value_map_copy_keys(vm, &wideMap, mapKeys, 1), 0);
     EXPECT_EQ(mapKeys[0].i32, -1);
-    EXPECT_EQ(vm_value_collection_get_keys(vm, &wideMap, mapKeys, 2), 2);
+    EXPECT_EQ(vm_value_map_copy_keys(vm, &wideMap, mapKeys, 2), 2);
     for (const auto& mapKey : mapKeys) {
         vm_value_t mapValue[2]{};
         ASSERT_EQ(vm_value_collection_get(vm, &wideMap, &mapKey, mapValue, 2), 2);

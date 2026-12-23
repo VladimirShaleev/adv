@@ -583,6 +583,84 @@ vm_value_collection_copy(vm_t vm,
                          const vm_value_t* collection);
 
 /**
+ * @brief      Returns a pointer to the contiguous payload of a collection.
+ * @details    The returned pointer remains valid only until the collection is
+ *             mutated or reclaimed by GC. The base allocation of the payload is
+ *             padded/rounded up to a multiple of 16 bytes for alignment and
+ *             SIMD safety, whereas @p size_bytes reports the actual payload
+ *             size in bytes from the returned pointer and may be smaller than
+ *             the allocated span (and not necessarily a multiple of 16).
+ *
+ *             For arrays, @p key is optional and treated as a byte offset
+ *             from the start of the payload (slice from @p key to the end);
+ *             if @p key is NULL, the slice starts at byte 0. Out-of-range
+ *             offsets return NULL. A non-zero @p key can produce an unaligned
+ *             pointer — the caller is responsible for checking alignment and
+ *             using unaligned SIMD loads (e.g., LoadU) when necessary.
+ *
+ *             For maps, @p key is required and selects the entry whose aligned
+ *             payload buffer is returned; passing NULL returns NULL.
+ * 
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to read from.
+ * @param[in]  key Optional starting byte offset for arrays; required key for maps.
+ * @param[out] size_bytes Optional output receiving the actual byte length
+ *             of the payload from the returned pointer.
+ * @return     Pointer to raw payload, or NULL on failure, missing key, or
+ *             empty collection.
+ * @ingroup    vm_functions
+ */
+VM_API vm_cdata_t
+vm_value_collection_get_data(vm_t vm,
+                             const vm_value_t* collection,
+                             const vm_value_t* key,
+                             vm_uint32_t* size_bytes);
+
+/**
+ * @brief      Reads an item from a collection.
+ * @details    Copies the item's flattened VM slots into @p item. @p item_slots
+ *             is the capacity of that buffer. The operation does not write a
+ *             partial item when the buffer is too small. A return value of
+ *             zero indicates that no slots were written, for example because
+ *             the key was not present or the buffer was too small.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to read from.
+ * @param[in]  key Array index or map key.
+ * @param[out] item Buffer that receives the flattened item slots. It must
+ *             contain at least @p item_slots entries.
+ * @param[in]  item_slots Capacity of @p item.
+ * @return     Number of item slots written, or zero if no slots were written.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint16_t
+vm_value_collection_get(vm_t vm,
+                        const vm_value_t* collection,
+                        const vm_value_t* key,
+                        vm_value_t* item,
+                        vm_uint16_t item_slots);
+
+/**
+ * @brief      Writes an item to a collection.
+ * @details    Copies @p item_slots flattened VM slots into the position
+ *             identified by @p key. @p item_slots must match the collection's
+ *             item size. For arrays, a non-negative integer key selects the
+ *             array index; map keys must be bool, int, float, or string.
+ * @param[in]  vm VM instance that owns the collection.
+ * @param[in]  collection Array or map value to modify.
+ * @param[in]  key Array index or map key.
+ * @param[in]  item Buffer containing the flattened item slots.
+ * @param[in]  item_slots Number of slots in @p item.
+ * @return     Number of item slots written, or zero if the item was rejected.
+ * @ingroup    vm_functions
+ */
+VM_API vm_uint16_t
+vm_value_collection_set(vm_t vm,
+                        const vm_value_t* collection,
+                        const vm_value_t* key,
+                        const vm_value_t* item,
+                        vm_uint16_t item_slots);
+
+/**
  * @brief      Creates an array containing a copy of a selected item range.
  * @details    Copies @p item_count consecutive items beginning at
  *             @p start_item into a newly allocated array. Each item occupies
@@ -679,29 +757,6 @@ vm_value_array_upperbound(vm_t vm,
                           vm_uint16_t value_slots);
 
 /**
- * @brief      Reads an item from a collection.
- * @details    Copies the item's flattened VM slots into @p item. @p item_slots
- *             is the capacity of that buffer. The operation does not write a
- *             partial item when the buffer is too small. A return value of
- *             zero indicates that no slots were written, for example because
- *             the key was not present or the buffer was too small.
- * @param[in]  vm VM instance that owns the collection.
- * @param[in]  collection Array or map value to read from.
- * @param[in]  key Array index or map key.
- * @param[out] item Buffer that receives the flattened item slots. It must
- *             contain at least @p item_slots entries.
- * @param[in]  item_slots Capacity of @p item.
- * @return     Number of item slots written, or zero if no slots were written.
- * @ingroup    vm_functions
- */
-VM_API vm_uint16_t
-vm_value_collection_get(vm_t vm,
-                        const vm_value_t* collection,
-                        const vm_value_t* key,
-                        vm_value_t* item,
-                        vm_uint16_t item_slots);
-
-/**
  * @brief      Copies all keys from a map.
  * @details    The key order is unspecified. If @p key_capacity is smaller
  *             than the number of map entries, no keys are written.
@@ -714,31 +769,10 @@ vm_value_collection_get(vm_t vm,
  * @ingroup    vm_functions
  */
 VM_API vm_uint32_t
-vm_value_collection_get_keys(vm_t vm,
-                             const vm_value_t* map,
-                             vm_value_t* keys,
-                             vm_uint32_t key_capacity);
-
-/**
- * @brief      Writes an item to a collection.
- * @details    Copies @p item_slots flattened VM slots into the position
- *             identified by @p key. @p item_slots must match the collection's
- *             item size. For arrays, a non-negative integer key selects the
- *             array index; map keys must be bool, int, float, or string.
- * @param[in]  vm VM instance that owns the collection.
- * @param[in]  collection Array or map value to modify.
- * @param[in]  key Array index or map key.
- * @param[in]  item Buffer containing the flattened item slots.
- * @param[in]  item_slots Number of slots in @p item.
- * @return     Number of item slots written, or zero if the item was rejected.
- * @ingroup    vm_functions
- */
-VM_API vm_uint16_t
-vm_value_collection_set(vm_t vm,
-                        const vm_value_t* collection,
-                        const vm_value_t* key,
-                        const vm_value_t* item,
-                        vm_uint16_t item_slots);
+vm_value_map_copy_keys(vm_t vm,
+                       const vm_value_t* map,
+                       vm_value_t* keys,
+                       vm_uint32_t key_capacity);
 
 /**
  * @brief      Creates an array containing the keys of a map.

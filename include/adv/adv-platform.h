@@ -83,6 +83,7 @@ typedef float       adv_float32_t; /**< 32 bit float point. */
 typedef double      adv_float64_t; /**< 64 bit float point. */
 typedef const char* adv_utf8_t;    /**< utf8 string. */
 typedef void*       adv_data_t;    /**< pointer to data. */
+typedef const void* adv_cdata_t;   /**< const pointer to data. */
 /** @} */
 
 /** @} */

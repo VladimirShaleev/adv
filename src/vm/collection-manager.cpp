@@ -95,6 +95,123 @@ Collection::Handle CollectionManager::copy(Collection::Handle handle) {
     return copyHandle;
 }
 
+vm_cdata_t CollectionManager::getData(Collection::Handle handle, const vm_value_t* key, vm_uint32_t* sizeBytes) noexcept {
+    // TODO
+    return vm_cdata_t();
+}
+
+bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept {
+    if (!dest) {
+        return false;
+    }
+    auto collection = _collections.access(handle);
+    auto hasResult = false;
+    std::visit([&](auto& data) {
+        using CollectionType = std::decay_t<decltype(data)>;
+        const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
+        if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
+            if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
+                const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
+                const auto end = offset + collection->itemSize;
+                if (end <= data.size()) {
+                    for (size_t i = 0; i < collection->itemSize; ++i) {
+                        const auto type = _itemInfoManager.type(itemTypes, i);
+                        const vm_uint32_t raw = data[static_cast<size_t>(offset) + i];
+                        *dest++ = valueFromRaw(type, raw);
+                        hasResult = true;
+                    }
+                }
+            }
+        } else {
+            auto it = data.find(key);
+            if (it != data.end()) {
+                auto dataPtr = it->second.data();
+                for (size_t i = 0; i < collection->itemSize; ++i) {
+                    const vm_uint32_t raw = dataPtr[i];
+                    const auto type = _itemInfoManager.type(itemTypes, i);
+                    *dest++ = valueFromRaw(type, raw);
+                    hasResult = true;
+                }
+            }
+        }
+    }, collection->data);
+    return hasResult;
+}
+
+bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept {
+    if (!value) {
+        return false;
+    }
+    auto collection = _collections.access(handle);
+    auto written = false;
+    try {
+        if (collection->itemTypes == Undefined) {
+            const auto info = _itemInfoManager.getInfo({value, static_cast<size_t>(collection->itemSize)});
+            collection->itemTypes = info.itemTypes;
+            collection->managedIndices = info.managedIndices;
+        } else {
+            const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
+            for (size_t i = 0; i < collection->itemSize; ++i) {
+                const auto type = _itemInfoManager.type(itemTypes, i);
+                if (value[i].type != type) {
+                    return false;
+                }
+            }
+        }
+        std::visit([&](auto& data) {
+            using CollectionType = std::decay_t<decltype(data)>;
+            const size_t itemSize = collection->itemSize;
+            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
+                if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && itemSize > 0) {
+                    const auto offset = static_cast<uint64_t>(key.i32) * itemSize;
+                    const auto end = offset + itemSize;
+                    if (end > data.size()) {
+                        const auto oldSize = data.size();
+                        data.resize(static_cast<size_t>(end));
+                        if (collection->managedIndices != Undefined) {
+                            const auto newSize = end - itemSize;
+                            auto managedIndicesView = _itemInfoManager.view(collection->managedIndices);
+                            for (size_t item = oldSize; item < newSize; item += itemSize) {
+                                for (size_t m = 0; m < managedIndicesView.size(); ++m) {
+                                    const auto slot = _itemInfoManager.managedIndex(managedIndicesView, m);
+                                    const auto prototypeHandle = Collection::Handle{
+                                        value[slot].type == VM_VALUE_TYPE_ARRAY ? value[slot].arr.handle : value[slot].map.handle};
+                                    if (prototypeHandle != Undefined) {
+                                        const auto prototype = _collections.access(prototypeHandle);
+                                        const auto handle = value[slot].type == VM_VALUE_TYPE_ARRAY ? newArray(prototype->itemSize).handle
+                                                                                                    : newMap(prototype->itemSize).handle;
+                                        auto collection = _collections.access(Collection::Handle{handle});
+                                        collection->itemTypes = prototype->itemTypes;
+                                        collection->managedIndices = prototype->managedIndices;
+                                        data[item + slot] = handle;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    for (size_t i = 0; i < itemSize; ++i) {
+                        data[static_cast<size_t>(offset) + i] = rawFromValue(value[i]);
+                    }
+                    written = true;
+                }
+            } else {
+                if (key.type > VM_VALUE_TYPE_UNKNOWN && key.type < utils::PrimitiveCount) {
+                    using PageType = std::decay_t<decltype(data[vm_value_t{}])>;
+                    auto [it, _] = data.emplace(key, PageType{});
+                    auto dataPtr = it->second.data();
+                    for (size_t i = 0; i < itemSize; ++i) {
+                        dataPtr[i] = rawFromValue(value[i]);
+                    }
+                    written = true;
+                }
+            }
+        }, collection->data);
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+    return written;
+}
+
 vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) {
     const Collection::Handle handle{array.handle};
     if (!isValidHandle(handle)) {
@@ -271,45 +388,8 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
     return static_cast<vm_sint32_t>(first);
 }
 
-bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept {
-    if (!dest) {
-        return false;
-    }
-    auto collection = _collections.access(handle);
-    auto hasResult = false;
-    std::visit([&](auto& data) {
-        using CollectionType = std::decay_t<decltype(data)>;
-        const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
-        if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
-            if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
-                const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
-                const auto end = offset + collection->itemSize;
-                if (end <= data.size()) {
-                    for (size_t i = 0; i < collection->itemSize; ++i) {
-                        const auto type = _itemInfoManager.type(itemTypes, i);
-                        const vm_uint32_t raw = data[static_cast<size_t>(offset) + i];
-                        *dest++ = valueFromRaw(type, raw);
-                        hasResult = true;
-                    }
-                }
-            }
-        } else {
-            auto it = data.find(key);
-            if (it != data.end()) {
-                auto dataPtr = it->second.data();
-                for (size_t i = 0; i < collection->itemSize; ++i) {
-                    const vm_uint32_t raw = dataPtr[i];
-                    const auto type = _itemInfoManager.type(itemTypes, i);
-                    *dest++ = valueFromRaw(type, raw);
-                    hasResult = true;
-                }
-            }
-        }
-    }, collection->data);
-    return hasResult;
-}
-
-vm_uint32_t CollectionManager::getKeys(Collection::Handle handle, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+vm_uint32_t CollectionManager::copyKeys(vm_map_h map, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+    const Collection::Handle handle{map.handle};
     if (!isValidHandle(handle)) {
         return 0;
     }
@@ -333,80 +413,6 @@ vm_uint32_t CollectionManager::getKeys(Collection::Handle handle, vm_value_t* ke
             return index;
         }
     }, collection->data);
-}
-
-bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept {
-    if (!value) {
-        return false;
-    }
-    auto collection = _collections.access(handle);
-    auto written = false;
-    try {
-        if (collection->itemTypes == Undefined) {
-            const auto info = _itemInfoManager.getInfo({value, static_cast<size_t>(collection->itemSize)});
-            collection->itemTypes = info.itemTypes;
-            collection->managedIndices = info.managedIndices;
-        } else {
-            const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
-            for (size_t i = 0; i < collection->itemSize; ++i) {
-                const auto type = _itemInfoManager.type(itemTypes, i);
-                if (value[i].type != type) {
-                    return false;
-                }
-            }
-        }
-        std::visit([&](auto& data) {
-            using CollectionType = std::decay_t<decltype(data)>;
-            const size_t itemSize = collection->itemSize;
-            if constexpr (std::is_same_v<CollectionType, Collection::Vector>) {
-                if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && itemSize > 0) {
-                    const auto offset = static_cast<uint64_t>(key.i32) * itemSize;
-                    const auto end = offset + itemSize;
-                    if (end > data.size()) {
-                        const auto oldSize = data.size();
-                        data.resize(static_cast<size_t>(end));
-                        if (collection->managedIndices != Undefined) {
-                            const auto newSize = end - itemSize;
-                            auto managedIndicesView = _itemInfoManager.view(collection->managedIndices);
-                            for (size_t item = oldSize; item < newSize; item += itemSize) {
-                                for (size_t m = 0; m < managedIndicesView.size(); ++m) {
-                                    const auto slot = _itemInfoManager.managedIndex(managedIndicesView, m);
-                                    const auto prototypeHandle = Collection::Handle{
-                                        value[slot].type == VM_VALUE_TYPE_ARRAY ? value[slot].arr.handle : value[slot].map.handle};
-                                    if (prototypeHandle != Undefined) {
-                                        const auto prototype = _collections.access(prototypeHandle);
-                                        const auto handle = value[slot].type == VM_VALUE_TYPE_ARRAY ? newArray(prototype->itemSize).handle
-                                                                                                    : newMap(prototype->itemSize).handle;
-                                        auto collection = _collections.access(Collection::Handle{handle});
-                                        collection->itemTypes = prototype->itemTypes;
-                                        collection->managedIndices = prototype->managedIndices;
-                                        data[item + slot] = handle;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    for (size_t i = 0; i < itemSize; ++i) {
-                        data[static_cast<size_t>(offset) + i] = rawFromValue(value[i]);
-                    }
-                    written = true;
-                }
-            } else {
-                if (key.type > VM_VALUE_TYPE_UNKNOWN && key.type < utils::PrimitiveCount) {
-                    using PageType = std::decay_t<decltype(data[vm_value_t{}])>;
-                    auto [it, _] = data.emplace(key, PageType{});
-                    auto dataPtr = it->second.data();
-                    for (size_t i = 0; i < itemSize; ++i) {
-                        dataPtr[i] = rawFromValue(value[i]);
-                    }
-                    written = true;
-                }
-            }
-        }, collection->data);
-    } catch (const std::bad_alloc&) {
-        return false;
-    }
-    return written;
 }
 
 vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
@@ -780,7 +786,7 @@ void CollectionManager::builtinCollectionSet(
         if (manager->isValidHandle(handle)) {
             auto itemSize = manager->getItemSize(handle);
             auto source = vm_get_thread_stack_n(vm, thread, 2 + itemSize, itemSize);
-            manager->set(handle, key, source);
+            (void)manager->set(handle, key, source);
         }
     }
 }

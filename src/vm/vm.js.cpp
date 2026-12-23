@@ -288,7 +288,7 @@ private:
             }
             const auto keyCount = vm_value_collection_length(vm, &collection);
             std::vector<vm_value_t> keys(keyCount);
-            if (keyCount != 0 && vm_value_collection_get_keys(vm, &collection, keys.data(), keyCount) != keyCount) {
+            if (keyCount != 0 && vm_value_map_copy_keys(vm, &collection, keys.data(), keyCount) != keyCount) {
                 throwError("TypeError", "Failed to read VM map keys");
             }
             auto result = val::global("Map").new_();
