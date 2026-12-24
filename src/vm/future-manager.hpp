@@ -11,7 +11,7 @@ struct Future {
     vm_value_t result[128];
 };
 
-using FuturePool = utils::Pool<Future, utils::StartWithOneIndex>;
+using FuturePool = utils::Pool<Future>;
 
 class FutureManager {
 public:

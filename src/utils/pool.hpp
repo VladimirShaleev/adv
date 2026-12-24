@@ -8,11 +8,11 @@ namespace utils {
 template <typename T>
 struct SimpleIndex {
     using handle_type = T::Handle;
-    [[nodiscard]] handle_type pack(handle_type handle) const noexcept {
-        return handle;
+    [[nodiscard]] handle_type pack(handle_type handle) noexcept {
+        return {handle.handle + 1};
     }
     [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
-        return handle;
+        return {handle.handle - 1};
     }
 };
 
@@ -231,18 +231,20 @@ private:
 };
 
 template <typename T>
-struct IncreaseIndex {
+struct IncreaseIndex : SimpleIndex<T> {
     using handle_type = T::Handle;
     using base_type = decltype(handle_type::handle);
     using ubase_type = std::make_unsigned_t<base_type>;
 
     [[nodiscard]] handle_type pack(handle_type handle) noexcept {
+        handle = SimpleIndex<T>::pack(handle);
         assert(handle.handle <= lowMask);
         const auto curr = ++index << shift;
         return {handle.handle | curr};
     }
 
     [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
+        handle = SimpleIndex<T>::unpack(handle);
         return {handle.handle & lowMask};
     }
 
@@ -250,17 +252,6 @@ struct IncreaseIndex {
     static constexpr ubase_type lowMask = (ubase_type{1} << shift) - 1;
 
     base_type index{};
-};
-
-template <typename T>
-struct StartWithOneIndex {
-    using handle_type = T::Handle;
-    [[nodiscard]] handle_type pack(handle_type handle) noexcept {
-        return {handle.handle + 1};
-    }
-    [[nodiscard]] handle_type unpack(handle_type handle) const noexcept {
-        return {handle.handle - 1};
-    }
 };
 
 } // namespace utils

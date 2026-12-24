@@ -77,7 +77,7 @@ struct Collection {
     std::variant<Vector, Map16, Map32, Map64, Map128, Map256> data;
 };
 
-using CollectionPool = utils::Pool<Collection, utils::StartWithOneIndex>;
+using CollectionPool = utils::Pool<Collection>;
 
 class CollectionManager {
 public:

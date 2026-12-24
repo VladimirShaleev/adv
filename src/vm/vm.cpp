@@ -26,7 +26,6 @@ public:
         for (size_t i = 0; i < _cache.strInts.size(); ++i) {
             _cache.strInts[i] = _cache.pool.insert(std::to_string(i));
         }
-        (void)_threads.obtain();
         _collectionManager.registerBuiltins(_nativeManager);
         StandardLibrary<VM>::registerNatives(_nativeManager);
     }

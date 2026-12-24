@@ -49,9 +49,9 @@ TEST(Pool, InitialStateAndCapacityGrowth) {
     EXPECT_FALSE(pool.empty());
     EXPECT_EQ(pool.size(), 3u);
     EXPECT_GE(pool.capacity(), 3u);
-    EXPECT_EQ(first.handle, 0u);
-    EXPECT_EQ(second.handle, 1u);
-    EXPECT_EQ(third.handle, 2u);
+    EXPECT_EQ(first.handle, 1u);
+    EXPECT_EQ(second.handle, 2u);
+    EXPECT_EQ(third.handle, 3u);
     EXPECT_EQ(pool.access(first)->value, 10);
     EXPECT_EQ(pool.access(second)->value, 20);
     EXPECT_EQ(pool.access(third)->value, 30);
