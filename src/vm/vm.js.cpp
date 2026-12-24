@@ -40,9 +40,13 @@ public:
         }
     }
 
-    ~VM() { vm_destroy(_vm); }
+    ~VM() {
+        vm_destroy(_vm);
+    }
 
-    bool tick(vm_uint32_t elapsedMs) { return !!vm_tick(_vm, elapsedMs); }
+    bool tick(vm_uint32_t elapsedMs) {
+        return !!vm_tick(_vm, elapsedMs);
+    }
 
     [[nodiscard]] std::optional<vm_script_h> loadScript(const Bytecode& code) {
         const auto buffer = readByteBuffer(code);
@@ -55,7 +59,9 @@ public:
         return result.handle != 0 ? std::make_optional(result) : std::nullopt;
     }
 
-    void shutdownThread(vm_thread_h thread) noexcept { vm_shutdown_thread(_vm, thread); }
+    void shutdownThread(vm_thread_h thread) noexcept {
+        vm_shutdown_thread(_vm, thread);
+    }
 
     [[nodiscard]] vm_thread_state_t getThreadState(vm_thread_h thread) const noexcept {
         return vm_get_thread_state(_vm, thread);
@@ -84,7 +90,9 @@ public:
         _nativeCallbacks.erase(native.handle);
     }
 
-    [[nodiscard]] ImportCallback getImporter() const noexcept { return _importer; }
+    [[nodiscard]] ImportCallback getImporter() const noexcept {
+        return _importer;
+    }
 
     void setImporter(ImportCallback callback) {
         if (callback.isNull() || callback.isUndefined()) {
@@ -101,7 +109,9 @@ public:
         vm_set_release_import(_vm, &VM::releaseImportCallbackT, this);
     }
 
-    [[nodiscard]] vm_uint32_t getMaxIterationsPerStep() const noexcept { return vm_get_max_iterations_per_step(_vm); }
+    [[nodiscard]] vm_uint32_t getMaxIterationsPerStep() const noexcept {
+        return vm_get_max_iterations_per_step(_vm);
+    }
 
     void setMaxIterationsPerStep(vm_uint32_t maxIterations) noexcept {
         if (maxIterations <= 0) {
@@ -110,13 +120,21 @@ public:
         vm_set_max_iterations_per_step(_vm, maxIterations);
     }
 
-    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept { return vm_get_gc_interval(_vm); }
+    [[nodiscard]] vm_uint32_t getGcInterval() const noexcept {
+        return vm_get_gc_interval(_vm);
+    }
 
-    void setGcInterval(vm_uint32_t interval) noexcept { vm_set_gc_interval(_vm, interval); }
+    void setGcInterval(vm_uint32_t interval) noexcept {
+        vm_set_gc_interval(_vm, interval);
+    }
 
-    [[nodiscard]] bool getGcMultithreaded() const noexcept { return vm_get_gc_multithreaded(_vm) != 0; }
+    [[nodiscard]] bool getGcMultithreaded() const noexcept {
+        return vm_get_gc_multithreaded(_vm) != 0;
+    }
 
-    void setGcMultithreaded(bool enabled) noexcept { vm_set_gc_multithreaded(_vm, enabled); }
+    void setGcMultithreaded(bool enabled) noexcept {
+        vm_set_gc_multithreaded(_vm, enabled);
+    }
 
     [[nodiscard]] vm_statistics_t getStatistics() const noexcept {
         vm_statistics_t statistics{};
@@ -124,7 +142,9 @@ public:
         return statistics;
     }
 
-    [[nodiscard]] LoggerCallback getLogger() const noexcept { return _logger; }
+    [[nodiscard]] LoggerCallback getLogger() const noexcept {
+        return _logger;
+    }
 
     void setLogger(LoggerCallback callback) {
         if (callback.isNull() || callback.isUndefined()) {
@@ -151,13 +171,13 @@ private:
                 const auto& param = func->params[i];
                 std::vector<vm_value_t> slots(param.slot_count);
                 for (vm_uint16_t slot = 0; slot < param.slot_count; ++slot) {
-                    slots[slot] = vm_get_thread_arg(vm, thread, param.slot_index + slot);
+                    slots[slot] = vm_get_native_arg(vm, native, param.slot_index + slot);
                 }
                 args.call<void>("push", valueToJs(vm, slots.data(), param.type));
             }
         } else {
             for (vm_uint16_t i = 0; i < argCount; ++i) {
-                args.call<void>("push", valueToJs(vm, vm_get_thread_arg(vm, thread, i)));
+                args.call<void>("push", valueToJs(vm, vm_get_native_arg(vm, native, i)));
             }
         }
         const auto result = val::global("Reflect").call<val>("apply", callback, val::undefined(), args);
@@ -169,7 +189,7 @@ private:
                     throwError("TypeError", "Native callback return value does not match its reflected slot layout");
                 }
                 for (vm_uint16_t i = 0; i < func->return_slot_count; ++i) {
-                    vm_set_thread_result(vm, thread, i, &slots[i]);
+                    vm_set_native_result(vm, native, i, &slots[i]);
                 }
             }
         }
@@ -195,8 +215,7 @@ private:
         }
     }
 
-    static void
-    loggerCallback(vm_t vm, vm_thread_h thread, vm_uint32_t instructionPos, vm_utf8_t message, vm_data_t data) {
+    static void loggerCallback(vm_t vm, vm_thread_h thread, vm_uint32_t instructionPos, vm_utf8_t message, vm_data_t data) {
         const auto& self = *static_cast<VM*>(data);
         auto arg0 = val::object();
         arg0.set("handle", thread.handle);
@@ -460,8 +479,7 @@ private:
                 const auto jsKey = keys[i];
                 const auto key = valueFromJs(vm, jsKey, type.primitive_type);
                 const auto item = valueFromJs(vm, value.call<val>("get", jsKey), *type.collection->value_type);
-                if (key.type == VM_VALUE_TYPE_UNKNOWN ||
-                    vm_value_collection_set(vm, &map, &key, item.data(), itemSlots) != itemSlots) {
+                if (key.type == VM_VALUE_TYPE_UNKNOWN || vm_value_collection_set(vm, &map, &key, item.data(), itemSlots) != itemSlots) {
                     throwError("RangeError", "Failed to write VM map entry");
                 }
             }
@@ -484,8 +502,7 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
     register_type<Bytecode>("Bytecode", "ArrayBuffer|Uint8Array|Uint8ClampedArray|Int8Array|string");
     register_type<NativeCallback>("NativeCallback", "(thread: Thread, native: Native, ...args: any[]) => void");
     register_type<ImportCallback>("ImportCallback", "(module: string) => Bytecode");
-    register_type<LoggerCallback>(
-        "LoggerCallback", "(thread: Thread, instructionPos: number, message: string) => void");
+    register_type<LoggerCallback>("LoggerCallback", "(thread: Thread, instructionPos: number, message: string) => void");
 
     register_optional<vm_script_h>();
     register_optional<vm_thread_h>();
@@ -550,14 +567,11 @@ EMSCRIPTEN_BINDINGS(adv_vm) {
             "stackUsedBytes",
             +[](const vm_statistics_t& s) { return s.stack_used_bytes; },
             +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
-        .field(
-            "globalsBytes",
-            +[](const vm_statistics_t& s) { return s.globals_bytes; },
-            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); })
-        .field(
-            "reflectionBytes",
-            +[](const vm_statistics_t& s) { return s.reflection_bytes; },
-            +[](vm_statistics_t&, vm_uint64_t) { throwReadOnly(); });
+        .field("globalsBytes", +[](const vm_statistics_t& s) { return s.globals_bytes; }, +[](vm_statistics_t&, vm_uint64_t) {
+        throwReadOnly();
+    }).field("reflectionBytes", +[](const vm_statistics_t& s) { return s.reflection_bytes; }, +[](vm_statistics_t&, vm_uint64_t) {
+        throwReadOnly();
+    });
 
     class_<VM>("VM")
         .constructor<>()

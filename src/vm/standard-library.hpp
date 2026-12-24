@@ -112,15 +112,15 @@ public:
             v = (v >> 16) | (v << 16);
             return static_cast<vm_sint32_t>(v);
         }>);
-        (void)native.registerFunc("rand_create", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        (void)native.registerFunc("rand_create", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
-            if (const auto seedArg = engine->getThreadArg(thread, 0); seedArg && seedArg->type == VM_VALUE_TYPE_INT) {
+            if (const auto seedArg = engine->getNativeArg(native, 0); seedArg && seedArg->type == VM_VALUE_TYPE_INT) {
                 Pcg32 rng{};
                 rng.seed(static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(seedArg->i32)));
-                rng.pack(engine, thread, 0);
+                rng.pack(engine, native, 0);
             }
         });
-        (void)native.registerFunc("rand_create_entropy", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        (void)native.registerFunc("rand_create_entropy", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
             std::random_device rd;
             const auto s = (static_cast<vm_uint64_t>(rd()) << 32) | static_cast<vm_uint64_t>(rd());
@@ -128,101 +128,101 @@ public:
 
             Pcg32 rng{};
             rng.seed(s, seq);
-            rng.pack(engine, thread, 0);
+            rng.pack(engine, native, 0);
         });
-        (void)native.registerFunc("rand_step_int", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        (void)native.registerFunc("rand_step_int", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
-            auto rng = Pcg32::unpack(engine, thread, 0);
+            auto rng = Pcg32::unpack(engine, native, 0);
             const auto val = static_cast<vm_sint32_t>(rng.nextU32());
-            rng.pack(engine, thread, 0);
-            engine->setThreadResult(thread, 4, valueFromInt32(val));
+            rng.pack(engine, native, 0);
+            engine->setNativeResult(native, 4, valueFromInt32(val));
         });
-        (void)native.registerFunc("rand_step_int_range", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        (void)native.registerFunc("rand_step_int_range", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
-            auto rng = Pcg32::unpack(engine, thread, 0);
-            const auto minArg = engine->getThreadArg(thread, 4);
-            const auto maxArg = engine->getThreadArg(thread, 5);
+            auto rng = Pcg32::unpack(engine, native, 0);
+            const auto minArg = engine->getNativeArg(native, 4);
+            const auto maxArg = engine->getNativeArg(native, 5);
             if (minArg && maxArg && minArg->type == VM_VALUE_TYPE_INT && maxArg->type == VM_VALUE_TYPE_INT) {
                 const auto val = rng.nextRange(minArg->i32, maxArg->i32);
-                rng.pack(engine, thread, 0);
-                engine->setThreadResult(thread, 4, valueFromInt32(val));
+                rng.pack(engine, native, 0);
+                engine->setNativeResult(native, 4, valueFromInt32(val));
             }
         });
-        (void)native.registerFunc("rand_step_float", +[](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+        (void)native.registerFunc("rand_step_float", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
-            auto rng = Pcg32::unpack(engine, thread, 0);
+            auto rng = Pcg32::unpack(engine, native, 0);
             const auto val = rng.nextFloat();
-            rng.pack(engine, thread, 0);
-            engine->setThreadResult(thread, 4, valueFromFloat(val));
+            rng.pack(engine, native, 0);
+            engine->setNativeResult(native, 4, valueFromFloat(val));
         });
     }
 
 private:
     template <auto Fn>
-    static void unaryInt(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void unaryInt(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_INT) {
-            engine->setThreadResult(thread, 0, valueFromInt32(Fn(x->i32)));
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_INT) {
+            engine->setNativeResult(native, 0, valueFromInt32(Fn(x->i32)));
         }
     }
 
     template <auto Fn>
-    static void binaryInt(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void binaryInt(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
-            engine->setThreadResult(thread, 0, valueFromInt32(Fn(x->i32, y->i32)));
+            engine->setNativeResult(native, 0, valueFromInt32(Fn(x->i32, y->i32)));
         }
     }
 
     template <auto Fn>
-    static void intPredicate(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void intPredicate(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_INT) {
-            engine->setThreadResult(thread, 0, valueFromBool(Fn(x->i32)));
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_INT) {
+            engine->setNativeResult(native, 0, valueFromBool(Fn(x->i32)));
         }
     }
 
     template <auto Fn>
-    static void unaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void unaryFloat(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setThreadResult(thread, 0, valueFromFloat(Fn(x->f32)));
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setNativeResult(native, 0, valueFromFloat(Fn(x->f32)));
         }
     }
 
     template <auto Fn>
-    static void binaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void binaryFloat(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_FLOAT && y->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setThreadResult(thread, 0, valueFromFloat(Fn(x->f32, y->f32)));
+            engine->setNativeResult(native, 0, valueFromFloat(Fn(x->f32, y->f32)));
         }
     }
 
     template <auto Fn>
-    static void ternaryFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void ternaryFloat(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto a = engine->getThreadArg(thread, 0);
-        const auto b = engine->getThreadArg(thread, 1);
-        const auto c = engine->getThreadArg(thread, 2);
+        const auto a = engine->getNativeArg(native, 0);
+        const auto b = engine->getNativeArg(native, 1);
+        const auto c = engine->getNativeArg(native, 2);
         if (a && b && c && a->type == VM_VALUE_TYPE_FLOAT && b->type == VM_VALUE_TYPE_FLOAT && c->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setThreadResult(thread, 0, valueFromFloat(Fn(a->f32, b->f32, c->f32)));
+            engine->setNativeResult(native, 0, valueFromFloat(Fn(a->f32, b->f32, c->f32)));
         }
     }
 
     template <auto Fn>
-    static void floatPredicate(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void floatPredicate(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setThreadResult(thread, 0, valueFromBool(Fn(x->f32)));
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+            engine->setNativeResult(native, 0, valueFromBool(Fn(x->f32)));
         }
     }
 
-    static void print(VM* vm, vm_thread_h thread, bool nl) {
-        if (const auto arg = vm->getThreadArg(thread, 0); arg && arg->type == VM_VALUE_TYPE_STRING) {
+    static void print(VM* vm, vm_native_h native, bool nl) {
+        if (const auto arg = vm->getNativeArg(native, 0); arg && arg->type == VM_VALUE_TYPE_STRING) {
             std::cout << vm->getString(arg->str);
             if (nl) {
                 std::cout << std::endl;
@@ -230,94 +230,94 @@ private:
         }
     }
 
-    static void nativePrint(vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t /* data */) {
-        print(static_cast<VM*>(vm), thread, false);
+    static void nativePrint(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t /* data */) {
+        print(static_cast<VM*>(vm), native, false);
     }
 
-    static void nativePrintLn(vm_t vm, vm_thread_h thread, vm_native_h /* native */, vm_uint16_t /* argCount */, vm_data_t /* data */) {
-        print(static_cast<VM*>(vm), thread, true);
+    static void nativePrintLn(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t /* data */) {
+        print(static_cast<VM*>(vm), native, true);
     }
 
-    static void nativeModf(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeModf(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
             float whole = 0.0f;
             const float fract = std::modf(x->f32, &whole);
-            engine->setThreadResult(thread, 0, valueFromFloat(whole));
-            engine->setThreadResult(thread, 1, valueFromFloat(fract));
+            engine->setNativeResult(native, 0, valueFromFloat(whole));
+            engine->setNativeResult(native, 1, valueFromFloat(fract));
         }
     }
 
-    static void nativeFrexp(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeFrexp(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto x = engine->getThreadArg(thread, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
+        if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
             int exp = 0;
             const float sig = std::frexp(x->f32, &exp);
-            engine->setThreadResult(thread, 0, valueFromFloat(sig));
-            engine->setThreadResult(thread, 1, valueFromInt32(exp));
+            engine->setNativeResult(native, 0, valueFromFloat(sig));
+            engine->setNativeResult(native, 1, valueFromInt32(exp));
         }
     }
 
-    static void nativeLdexp(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeLdexp(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto exp = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto exp = engine->getNativeArg(native, 1);
 
         if (x && exp && x->type == VM_VALUE_TYPE_FLOAT && exp->type == VM_VALUE_TYPE_INT) {
             const float res = std::ldexp(x->f32, exp->i32);
-            engine->setThreadResult(thread, 0, valueFromFloat(res));
+            engine->setNativeResult(native, 0, valueFromFloat(res));
         }
     }
 
-    static void nativeFloatToBits(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeFloatToBits(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto val = engine->getThreadArg(thread, 0); val && val->type == VM_VALUE_TYPE_FLOAT) {
+        if (const auto val = engine->getNativeArg(native, 0); val && val->type == VM_VALUE_TYPE_FLOAT) {
             const auto bits = std::bit_cast<vm_sint32_t>(val->f32);
-            engine->setThreadResult(thread, 0, valueFromInt32(bits));
+            engine->setNativeResult(native, 0, valueFromInt32(bits));
         }
     }
 
-    static void nativeBitsToFloat(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeBitsToFloat(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        if (const auto bits = engine->getThreadArg(thread, 0); bits && bits->type == VM_VALUE_TYPE_INT) {
+        if (const auto bits = engine->getNativeArg(native, 0); bits && bits->type == VM_VALUE_TYPE_INT) {
             const auto val = std::bit_cast<vm_float32_t>(bits->i32);
-            engine->setThreadResult(thread, 0, valueFromFloat(val));
+            engine->setNativeResult(native, 0, valueFromFloat(val));
         }
     }
 
-    static void nativeUbitfieldExtract(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeUbitfieldExtract(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto val = engine->getThreadArg(thread, 0);
-        const auto off = engine->getThreadArg(thread, 1);
-        const auto bits = engine->getThreadArg(thread, 2);
+        const auto val = engine->getNativeArg(native, 0);
+        const auto off = engine->getNativeArg(native, 1);
+        const auto bits = engine->getNativeArg(native, 2);
         if (val && off && bits && val->type == VM_VALUE_TYPE_INT && off->type == VM_VALUE_TYPE_INT && bits->type == VM_VALUE_TYPE_INT) {
             const vm_uint32_t u = static_cast<vm_uint32_t>(val->i32);
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setThreadResult(thread, 0, valueFromInt32(0));
+                engine->setNativeResult(native, 0, valueFromInt32(0));
                 return;
             }
             const vm_uint32_t mask = (b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u);
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>((u >> o) & mask)));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>((u >> o) & mask)));
         }
     }
 
-    static void nativeBitfieldExtract(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeBitfieldExtract(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto val = engine->getThreadArg(thread, 0);
-        const auto off = engine->getThreadArg(thread, 1);
-        const auto bits = engine->getThreadArg(thread, 2);
+        const auto val = engine->getNativeArg(native, 0);
+        const auto off = engine->getNativeArg(native, 1);
+        const auto bits = engine->getNativeArg(native, 2);
         if (val && off && bits) {
             const vm_uint32_t u = static_cast<vm_uint32_t>(val->i32);
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setThreadResult(thread, 0, valueFromInt32(0));
+                engine->setNativeResult(native, 0, valueFromInt32(0));
                 return;
             }
             if (b >= 32) {
-                engine->setThreadResult(thread, 0, valueFromInt32(val->i32 >> o));
+                engine->setNativeResult(native, 0, valueFromInt32(val->i32 >> o));
                 return;
             }
             const vm_uint32_t mask = (1u << b) - 1u;
@@ -325,83 +325,83 @@ private:
             if (extracted & (1u << (b - 1))) {
                 extracted |= ~mask;
             }
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(extracted)));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(extracted)));
         }
     }
 
-    static void nativeBitfieldInsert(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeBitfieldInsert(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto base = engine->getThreadArg(thread, 0);
-        const auto ins = engine->getThreadArg(thread, 1);
-        const auto off = engine->getThreadArg(thread, 2);
-        const auto bits = engine->getThreadArg(thread, 3);
+        const auto base = engine->getNativeArg(native, 0);
+        const auto ins = engine->getNativeArg(native, 1);
+        const auto off = engine->getNativeArg(native, 2);
+        const auto bits = engine->getNativeArg(native, 3);
         if (base && ins && off && bits && base->type == VM_VALUE_TYPE_INT && ins->type == VM_VALUE_TYPE_INT &&
             off->type == VM_VALUE_TYPE_INT && bits->type == VM_VALUE_TYPE_INT) {
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setThreadResult(thread, 0, valueFromInt32(base->i32));
+                engine->setNativeResult(native, 0, valueFromInt32(base->i32));
                 return;
             }
             if (b >= 32 && o == 0) {
-                engine->setThreadResult(thread, 0, valueFromInt32(ins->i32));
+                engine->setNativeResult(native, 0, valueFromInt32(ins->i32));
                 return;
             }
             const vm_uint32_t mask = ((b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u)) << o;
             const vm_uint32_t res = (static_cast<vm_uint32_t>(base->i32) & ~mask) | ((static_cast<vm_uint32_t>(ins->i32) << o) & mask);
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(res)));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(res)));
         }
     }
 
-    static void nativeImulExtended(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeImulExtended(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
             const vm_sint64_t prod = static_cast<vm_sint64_t>(x->i32) * static_cast<vm_sint64_t>(y->i32);
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(prod >> 32)));
-            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_sint32_t>(prod)));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(prod >> 32)));
+            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_sint32_t>(prod)));
         }
     }
 
-    static void nativeUmulExtended(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeUmulExtended(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
             const vm_uint64_t prod =
                 static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) * static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_uint32_t>(prod >> 32)));
-            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_uint32_t>(prod)));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_uint32_t>(prod >> 32)));
+            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_uint32_t>(prod)));
         }
     }
 
-    static void nativeUaddCarry(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeUaddCarry(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y) {
             const vm_uint64_t sum =
                 static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) + static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_uint32_t>(sum)));       // sum
-            engine->setThreadResult(thread, 1, valueFromInt32(static_cast<vm_uint32_t>(sum >> 32))); // carry (0 или 1)
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_uint32_t>(sum)));       // sum
+            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_uint32_t>(sum >> 32))); // carry (0 или 1)
         }
     }
 
-    static void nativeUsubBorrow(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
+    static void nativeUsubBorrow(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
-        const auto x = engine->getThreadArg(thread, 0);
-        const auto y = engine->getThreadArg(thread, 1);
+        const auto x = engine->getNativeArg(native, 0);
+        const auto y = engine->getNativeArg(native, 1);
         if (x && y) {
             const vm_uint32_t ux = static_cast<vm_uint32_t>(x->i32);
             const vm_uint32_t uy = static_cast<vm_uint32_t>(y->i32);
-            engine->setThreadResult(thread, 0, valueFromInt32(static_cast<vm_sint32_t>(ux - uy)));
-            engine->setThreadResult(thread, 1, valueFromInt32(ux < uy ? 1 : 0));
+            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(ux - uy)));
+            engine->setNativeResult(native, 1, valueFromInt32(ux < uy ? 1 : 0));
         }
     }
 
-    static void nativeIsLittleEndian(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) noexcept {
-        static_cast<VM*>(vm)->setThreadResult(thread, 0, valueFromBool(std::endian::native == std::endian::little));
+    static void nativeIsLittleEndian(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
+        static_cast<VM*>(vm)->setNativeResult(native, 0, valueFromBool(std::endian::native == std::endian::little));
     }
 
 private:
@@ -459,18 +459,18 @@ private:
             return static_cast<vm_sint32_t>(static_cast<vm_uint32_t>(minVal) + static_cast<vm_uint32_t>(m >> 32));
         }
 
-        void pack(VM* engine, vm_thread_h thread, vm_uint16_t baseSlot = 0) const noexcept {
-            engine->setThreadResult(thread, baseSlot + 0, valueFromInt32(static_cast<vm_sint32_t>(state)));
-            engine->setThreadResult(thread, baseSlot + 1, valueFromInt32(static_cast<vm_sint32_t>(state >> 32)));
-            engine->setThreadResult(thread, baseSlot + 2, valueFromInt32(static_cast<vm_sint32_t>(inc)));
-            engine->setThreadResult(thread, baseSlot + 3, valueFromInt32(static_cast<vm_sint32_t>(inc >> 32)));
+        void pack(VM* engine, vm_native_h native, vm_uint16_t baseSlot = 0) const noexcept {
+            engine->setNativeResult(native, baseSlot + 0, valueFromInt32(static_cast<vm_sint32_t>(state)));
+            engine->setNativeResult(native, baseSlot + 1, valueFromInt32(static_cast<vm_sint32_t>(state >> 32)));
+            engine->setNativeResult(native, baseSlot + 2, valueFromInt32(static_cast<vm_sint32_t>(inc)));
+            engine->setNativeResult(native, baseSlot + 3, valueFromInt32(static_cast<vm_sint32_t>(inc >> 32)));
         }
 
-        [[nodiscard]] static Pcg32 unpack(VM* engine, vm_thread_h thread, vm_uint16_t baseSlot = 0) noexcept {
-            const auto sLo = engine->getThreadArg(thread, baseSlot + 0);
-            const auto sHi = engine->getThreadArg(thread, baseSlot + 1);
-            const auto iLo = engine->getThreadArg(thread, baseSlot + 2);
-            const auto iHi = engine->getThreadArg(thread, baseSlot + 3);
+        [[nodiscard]] static Pcg32 unpack(VM* engine, vm_native_h native, vm_uint16_t baseSlot = 0) noexcept {
+            const auto sLo = engine->getNativeArg(native, baseSlot + 0);
+            const auto sHi = engine->getNativeArg(native, baseSlot + 1);
+            const auto iLo = engine->getNativeArg(native, baseSlot + 2);
+            const auto iHi = engine->getNativeArg(native, baseSlot + 3);
 
             Pcg32 rng{};
             if (sLo && sHi && iLo && iHi && sLo->type == VM_VALUE_TYPE_INT && sHi->type == VM_VALUE_TYPE_INT &&

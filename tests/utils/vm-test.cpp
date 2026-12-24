@@ -774,12 +774,12 @@ TEST(VM, SynchronousGarbageCollectionPreservesGlobalAndStackRoots) {
         vm_register_native(
             vm,
             "make",
-            [](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) {
+            [](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) {
         const auto array = vm_value_new_array(vm, 1);
         const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
         const vm_value_t value{.type = VM_VALUE_TYPE_INT, .i32 = 42};
         EXPECT_EQ(vm_value_collection_set(vm, &array, &index, &value, 1), 1);
-        vm_set_thread_result(vm, thread, 0, &array);
+        vm_set_native_result(vm, native, 0, &array);
     },
             nullptr)
             .handle,
@@ -788,8 +788,8 @@ TEST(VM, SynchronousGarbageCollectionPreservesGlobalAndStackRoots) {
         vm_register_native(
             vm,
             "check",
-            [](vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
-        const auto array = vm_get_thread_arg(vm, thread, 0);
+            [](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
+        const auto array = vm_get_native_arg(vm, native, 0);
         const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
         vm_value_t value{};
         ASSERT_EQ(vm_value_collection_get(vm, &array, &index, &value, 1), 1);
@@ -866,8 +866,8 @@ TEST(VM, Test) {
     EXPECT_NE(script, Undefined);
 
     vm_register_native(vm, "c_func", [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
-        const auto a = vm_get_thread_arg(vm, thread, 0);
-        const auto b = vm_get_thread_arg(vm, thread, 1);
+        const auto a = vm_get_native_arg(vm, native, 0);
+        const auto b = vm_get_native_arg(vm, native, 1);
         assert(a.type == VM_VALUE_TYPE_FLOAT);
         assert(b.type == VM_VALUE_TYPE_STRING);
         vm_uint32_t len{};
@@ -877,7 +877,7 @@ TEST(VM, Test) {
 
         auto resultStr = std::to_string(a.f32) + ' ' + std::string(str);
         vm_value_t result{.type = VM_VALUE_TYPE_STRING, .str = vm_intern_string(vm, resultStr.c_str())};
-        vm_set_thread_result(vm, thread, 0, &result);
+        vm_set_native_result(vm, native, 0, &result);
     }, nullptr);
 
     vm_register_native(vm, "sec", [](vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t arg_count, vm_data_t data) {
@@ -886,7 +886,7 @@ TEST(VM, Test) {
         vm_value_t result{};
         result.type = VM_VALUE_TYPE_INT;
         result.i32 = local_time->tm_sec;
-        vm_set_thread_result(vm, thread, 0, &result);
+        vm_set_native_result(vm, native, 0, &result);
     }, nullptr);
 
     vm_set_max_iterations_per_step(vm, 1);

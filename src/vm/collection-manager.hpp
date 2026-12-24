@@ -20,7 +20,7 @@ public:
         size_t managedCount = 0;
         for (size_t i = 0; i < values.size(); ++i) {
             types[i] = static_cast<char>(values[i].type);
-            if (values[i].type >= VM_VALUE_TYPE_ARRAY && values[i].type <= VM_VALUE_TYPE_MAP) {
+            if (values[i].type >= utils::PrimitiveCount) {
                 managed[managedCount++] = static_cast<char>(i + 1);
             }
         }
@@ -62,13 +62,7 @@ struct Collection {
     using Page = std::array<vm_uint32_t, N>;
 
     template <size_t N>
-    using MapN = std::unordered_map<
-        vm_value_t,
-        Page<N>,
-        std::hash<vm_value_t>,
-        std::equal_to<vm_value_t>,
-        utils::AlignedAllocator<std::pair<const vm_value_t, Page<N>>>>;
-
+    using MapN = std::unordered_map<vm_value_t, Page<N>>;
     using Map16 = MapN<16>;
     using Map32 = MapN<32>;
     using Map64 = MapN<64>;
@@ -97,9 +91,9 @@ public:
     [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
     void clear(Collection::Handle handle) noexcept;
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
-    [[nodiscard]] vm_cdata_t getData(Collection::Handle handle, const vm_value_t* key, vm_uint32_t* sizeBytes) noexcept;
     [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
+    [[nodiscard]] vm_data_t arrayData(vm_array_h handle, vm_uint32_t* sizeBytes) noexcept;
     [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
     [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
     [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
@@ -134,7 +128,7 @@ private:
     builtinArrayBoundSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinArrayLowerbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinArrayUpperbound(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
-    static void builtinArrayBound(vm_t vm, vm_thread_h thread, vm_data_t data, bool upper);
+    static void builtinArrayBound(vm_t vm, vm_native_h native, vm_data_t data, bool upper);
     static std::pair<vm_uint16_t, vm_uint16_t>
     builtinCollectionGetSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionGet(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);

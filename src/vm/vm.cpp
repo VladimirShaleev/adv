@@ -98,37 +98,48 @@ public:
         return _threads.contains(thread) ? _threads.access(thread)->state : VM_THREAD_STATE_DEAD;
     }
 
-    [[nodiscard]] vm_value_t* getThreadStackN(vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept {
-        if (auto threadPtr = _threads.access(thread)) {
-            if (threadPtr->stackPos <= StackSize && offset <= threadPtr->stackPos) {
-                const auto start = threadPtr->stackPos - offset;
-                if (count <= StackSize - start) {
-                    return &threadPtr->stack[start];
+    [[nodiscard]] vm_value_t* getNativeStackN(vm_native_h native, vm_uint16_t offset, vm_uint16_t count) noexcept {
+        if (_activeNative == native) {
+            const auto threadPtr = _threads.access(_activeThread);
+            const auto nativePtr = _nativeManager.func(native);
+            if (threadPtr && nativePtr) {
+                if (threadPtr->stackPos <= StackSize && offset <= threadPtr->stackPos) {
+                    const auto start = threadPtr->stackPos - offset;
+                    if (count <= StackSize - start) {
+                        return &threadPtr->stack[start];
+                    }
                 }
             }
         }
         return nullptr;
     }
 
-    [[nodiscard]] const vm_value_t* getThreadArg(vm_thread_h thread, vm_uint32_t index) const noexcept {
-        if (const auto threadPtr = _threads.access(thread)) {
-            if (threadPtr->stackPos <= StackSize && threadPtr->currentNativeParamCount <= threadPtr->stackPos &&
-                index < threadPtr->currentNativeParamCount) {
-                const auto argBase = threadPtr->stackPos - threadPtr->currentNativeParamCount;
-                const auto slot = argBase + index;
-                if (slot < threadPtr->stackPos && slot < StackSize) {
-                    return &threadPtr->stack[slot];
+    [[nodiscard]] const vm_value_t* getNativeArg(vm_native_h native, vm_uint32_t index) const noexcept {
+        if (_activeNative == native) {
+            const auto threadPtr = _threads.access(_activeThread);
+            const auto nativePtr = _nativeManager.func(native);
+            if (threadPtr && nativePtr) {
+                if (threadPtr->stackPos <= StackSize && nativePtr->paramSlotCount <= threadPtr->stackPos &&
+                    index < nativePtr->paramSlotCount) {
+                    const auto argBase = threadPtr->stackPos - nativePtr->paramSlotCount;
+                    const auto slot = argBase + index;
+                    if (slot < threadPtr->stackPos && slot < StackSize) {
+                        return &threadPtr->stack[slot];
+                    }
                 }
             }
         }
         return nullptr;
     }
 
-    void setThreadResult(vm_thread_h thread, vm_uint32_t index, const vm_value_t& value) {
-        if (const auto threadPtr = _threads.access(thread)) {
-            if (threadPtr->stackPos <= StackSize && index < threadPtr->currentNativeReturnCount &&
-                index < StackSize - threadPtr->stackPos) {
-                threadPtr->stack[threadPtr->stackPos + index] = value;
+    void setNativeResult(vm_native_h native, vm_uint32_t index, const vm_value_t& value) {
+        if (_activeNative == native) {
+            const auto threadPtr = _threads.access(_activeThread);
+            const auto nativePtr = _nativeManager.func(native);
+            if (threadPtr && nativePtr) {
+                if (threadPtr->stackPos <= StackSize && index < nativePtr->returnSlotCount && index < StackSize - threadPtr->stackPos) {
+                    threadPtr->stack[threadPtr->stackPos + index] = value;
+                }
             }
         }
     }
@@ -207,17 +218,6 @@ public:
         return {};
     }
 
-    [[nodiscard]] vm_cdata_t collectionGetData(const vm_value_t& collection, const vm_value_t* key, vm_uint32_t* sizeBytes) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            if (!_collectionManager.isValidHandle(handle)) {
-                return nullptr;
-            }
-            return _collectionManager.getData(handle, key, sizeBytes);
-        }
-        return nullptr;
-    }
-
     [[nodiscard]] vm_uint16_t
     collectionGet(const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
@@ -250,6 +250,13 @@ public:
             }
         }
         return 0;
+    }
+
+    [[nodiscard]] vm_data_t arrayData(const vm_value_t& array, vm_uint32_t* sizeBytes) noexcept {
+        if (array.type == VM_VALUE_TYPE_ARRAY) {
+            return _collectionManager.arrayData(array.arr, sizeBytes);
+        }
+        return nullptr;
     }
 
     [[nodiscard]] vm_value_t arraySlice(const vm_value_t& collection, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
@@ -530,6 +537,8 @@ public:
                 running = true;
             }
         }
+        _activeThread = Undefined;
+        _activeNative = Undefined;
         bool hasLiveThreads = false;
         for (auto handle : _threadHandles) {
             if (_threads.access(handle)->state != VM_THREAD_STATE_DEAD) {
@@ -1013,6 +1022,8 @@ private:
 
         auto paramSlotCount = static_cast<vm_uint32_t>(native.paramSlotCount);
         auto returnSlotCount = static_cast<vm_uint32_t>(native.returnSlotCount);
+        _activeThread = _threads.handle(thread);
+        _activeNative = nativeHandle;
         if (native.func && native.calcSlots) {
             if (paramSlotCount > thread->stackPos) {
                 log("Call Stack Underflow in thread");
@@ -1034,9 +1045,6 @@ private:
         }
 
         if (native.func) {
-            thread->currentNative = nativeHandle;
-            thread->currentNativeParamCount = paramSlotCount;
-            thread->currentNativeReturnCount = returnSlotCount;
             native.func(this, _threads.handle(thread), nativeHandle, static_cast<vm_uint16_t>(paramSlotCount), native.data);
         }
 
@@ -1153,6 +1161,8 @@ private:
     CollectionManager _collectionManager;
     FutureManager _futureManager;
     GarbageCollector _garbageCollector;
+    vm_thread_h _activeThread{};
+    vm_native_h _activeNative{};
 
     std::vector<std::string> _importStrDirs{};
     std::vector<std::filesystem::path> _importDirs{};
@@ -1393,28 +1403,13 @@ vm_thread_state_t vm_get_thread_state(vm_t vm, vm_thread_h thread) {
     return vm ? vm->as<vm::VM>()->getThreadState(thread) : VM_THREAD_STATE_DEAD;
 }
 
-vm_value_t vm_get_thread_arg(vm_t vm, vm_thread_h thread, vm_uint32_t index) {
+vm_value_t* vm::vm_get_native_stack_n(vm_t vm, vm_native_h native, vm_uint16_t offset, vm_uint16_t count) noexcept {
     if (vm) {
-        if (auto result = vm->as<vm::VM>()->getThreadArg(thread, index)) {
-            return *result;
-        }
-    }
-    return {};
-}
-
-vm_value_t* vm::vm_get_thread_stack_n(vm_t vm, vm_thread_h thread, vm_uint16_t offset, vm_uint16_t count) noexcept {
-    if (vm) {
-        if (auto result = vm->as<vm::VM>()->getThreadStackN(thread, offset, count)) {
+        if (auto result = vm->as<vm::VM>()->getNativeStackN(native, offset, count)) {
             return result;
         }
     }
     return {};
-}
-
-void vm_set_thread_result(vm_t vm, vm_thread_h thread, vm_uint32_t index, const vm_value_t* value) {
-    if (vm && value) {
-        vm->as<vm::VM>()->setThreadResult(thread, index, *value);
-    }
 }
 
 vm_utf8_t vm_get_string(vm_t vm, vm_string_h string, vm_uint32_t* length) {
@@ -1457,10 +1452,6 @@ vm_value_t vm_value_collection_copy(vm_t vm, const vm_value_t* collection) {
     return vm && collection ? vm->as<vm::VM>()->collectionCopy(*collection) : vm_value_t{};
 }
 
-VM_API vm_cdata_t vm_value_collection_get_data(vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_uint32_t* size_bytes) {
-    return vm && collection ? vm->as<vm::VM>()->collectionGetData(*collection, key, size_bytes) : nullptr;
-}
-
 vm_uint16_t
 vm_value_collection_get(vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_value_t* item, vm_uint16_t item_slots) {
     return vm && collection && key ? vm->as<vm::VM>()->collectionGet(*collection, *key, item, item_slots) : 0;
@@ -1469,6 +1460,10 @@ vm_value_collection_get(vm_t vm, const vm_value_t* collection, const vm_value_t*
 vm_uint16_t
 vm_value_collection_set(vm_t vm, const vm_value_t* collection, const vm_value_t* key, const vm_value_t* item, vm_uint16_t item_slots) {
     return vm && collection && key && item ? vm->as<vm::VM>()->collectionSet(*collection, *key, item, item_slots) : 0;
+}
+
+vm_data_t vm_value_array_data(vm_t vm, const vm_value_t* array, vm_uint32_t* size_bytes) {
+    return vm && array ? vm->as<vm::VM>()->arrayData(*array, size_bytes) : nullptr;
 }
 
 vm_value_t vm_value_array_slice(vm_t vm, const vm_value_t* array, vm_uint32_t start_item, vm_uint32_t item_count) {
@@ -1528,6 +1523,21 @@ vm_native_h vm_register_native(vm_t vm, vm_utf8_t name, vm_native_callback_t fun
 void vm_unregister_native(vm_t vm, vm_native_h native) {
     if (vm) {
         vm->as<vm::VM>()->native().unregisterFunc(native);
+    }
+}
+
+vm_value_t vm_get_native_arg(vm_t vm, vm_native_h native, vm_uint32_t index) {
+    if (vm) {
+        if (auto result = vm->as<vm::VM>()->getNativeArg(native, index)) {
+            return *result;
+        }
+    }
+    return {};
+}
+
+void vm_set_native_result(vm_t vm, vm_native_h native, vm_uint32_t index, const vm_value_t* value) {
+    if (vm && value) {
+        vm->as<vm::VM>()->setNativeResult(native, index, *value);
     }
 }
 

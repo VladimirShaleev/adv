@@ -413,9 +413,9 @@ vm_read_script_export_func_param(const vm_char_t* buffer,
  */
 VM_API vm_script_export_native_t*
 vm_read_script_export_native(const vm_char_t* buffer,
-                           vm_uint32_t size,
-                           vm_uint32_t native_index,
-                           vm_script_export_native_t* export_native);
+                             vm_uint32_t size,
+                             vm_uint32_t native_index,
+                             vm_script_export_native_t* export_native);
 
 /**
  * @brief      Reads a native function parameter descriptor.

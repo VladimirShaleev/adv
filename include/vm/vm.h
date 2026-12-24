@@ -227,16 +227,16 @@ typedef struct
 } vm_statistics_t;
 
 /**
- * @brief     Native callback invoked by the VM.
- * @details   Called when a registered native function is executed from script
- *            bytecode. The implementation receives the active VM instance, the
- *            calling thread, the native handle, the number of arguments passed,
- *            and any opaque user data associated with the registration.
- * @param[in] vm Active VM instance.
- * @param[in] thread Calling thread context.
- * @param[in] native Native function registration handle.
- * @param[in] arg_count Number of argument slots supplied by the caller.
- * @param[in] data User data registered with the native function.
+ * @brief     Callback signature for native functions registered in the VM.
+ * @details   Executed in a non-reentrant call frame bound to @p native.
+ *            Callbacks must not trigger VM execution, keeping state
+ *            serialization valid at call boundaries.
+ * @param[in] vm VM instance owning the call.
+ * @param[in] thread Coroutine/thread executing the call.
+ * @param[in] native Active native handle for reading args and writing results.
+ * @param[in] arg_count Number of argument slots passed to the call.
+ * @param[in] data User context pointer supplied at registration.
+ * @sa        ::vm_register_native
  * @ingroup   vm_callbacks
  */
 typedef void
@@ -446,42 +446,6 @@ vm_get_thread_state(vm_t vm,
                     vm_thread_h thread);
 
 /**
- * @brief      Reads an argument passed to the current native call.
- * @details    Native functions may use this helper to read argument slots
- *             supplied by the VM for the currently executing thread. Structure
- *             arguments occupy consecutive slots in field order; use native
- *             function reflection to map those slots to fields.
- * @param[in]  vm VM instance owning the thread.
- * @param[in]  thread Thread to query.
- * @param[in]  index Argument slot index.
- * @return     Argument slot value at @p index.
- * @sa         ::vm_register_native
- * @ingroup    vm_functions
- */
-VM_API vm_value_t
-vm_get_thread_arg(vm_t vm,
-                  vm_thread_h thread,
-                  vm_uint32_t index);
-
-/**
- * @brief     Stores a result value for the current native call.
- * @details   Writes one result entry at the specified index for the given
- *            thread execution context. This is the standard way for a native
- *            callback to return values back into the VM.
- * @param[in] vm VM instance owning the thread.
- * @param[in] thread Thread to update.
- * @param[in] index Result slot index.
- * @param[in] value Result value to store.
- * @sa        ::vm_register_native
- * @ingroup   vm_functions
- */
-VM_API void
-vm_set_thread_result(vm_t vm,
-                     vm_thread_h thread,
-                     vm_uint32_t index,
-                     const vm_value_t* value);
-
-/**
  * @brief      Retrieves a string from the VM string pool.
  * @details    Returns a UTF-8 pointer for the given interned string handle.
  * @param[in]  vm VM instance owning the string.
@@ -583,40 +547,6 @@ vm_value_collection_copy(vm_t vm,
                          const vm_value_t* collection);
 
 /**
- * @brief      Returns a pointer to the contiguous payload of a collection.
- * @details    The returned pointer remains valid only until the collection is
- *             mutated or reclaimed by GC. The base allocation of the payload is
- *             padded/rounded up to a multiple of 16 bytes for alignment and
- *             SIMD safety, whereas @p size_bytes reports the actual payload
- *             size in bytes from the returned pointer and may be smaller than
- *             the allocated span (and not necessarily a multiple of 16).
- *
- *             For arrays, @p key is optional and treated as a byte offset
- *             from the start of the payload (slice from @p key to the end);
- *             if @p key is NULL, the slice starts at byte 0. Out-of-range
- *             offsets return NULL. A non-zero @p key can produce an unaligned
- *             pointer — the caller is responsible for checking alignment and
- *             using unaligned SIMD loads (e.g., LoadU) when necessary.
- *
- *             For maps, @p key is required and selects the entry whose aligned
- *             payload buffer is returned; passing NULL returns NULL.
- * 
- * @param[in]  vm VM instance that owns the collection.
- * @param[in]  collection Array or map value to read from.
- * @param[in]  key Optional starting byte offset for arrays; required key for maps.
- * @param[out] size_bytes Optional output receiving the actual byte length
- *             of the payload from the returned pointer.
- * @return     Pointer to raw payload, or NULL on failure, missing key, or
- *             empty collection.
- * @ingroup    vm_functions
- */
-VM_API vm_cdata_t
-vm_value_collection_get_data(vm_t vm,
-                             const vm_value_t* collection,
-                             const vm_value_t* key,
-                             vm_uint32_t* size_bytes);
-
-/**
  * @brief      Reads an item from a collection.
  * @details    Copies the item's flattened VM slots into @p item. @p item_slots
  *             is the capacity of that buffer. The operation does not write a
@@ -659,6 +589,27 @@ vm_value_collection_set(vm_t vm,
                         const vm_value_t* key,
                         const vm_value_t* item,
                         vm_uint16_t item_slots);
+
+/**
+ * @brief      Returns a 16-byte-aligned pointer to the contiguous payload of an array.
+ * @details    The returned pointer is aligned to a 16-byte boundary and remains
+ *             valid only until the array is mutated or reclaimed by GC. The
+ *             base allocation of the payload is padded/rounded up to a multiple
+ *             of 16 bytes for alignment and SIMD safety, whereas @p size_bytes
+ *             reports the actual payload size in bytes and may be smaller than
+ *             the allocated span (and not necessarily a multiple of 16).
+ * @param[in]  vm VM instance that owns the array.
+ * @param[in]  array Array value to read from.
+ * @param[out] size_bytes Optional output receiving the actual payload size
+ *             in bytes.
+ * @return     16-byte-aligned pointer to raw array payload, or NULL on
+ *             failure, invalid type, or empty array.
+ * @ingroup    vm_functions
+ */
+VM_API vm_data_t
+vm_value_array_data(vm_t vm,
+                    const vm_value_t* array,
+                    vm_uint32_t* size_bytes);
 
 /**
  * @brief      Creates an array containing a copy of a selected item range.
@@ -842,18 +793,16 @@ vm_get_native(vm_t vm,
               vm_data_t* data);
 
 /**
- * @brief      Registers a native function with the VM.
- * @details    Creates a callable native entry that can be invoked by script
- *             bytecode. Registered callbacks can read arguments with
- *             ::vm_get_thread_arg and write results with
- *             ::vm_set_thread_result.
- * @param[in]  vm VM instance to register the native with.
- * @param[in]  name Symbol name exposed to scripts.
- * @param[in]  func Callback implementation to invoke.
- * @param[in]  data Optional user data passed to the callback.
- * @return     Registered native handle, or an invalid handle on failure.
- * @sa         ::vm_unregister_native
- * @ingroup    vm_functions
+ * @brief     Registers a native callback in the VM.
+ * @details   Binds a script-visible native symbol to @p func. The callback
+ *            must not re-enter VM execution.
+ * @param[in] vm VM instance to register the function on.
+ * @param[in] name Symbol name exposed to scripts.
+ * @param[in] func Native callback implementation.
+ * @param[in] data Optional user data passed to @p func on each call.
+ * @return    Handle identifying the registered native function.
+ * @sa        ::vm_native_callback_t
+ * @ingroup   vm_functions
  */
 VM_API vm_native_h
 vm_register_native(vm_t vm,
@@ -872,6 +821,45 @@ vm_register_native(vm_t vm,
 VM_API void
 vm_unregister_native(vm_t vm,
                      vm_native_h native);
+
+/**
+ * @brief     Reads an argument slot from the currently active native call.
+ * @details   Valid only while @p native matches the active native call frame
+ *            for the current execution. Structure arguments occupy consecutive
+ *            slots in field order; use native function reflection to map
+ *            those slots to fields. Calling this outside an active matching
+ *            invocation or with @p index out of range is a safe no-op and
+ *            returns an empty/zero-initialized @c vm_value_t.
+ * @param[in] vm VM instance owning the native call.
+ * @param[in] native Active native call handle.
+ * @param[in] index Argument slot index.
+ * @return    Argument slot value at @p index, or an empty value if invalid.
+ * @sa        ::vm_register_native, ::vm_set_native_result
+ * @ingroup   vm_functions
+ */
+VM_API vm_value_t
+vm_get_native_arg(vm_t vm,
+                  vm_native_h native,
+                  vm_uint32_t index);
+
+/**
+ * @brief     Stores a result value for the currently active native call.
+ * @details   Writes one result entry at @p index for the active invocation
+ *            identified by @p native. Calling this outside an active matching
+ *            invocation (including after the callback returns or after state
+ *            deserialization) or with @p index out of range is ignored.
+ * @param[in] vm VM instance owning the native call.
+ * @param[in] native Active native call handle.
+ * @param[in] index Result slot index.
+ * @param[in] value Result value to store.
+ * @sa        ::vm_register_native, ::vm_get_native_arg
+ * @ingroup   vm_functions
+ */
+VM_API void
+vm_set_native_result(vm_t vm,
+                     vm_native_h native,
+                     vm_uint32_t index,
+                     const vm_value_t* value);
 
 /**
  * @brief     Retrieves reflection information for a native function.

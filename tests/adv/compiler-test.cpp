@@ -21,10 +21,10 @@ struct ReturnCheck {
     size_t callCount{};
 };
 
-void verifyReturnedStructureField(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
+void verifyReturnedStructureField(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReturnCheck*>(data);
     result.called = true;
-    result.value = vm_get_thread_arg(vm, thread, 0);
+    result.value = vm_get_native_arg(vm, native, 0);
     if (result.callCount++ == 0) {
         result.firstValue = result.value;
     }
@@ -334,9 +334,7 @@ TEST(Compiler, RejectsLengthOnNonCollection) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3054;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3054; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -370,8 +368,7 @@ TEST(Compiler, GeneratesMapKeysAndValuesWithResolvedArrayTypes) {
     ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
     EXPECT_NE(output.find("call_native __builtin_map_keys"), std::string::npos);
     EXPECT_NE(output.find("call_native __builtin_map_values"), std::string::npos);
-    EXPECT_NE(
-        output.find("call_native __builtin_map_keys\n    call_native __builtin_collection_length"), std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_map_keys\n    call_native __builtin_collection_length"), std::string::npos);
     EXPECT_NE(
         output.find(
             "call_native __builtin_map_values\n    push 0\n"
@@ -473,20 +470,16 @@ TEST(Compiler, DistinguishesCompositeTypesWithShadowedStructureNames) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3024; }),
-        2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3024; }), 2);
     EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.is_error; }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, CanonicalizesCompositeTypesImportedFromBinary) {
-    constexpr char dependencyText[] =
-        "struct S { x: int; }\n"
-        "struct Holder { data: map string of array S; }\n"
-        "var exported: array map string of array S;\n"
-        "function echo(value: array map string of array S): array map string of array S { return value; }\n";
+    constexpr char dependencyText[] = "struct S { x: int; }\n"
+                                      "struct Holder { data: map string of array S; }\n"
+                                      "var exported: array map string of array S;\n"
+                                      "function echo(value: array map string of array S): array map string of array S { return value; }\n";
     adv_source_t dependency{"dependency.adv", dependencyText, static_cast<adv_uint32_t>(sizeof(dependencyText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -541,10 +534,7 @@ TEST(Compiler, RejectsKeysAndValuesOnNonMaps) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3060; }),
-        2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3060; }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -568,10 +558,7 @@ TEST(Compiler, RejectsMapKeysAndValuesWithMismatchedArrayTypes) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3027; }),
-        2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3027; }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -616,9 +603,7 @@ TEST(Compiler, GeneratesCollectionCopyWithHighPrecedenceAndResolvedType) {
     ASSERT_NE(fourthCopy, std::string::npos);
     ASSERT_NE(fifthCopy, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_copy", fifthCopy + 1), std::string::npos);
-    EXPECT_NE(
-        output.find("call_native __builtin_collection_copy\n    call_native __builtin_collection_length"),
-        std::string::npos);
+    EXPECT_NE(output.find("call_native __builtin_collection_copy\n    call_native __builtin_collection_length"), std::string::npos);
 }
 
 TEST(Compiler, RejectsCopyOnNonCollection) {
@@ -647,9 +632,7 @@ TEST(Compiler, RejectsCopyOnNonCollection) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3058;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3058; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -680,9 +663,7 @@ TEST(Compiler, RejectsCollectionCopyWithMismatchedDeclaredType) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3027;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3027; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -748,9 +729,7 @@ TEST(Compiler, RejectsClearOnNonCollection) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3059;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3059; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -805,18 +784,14 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_W2007; }),
-        1);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_W2007; }), 1);
     adv_compilation_result_destroy(compilationResult);
 
     EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push_global numbers\n    call_native __builtin_array_reverse"), std::string::npos);
     EXPECT_NE(output.find("push_global bools\n    call_native __builtin_array_sort"), std::string::npos);
     EXPECT_NE(output.find("push_global bool_structs\n    call_native __builtin_array_sort"), std::string::npos);
-    EXPECT_NE(
-        output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"), std::string::npos);
+    EXPECT_NE(output.find("push true\n    push_global bools\n    call_native __builtin_array_lowerbound"), std::string::npos);
     EXPECT_NE(
         output.find(
             "push 2\n    push 3\n    add\n    push_global numbers\n"
@@ -827,12 +802,8 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
             "push 3\n    push_global numbers\n    call_native __builtin_array_upperbound\n"
             "    push 1\n    add"),
         std::string::npos);
-    EXPECT_NE(
-        output.find("push 2\n    itof\n    push_global floats\n    call_native __builtin_array_lowerbound"),
-        std::string::npos);
-    EXPECT_NE(
-        output.find("push 1.5\n    ftoi\n    push_global numbers\n    call_native __builtin_array_upperbound"),
-        std::string::npos);
+    EXPECT_NE(output.find("push 2\n    itof\n    push_global floats\n    call_native __builtin_array_lowerbound"), std::string::npos);
+    EXPECT_NE(output.find("push 1.5\n    ftoi\n    push_global numbers\n    call_native __builtin_array_upperbound"), std::string::npos);
     EXPECT_NE(
         output.find(
             "push_global holder.point.x\n    push_global holder.point.y\n    push_global points\n"
@@ -843,9 +814,7 @@ TEST(Compiler, GeneratesArraySortAndBounds) {
             "push_global points\n    push 0\n    call_native __builtin_collection_get\n"
             "    push_global points\n    call_native __builtin_array_upperbound"),
         std::string::npos);
-    EXPECT_NE(
-        output.find("call make_point\n    call get_points\n    call_native __builtin_array_lowerbound"),
-        std::string::npos);
+    EXPECT_NE(output.find("call make_point\n    call get_points\n    call_native __builtin_array_lowerbound"), std::string::npos);
     EXPECT_NE(output.find("call_native __builtin_array_lowerbound\n    pop\n"), std::string::npos);
 }
 
@@ -882,18 +851,9 @@ TEST(Compiler, RejectsInvalidArraySortAndBounds) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3061; }),
-        6);
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3062; }),
-        2);
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3063; }),
-        2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3061; }), 6);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3062; }), 2);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3063; }), 2);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -927,10 +887,7 @@ TEST(Compiler, RejectsNonOrderableArrayElementTypes) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3065; }),
-        4);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3065; }), 4);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1019,15 +976,9 @@ TEST(Compiler, RejectsInvalidCollectionContainsOperands) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3055;
-    }));
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3056;
-    }));
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3053;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3055; }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3056; }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3053; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1069,11 +1020,8 @@ TEST(Compiler, GeneratesCollectionRemoveAndDiscardsUnusedResults) {
     ASSERT_NE(thirdRemove, std::string::npos);
     ASSERT_NE(fourthRemove, std::string::npos);
     EXPECT_EQ(output.find("call_native __builtin_collection_remove", fourthRemove + 1), std::string::npos);
-    EXPECT_NE(
-        output.find("push_global items\n    push 0\n    call_native __builtin_collection_remove"), std::string::npos);
-    EXPECT_NE(
-        output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"),
-        std::string::npos);
+    EXPECT_NE(output.find("push_global items\n    push 0\n    call_native __builtin_collection_remove"), std::string::npos);
+    EXPECT_NE(output.find("push_global map_values\n    push \"key0\"\n    call_native __builtin_collection_remove"), std::string::npos);
 
     const auto firstDiscard = output.find("call_native __builtin_collection_remove\n    pop");
     const auto secondDiscard = output.find("call_native __builtin_collection_remove\n    pop", firstDiscard + 1);
@@ -1111,15 +1059,9 @@ TEST(Compiler, RejectsInvalidCollectionRemoveOperands) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3051;
-    }));
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3053;
-    }));
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3057;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3051; }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3053; }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3057; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1151,9 +1093,7 @@ TEST(Compiler, RejectsMapKeysWithMismatchedTypes) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3053;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3053; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1186,16 +1126,13 @@ TEST(Compiler, RejectsNonPrimitiveMapKeyExpressions) {
     adv_compilation_result_get_messages(compilationResult, &messageCount, nullptr);
     std::vector<adv_message_t> messages(messageCount);
     adv_compilation_result_get_messages(compilationResult, &messageCount, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3052;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3052; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
 TEST(Compiler, FlattensAssignmentsToStructsImportedFromBinary) {
     constexpr char dependencyText[] = "struct Point { x: float; y: float; }\n";
-    adv_source_t dependencySource{
-        "geometry.adv", dependencyText, static_cast<adv_uint32_t>(sizeof(dependencyText) - 1)};
+    adv_source_t dependencySource{"geometry.adv", dependencyText, static_cast<adv_uint32_t>(sizeof(dependencyText) - 1)};
 
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -1520,44 +1457,43 @@ TEST(Compiler, CopiesStructureSlotsInDeclarationsAndAssignments) {
 }
 
 TEST(Compiler, ComparesStructuresLexicographically) {
-    constexpr char sourceText[] =
-        "struct Inner { first: int; second: int; }\n"
-        "struct Sample { id: int; inner: Inner; }\n"
-        "struct Mixed { number: float; text: string; }\n"
-        "var a: Sample; var b: Sample;\n"
-        "native verify(value: int);\n"
-        "function select(flag: bool, value: int): int { if (flag) { return value; } return 0; }\n"
-        "function check(): int {\n"
-        "    var x: Sample; var y: Sample;\n"
-        "    var p: Mixed; var q: Mixed;\n"
-        "    var result: int = 0;\n"
-        "    x.id = 1; y.id = 1;\n"
-        "    x.inner.first = 2; y.inner.first = 2;\n"
-        "    x.inner.second = 3; y.inner.second = 4;\n"
-        "    if (x != y) { result = result + 1; }\n"
-        "    if (x < y) { result = result + 2; }\n"
-        "    if (x <= y) { result = result + 4; }\n"
-        "    if (y > x) { result = result + 8; }\n"
-        "    if (y >= x) { result = result + 16; }\n"
-        "    if (x >= y) { result = result + 100; }\n"
-        "    if (y <= x) { result = result + 100; }\n"
-        "    y.inner.second = 3;\n"
-        "    if (x == y) { result = result + 32; }\n"
-        "    if (x <= y) { result = result + 64; }\n"
-        "    if (x >= y) { result = result + 128; }\n"
-        "    if (x != y or x < y or x > y) { result = result + 1000; }\n"
-        "    y.id = 2; y.inner.second = 0;\n"
-        "    if (x < y and x <= y and y > x and y >= x) { result = result + 256; }\n"
-        "    if (x >= y or y <= x) { result = result + 1000; }\n"
-        "    function captured(): bool { return x < y; }\n"
-        "    if (captured()) { result = result + 512; }\n"
-        "    result = result + select(x < y, 1024);\n"
-        "    p.number = 1.5; q.number = 1.5; p.text = \"a\"; q.text = \"b\";\n"
-        "    if (p < q and q > p and p != q) { result = result + 2048; }\n"
-        "    return result;\n"
-        "}\n"
-        "a.id = 1; b.id = 1; a.inner.second = 5; b.inner.second = 6;\n"
-        "if (a < b and b > a) { verify(check()); }\n";
+    constexpr char sourceText[] = "struct Inner { first: int; second: int; }\n"
+                                  "struct Sample { id: int; inner: Inner; }\n"
+                                  "struct Mixed { number: float; text: string; }\n"
+                                  "var a: Sample; var b: Sample;\n"
+                                  "native verify(value: int);\n"
+                                  "function select(flag: bool, value: int): int { if (flag) { return value; } return 0; }\n"
+                                  "function check(): int {\n"
+                                  "    var x: Sample; var y: Sample;\n"
+                                  "    var p: Mixed; var q: Mixed;\n"
+                                  "    var result: int = 0;\n"
+                                  "    x.id = 1; y.id = 1;\n"
+                                  "    x.inner.first = 2; y.inner.first = 2;\n"
+                                  "    x.inner.second = 3; y.inner.second = 4;\n"
+                                  "    if (x != y) { result = result + 1; }\n"
+                                  "    if (x < y) { result = result + 2; }\n"
+                                  "    if (x <= y) { result = result + 4; }\n"
+                                  "    if (y > x) { result = result + 8; }\n"
+                                  "    if (y >= x) { result = result + 16; }\n"
+                                  "    if (x >= y) { result = result + 100; }\n"
+                                  "    if (y <= x) { result = result + 100; }\n"
+                                  "    y.inner.second = 3;\n"
+                                  "    if (x == y) { result = result + 32; }\n"
+                                  "    if (x <= y) { result = result + 64; }\n"
+                                  "    if (x >= y) { result = result + 128; }\n"
+                                  "    if (x != y or x < y or x > y) { result = result + 1000; }\n"
+                                  "    y.id = 2; y.inner.second = 0;\n"
+                                  "    if (x < y and x <= y and y > x and y >= x) { result = result + 256; }\n"
+                                  "    if (x >= y or y <= x) { result = result + 1000; }\n"
+                                  "    function captured(): bool { return x < y; }\n"
+                                  "    if (captured()) { result = result + 512; }\n"
+                                  "    result = result + select(x < y, 1024);\n"
+                                  "    p.number = 1.5; q.number = 1.5; p.text = \"a\"; q.text = \"b\";\n"
+                                  "    if (p < q and q > p and p != q) { result = result + 2048; }\n"
+                                  "    return result;\n"
+                                  "}\n"
+                                  "a.id = 1; b.id = 1; a.inner.second = 5; b.inner.second = 6;\n"
+                                  "if (a < b and b > a) { verify(check()); }\n";
     adv_source_t source{"test.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
     adv_options_t options{};
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -1662,14 +1598,8 @@ TEST(Compiler, RejectsUnsupportedStructureComparisons) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3064; }),
-        3);
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3019; }),
-        1);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3064; }), 3);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3019; }), 1);
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1693,9 +1623,7 @@ TEST(Compiler, RejectsRecursiveStructureComparison) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) {
-        return message.status == ADV_STATUS_E3064;
-    }));
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3064; }));
     adv_compilation_result_destroy(compilationResult);
 }
 
@@ -1744,19 +1672,13 @@ TEST(Compiler, ReturnsStructureSlotsAndSelectsCallFields) {
     ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS) << adv_result_to_string(compileResult);
 
     vm_script_export_native_t nativeExport{};
-    ASSERT_NE(
-        vm_read_script_export_native(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, &nativeExport),
-        nullptr);
+    ASSERT_NE(vm_read_script_export_native(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, &nativeExport), nullptr);
     EXPECT_EQ(nativeExport.param_count, 1);
     vm_script_export_param_t nativeParam{};
-    ASSERT_NE(
-        vm_read_script_export_native_param(
-            bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &nativeParam),
-        nullptr);
+    ASSERT_NE(vm_read_script_export_native_param(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &nativeParam), nullptr);
     EXPECT_EQ(nativeParam.type, VM_VALUE_TYPE_INT);
     vm_script_export_t scriptExport{};
-    ASSERT_NE(
-        vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
+    ASSERT_NE(vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
     EXPECT_EQ(scriptExport.root_frame_slots, 3);
 
     vm_t vm{};
@@ -1830,8 +1752,7 @@ TEST(Compiler, CompilesAwaitOfStructure) {
     adv_options_destroy(options);
     ASSERT_EQ(result, ADV_RESULT_SUCCESS) << adv_result_to_string(result);
     vm_script_export_t scriptExport{};
-    ASSERT_NE(
-        vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
+    ASSERT_NE(vm_read_script_export(bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()), &scriptExport), nullptr);
     EXPECT_EQ(scriptExport.root_frame_slots, 2);
 
     ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
@@ -1871,10 +1792,7 @@ TEST(Compiler, RejectsAwaitOnNonFuture) {
     adv_compilation_result_get_messages(compilationResult, &count, nullptr);
     std::vector<adv_message_t> messages(count);
     adv_compilation_result_get_messages(compilationResult, &count, messages.data());
-    EXPECT_EQ(
-        std::count_if(
-            messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3067; }),
-        1);
+    EXPECT_EQ(std::count_if(messages.begin(), messages.end(), [](const auto& message) { return message.status == ADV_STATUS_E3067; }), 1);
     adv_compilation_result_destroy(compilationResult);
 }
 

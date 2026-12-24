@@ -51,12 +51,12 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
         return;
     }
 
-    const auto prefix = vm_get_thread_arg(vm, thread, 0);
-    const auto count = vm_get_thread_arg(vm, thread, 1);
-    const auto extra = vm_get_thread_arg(vm, thread, 2);
-    const auto childActive = vm_get_thread_arg(vm, thread, 3);
-    const auto active = vm_get_thread_arg(vm, thread, 4);
-    const auto invalidArg = vm_get_thread_arg(vm, thread, 0x10000);
+    const auto prefix = vm_get_native_arg(vm, native, 0);
+    const auto count = vm_get_native_arg(vm, native, 1);
+    const auto extra = vm_get_native_arg(vm, native, 2);
+    const auto childActive = vm_get_native_arg(vm, native, 3);
+    const auto active = vm_get_native_arg(vm, native, 4);
+    const auto invalidArg = vm_get_native_arg(vm, native, 0x10000);
     result.valid = std::string_view(outer->fields[0].name) == "child" && std::string_view(inner->fields[0].name) == "count" &&
                    inner->fields[0].type.primitive_type == VM_VALUE_TYPE_INT && inner->fields[0].slot_index == 0 &&
                    inner->fields[0].slot_count == 1 && inner->fields[1].slot_index == 1 && inner->fields[1].slot_count == 1 &&
@@ -73,11 +73,11 @@ void inspectNative(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t 
     const vm_value_t returnCount{.type = VM_VALUE_TYPE_INT, .i32 = 1};
     const vm_value_t returnExtra{.type = VM_VALUE_TYPE_FLOAT, .f32 = 2.5f};
     const vm_value_t returnActive{.type = VM_VALUE_TYPE_BOOL, .b = true};
-    vm_set_thread_result(vm, thread, 0, &returnCount);
-    vm_set_thread_result(vm, thread, 1, &returnExtra);
-    vm_set_thread_result(vm, thread, 2, &returnActive);
+    vm_set_native_result(vm, native, 0, &returnCount);
+    vm_set_native_result(vm, native, 1, &returnExtra);
+    vm_set_native_result(vm, native, 2, &returnActive);
     const vm_value_t invalidResult{.type = VM_VALUE_TYPE_INT, .i32 = 99};
-    vm_set_thread_result(vm, thread, 0x10000, &invalidResult);
+    vm_set_native_result(vm, native, 0x10000, &invalidResult);
 }
 
 struct CollectionReflectionResult {
@@ -122,10 +122,10 @@ void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t,
         func->params[1].slot_count == 1 && func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
 }
 
-void verifyNativeResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
+void verifyNativeResult(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
     result.returned = true;
-    result.returnedValue = vm_get_thread_arg(vm, thread, 0).i32;
+    result.returnedValue = vm_get_native_arg(vm, native, 0).i32;
 }
 
 struct RuntimeLog {
@@ -138,13 +138,13 @@ void captureRuntimeLog(vm_t, vm_thread_h, vm_uint32_t, vm_utf8_t message, vm_dat
     }
 }
 
-void captureCollectionResult(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t data) {
-    static_cast<std::vector<vm_value_t>*>(data)->push_back(vm_get_thread_arg(vm, thread, 0));
+void captureCollectionResult(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
+    static_cast<std::vector<vm_value_t>*>(data)->push_back(vm_get_native_arg(vm, native, 0));
 }
 
-void returnNonCanonicalTrue(vm_t vm, vm_thread_h thread, vm_native_h, vm_uint16_t, vm_data_t) {
+void returnNonCanonicalTrue(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) {
     const vm_value_t value{.type = VM_VALUE_TYPE_BOOL, .b = -1};
-    vm_set_thread_result(vm, thread, 0, &value);
+    vm_set_native_result(vm, native, 0, &value);
 }
 
 TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
