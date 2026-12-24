@@ -58,6 +58,8 @@ struct Collection {
         vm_uint32_t handle;
     };
 
+    struct Mono : std::vector<vm_uint32_t> {};
+
     template <size_t N>
     using Page = std::array<vm_uint32_t, N>;
 
@@ -74,7 +76,7 @@ struct Collection {
     vm_string_h itemTypes{};
     vm_string_h managedIndices{};
     vm_uint8_t gcIteration{};
-    std::variant<Vector, Map16, Map32, Map64, Map128, Map256> data;
+    std::variant<Mono, Vector, Map16, Map32, Map64, Map128, Map256> data;
 };
 
 using CollectionPool = utils::Pool<Collection>;
@@ -92,7 +94,7 @@ public:
     [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
     [[nodiscard]] vm_sint32_t length(vm_string_h str) const noexcept;
     void clear(Collection::Handle handle) noexcept;
-    [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
+    [[nodiscard]] Collection::Handle copy(Collection::Handle handle) noexcept;
     [[nodiscard]] bool get(vm_string_h str, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
@@ -116,6 +118,14 @@ public:
 
     [[nodiscard]] static vm_value_t valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept;
     [[nodiscard]] static vm_uint32_t rawFromValue(const vm_value_t& value) noexcept;
+
+    [[nodiscard]] static Collection::Handle handleFromCollection(const vm_value_t& value) noexcept;
+    [[nodiscard]] static vm_value_t valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept;
+
+    template <typename T>
+    [[nodiscard]] consteval static bool isLinear() noexcept {
+        return std::is_same_v<T, Collection::Vector> || std::is_same_v<T, Collection::Mono>;
+    }
 
 private:
     [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;

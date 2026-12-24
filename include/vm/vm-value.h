@@ -28,9 +28,10 @@ typedef enum
     VM_VALUE_TYPE_FLOAT       = 3, /**< 32-bit single-precision floating-point value type. */
     VM_VALUE_TYPE_STRING      = 4, /**< String handle value type. */
     VM_VALUE_TYPE_FUTURE      = 5, /**< Future value type. */
-    VM_VALUE_TYPE_ARRAY       = 6, /**< Array value type. */
-    VM_VALUE_TYPE_MAP         = 7, /**< Map value type. */
-    VM_VALUE_TYPE_COUNT_ENUMS = 8, /**< Count of constants in the enumeration. */
+    VM_VALUE_TYPE_MONO        = 6, /**< Heap-allocated value holding 0 or 1 element. */
+    VM_VALUE_TYPE_ARRAY       = 7, /**< Array value type. */
+    VM_VALUE_TYPE_MAP         = 8, /**< Map value type. */
+    VM_VALUE_TYPE_COUNT_ENUMS = 9, /**< Count of constants in the enumeration. */
     VM_VALUE_TYPE_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used). */
 } vm_value_type_t;
 
@@ -54,6 +55,7 @@ typedef struct
         vm_float32_t f32; /**< 32-bit floating-point payload representation. */
         vm_string_h  str; /**< String handle payload representation. */
         vm_future_h  fut; /**< Future handle payload representation. */
+        vm_mono_h    mon; /**< Mono handle payload representation. */
         vm_array_h   arr; /**< Array handle payload representation. */
         vm_map_h     map; /**< Map handle payload representation. */
     }

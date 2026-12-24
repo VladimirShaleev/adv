@@ -220,11 +220,11 @@ void Analyzer::resolveSymbols() {
             const auto moduleName = ctx.intern(utils::readString(exports.module_name, data));
             const auto location = adv_location_t{moduleName, 0, 0};
             auto resolveExportType = [&](vm_uint32_t type) -> adv_symbol_h {
-                const auto baseType = utils::exportTypeBase(type);
-                if (baseType > VM_VALUE_TYPE_UNKNOWN && baseType <= VM_VALUE_TYPE_STRING) {
+                const auto baseType = static_cast<vm_value_type_t>(utils::exportTypeBase(type));
+                if (utils::isPrimitive(baseType)) {
                     return symbolTable.lookup(static_cast<vm_value_type_t>(baseType));
                 }
-                if (baseType >= VM_VALUE_TYPE_ARRAY && baseType <= utils::ExportTypeStructure) {
+                if (baseType >= utils::PrimitiveCount && baseType <= utils::ExportTypeStructure) {
                     const auto typeNameOffset = utils::exportTypeDataOffset(type);
                     const auto typeName = ctx.intern(utils::readString(typeNameOffset, data));
                     return analyzer.findBaseType(symbolTable.getGlobalScope(), typeName);
@@ -1182,7 +1182,8 @@ void Analyzer::resolveSlots() {
 
                 adv_uint32_t fieldSlotCount = 0;
                 if (fieldType->kind == ADV_SYMBOL_KIND_PRIMITIVE || fieldType->kind == ADV_SYMBOL_KIND_ARRAY ||
-                    fieldType->kind == ADV_SYMBOL_KIND_MAP || fieldType->kind == ADV_SYMBOL_KIND_FUTURE) {
+                    fieldType->kind == ADV_SYMBOL_KIND_MAP || fieldType->kind == ADV_SYMBOL_KIND_FUTURE ||
+                    fieldType->kind == ADV_SYMBOL_KIND_MONO) {
                     fieldSlotCount = 1;
                 } else if (fieldType->kind == ADV_SYMBOL_KIND_STRUCTURE) {
                     if (!calculateStructureSlots(fieldType, field)) {
@@ -1348,7 +1349,7 @@ bool Analyzer::isOrderableType(adv_symbol_h type) const {
             return false;
         }
         if (symbol->kind == ADV_SYMBOL_KIND_PRIMITIVE) {
-            return symbol->primitive_type > VM_VALUE_TYPE_UNKNOWN && symbol->primitive_type < utils::PrimitiveCount;
+            return utils::isPrimitive(symbol->primitive_type);
         }
         if (symbol->kind != ADV_SYMBOL_KIND_STRUCTURE || std::find(ancestors.begin(), ancestors.end(), type) != ancestors.end()) {
             return false;
@@ -1371,6 +1372,7 @@ adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const n
     struct CompositeType {
         enum Kind {
             Future,
+            Mono,
             Array,
             Map
         } kind;
@@ -1379,13 +1381,17 @@ adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const n
     const std::string typeText(_ctx.getString(type));
     std::vector<CompositeType> types;
     std::string_view typeView(typeText);
-    while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv) || typeView.starts_with("future "sv)) {
+    while (typeView.starts_with("array "sv) || typeView.starts_with("map "sv) || typeView.starts_with("future "sv) ||
+           typeView.starts_with("mono "sv)) {
         if (typeView.starts_with("array "sv)) {
             types.push_back({CompositeType::Array, {}});
             typeView = typeView.substr(6);
         } else if (typeView.starts_with("future "sv)) {
             types.push_back({CompositeType::Future, {}});
             typeView = typeView.substr(7);
+        } else if (typeView.starts_with("mono "sv)) {
+            types.push_back({CompositeType::Mono, {}});
+            typeView = typeView.substr(5);
         } else {
             typeView = typeView.substr(4);
             const auto pos = typeView.find(" of "sv);
@@ -1414,6 +1420,9 @@ adv_symbol_h Analyzer::findBaseType(adv_scope_h scope, vm_string_h type) const n
     for (auto it = types.rbegin(); it != types.rend(); ++it) {
         if (it->kind == CompositeType::Future) {
             result = symbols.addFuture(_ctx, scope, result);
+        } else if (it->kind == CompositeType::Mono) {
+            // result = symbols.addMono(_ctx, scope, result);
+            // TODO: Handle Mono type
         } else if (it->kind == CompositeType::Array) {
             result = symbols.addArray(_ctx, scope, result);
         } else {

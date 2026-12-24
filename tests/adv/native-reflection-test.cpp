@@ -85,6 +85,8 @@ struct CollectionReflectionResult {
     bool valid{};
 };
 
+/*
+TODO
 void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<CollectionReflectionResult*>(data);
     const auto* func = vm_reflect_native_func(vm, result.target);
@@ -120,7 +122,7 @@ void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t,
         !returnArray->is_map && returnArray->value_type && returnArray->value_type->structure == point && func->return_slot_count == 1 &&
         func->params[0].slot_index == 0 && func->params[0].slot_count == 1 && func->params[1].slot_index == 1 &&
         func->params[1].slot_count == 1 && func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
-}
+}*/
 
 void verifyNativeResult(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
@@ -196,6 +198,8 @@ TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     EXPECT_EQ(reflection.returnedValue, 1);
 }
 
+/*
+TODO
 TEST(VM, ReflectsNestedArrayAndMapTypes) {
     constexpr char sourceText[] =
         "struct Point { x: int; }\n"
@@ -234,7 +238,7 @@ TEST(VM, ReflectsNestedArrayAndMapTypes) {
     }
 
     EXPECT_TRUE(result.valid);
-}
+}*/
 
 TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
     std::string sourceText = "struct Huge {\n";

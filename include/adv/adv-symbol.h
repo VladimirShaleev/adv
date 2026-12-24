@@ -31,9 +31,10 @@ typedef enum
     ADV_SYMBOL_KIND_FIELD       = 6, /**< Field symbol. */
     ADV_SYMBOL_KIND_STRUCTURE   = 7, /**< Struct symbol. */
     ADV_SYMBOL_KIND_FUTURE      = 8, /**< Future symbol. */
-    ADV_SYMBOL_KIND_ARRAY       = 9, /**< Array symbol. */
-    ADV_SYMBOL_KIND_MAP         = 10, /**< Map symbol. */
-    ADV_SYMBOL_KIND_COUNT_ENUMS = 11, /**< Count of constants in the enumeration. */
+    ADV_SYMBOL_KIND_MONO        = 9, /**< Mono symbol. */
+    ADV_SYMBOL_KIND_ARRAY       = 10, /**< Array symbol. */
+    ADV_SYMBOL_KIND_MAP         = 11, /**< Map symbol. */
+    ADV_SYMBOL_KIND_COUNT_ENUMS = 12, /**< Count of constants in the enumeration. */
     ADV_SYMBOL_KIND_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used). */
 } adv_symbol_kind_t;
 

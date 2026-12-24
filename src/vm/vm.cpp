@@ -161,9 +161,8 @@ public:
     }
 
     [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            return _collectionManager.contains(handle, key);
+        if (utils::isCollection(collection.type)) {
+            return _collectionManager.contains(CollectionManager::handleFromCollection(collection), key);
         }
         if (collection.type == VM_VALUE_TYPE_STRING) {
             return _collectionManager.contains(collection.str, key);
@@ -172,19 +171,12 @@ public:
     }
 
     [[nodiscard]] bool collectionRemove(const vm_value_t& collection, const vm_value_t& key) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            return _collectionManager.isValidHandle(handle) && _collectionManager.remove(handle, key);
-        }
-        return false;
+        return utils::isCollection(collection.type) && _collectionManager.remove(CollectionManager::handleFromCollection(collection), key);
     }
 
     [[nodiscard]] vm_uint32_t collectionLength(const vm_value_t& collection) const noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            if (_collectionManager.isValidHandle(handle)) {
-                return _collectionManager.length(handle);
-            }
+        if (utils::isCollection(collection.type)) {
+            return _collectionManager.length(CollectionManager::handleFromCollection(collection));
         }
         if (collection.type == VM_VALUE_TYPE_STRING) {
             return static_cast<vm_uint32_t>(getString(collection.str).length());
@@ -193,31 +185,17 @@ public:
     }
 
     void collectionClear(const vm_value_t& collection) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            if (_collectionManager.isValidHandle(handle)) {
-                _collectionManager.clear(handle);
-            }
+        if (utils::isCollection(collection.type)) {
+            _collectionManager.clear(CollectionManager::handleFromCollection(collection));
         }
     }
 
     [[nodiscard]] vm_value_t collectionCopy(const vm_value_t& collection) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+        if (utils::isCollection(collection.type)) {
+            const auto handle = CollectionManager::handleFromCollection(collection);
             if (_collectionManager.isValidHandle(handle)) {
-                try {
-                    auto newHandle = _collectionManager.copy(handle);
-                    vm_value_t result;
-                    result.type = collection.type;
-                    if (result.type == VM_VALUE_TYPE_ARRAY) {
-                        result.arr.handle = newHandle.handle;
-                    } else {
-                        result.map.handle = newHandle.handle;
-                    }
-                    return result;
-                } catch (const std::bad_alloc&) {
-                    return {};
-                }
+                auto newHandle = _collectionManager.copy(handle);
+                return CollectionManager::valueFromCollection(newHandle, collection.type);
             }
         }
         return {};
@@ -225,8 +203,8 @@ public:
 
     [[nodiscard]] vm_uint16_t
     collectionGet(const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+        if (utils::isCollection(collection.type)) {
+            const auto handle = CollectionManager::handleFromCollection(collection);
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
             }
@@ -247,8 +225,8 @@ public:
 
     [[nodiscard]] vm_uint16_t
     collectionSet(const vm_value_t& collection, const vm_value_t& key, const vm_value_t* item, vm_uint16_t itemSlots) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
-            const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
+        if (utils::isCollection(collection.type)) {
+            const auto handle = CollectionManager::handleFromCollection(collection);
             if (!_collectionManager.isValidHandle(handle) || !item) {
                 return 0;
             }

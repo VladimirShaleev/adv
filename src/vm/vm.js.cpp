@@ -284,7 +284,7 @@ private:
                 throwError("TypeError", "Collection item type has no VM slots");
             }
 
-            if (!type.collection->is_map) {
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_ARRAY) {
                 if (collection.type != VM_VALUE_TYPE_ARRAY) {
                     throwError("TypeError", "Reflected array value is not a VM array");
                 }
@@ -302,23 +302,42 @@ private:
                 return result;
             }
 
-            if (collection.type != VM_VALUE_TYPE_MAP) {
-                throwError("TypeError", "Reflected map value is not a VM map");
-            }
-            const auto keyCount = vm_value_collection_length(vm, &collection);
-            std::vector<vm_value_t> keys(keyCount);
-            if (keyCount != 0 && vm_value_map_copy_keys(vm, &collection, keys.data(), keyCount) != keyCount) {
-                throwError("TypeError", "Failed to read VM map keys");
-            }
-            auto result = val::global("Map").new_();
-            std::vector<vm_value_t> item(itemSlots);
-            for (const auto& key : keys) {
-                if (vm_value_collection_get(vm, &collection, &key, item.data(), itemSlots) == 0) {
-                    throwError("TypeError", "Failed to read VM map value");
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MAP) {
+                if (collection.type != VM_VALUE_TYPE_MAP) {
+                    throwError("TypeError", "Reflected map value is not a VM map");
                 }
-                result.call<void>("set", valueToJs(vm, key), valueToJs(vm, item.data(), *type.collection->value_type));
+                const auto keyCount = vm_value_collection_length(vm, &collection);
+                std::vector<vm_value_t> keys(keyCount);
+                if (keyCount != 0 && vm_value_map_copy_keys(vm, &collection, keys.data(), keyCount) != keyCount) {
+                    throwError("TypeError", "Failed to read VM map keys");
+                }
+                auto result = val::global("Map").new_();
+                std::vector<vm_value_t> item(itemSlots);
+                for (const auto& key : keys) {
+                    if (vm_value_collection_get(vm, &collection, &key, item.data(), itemSlots) == 0) {
+                        throwError("TypeError", "Failed to read VM map value");
+                    }
+                    result.call<void>("set", valueToJs(vm, key), valueToJs(vm, item.data(), *type.collection->value_type));
+                }
+                return result;
             }
-            return result;
+
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MONO) {
+                // TODO
+                if (collection.type != VM_VALUE_TYPE_MONO) {
+                    throwError("TypeError", "Reflected mono value is not a VM mono");
+                }
+                return valueToJs(vm, &collection, *type.collection->value_type);
+            }
+
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_FUTURE) {
+                if (collection.type != VM_VALUE_TYPE_FUTURE) {
+                    throwError("TypeError", "Reflected future value is not a VM future");
+                }
+                // TODO:
+            }
+
+            throwError("TypeError", "Unsupported collection kind");
         }
 
         return valueToJs(vm, slots[0]);
@@ -372,10 +391,10 @@ private:
             if (itemSlots == 0) {
                 throwError("TypeError", "Collection item type has no VM slots");
             }
-            if (type.collection->is_map && itemSlots > 128) {
-                throwError("RangeError", "VM map values cannot exceed 128 slots");
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MAP && itemSlots > 256) {
+                throwError("RangeError", "VM map values cannot exceed 256 slots");
             }
-            if (type.collection->is_map) {
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MAP) {
                 if (!value.instanceof(val::global("Map"))) {
                     throwError("TypeError", "Native callback map values must be JavaScript Map instances");
                 }
@@ -385,7 +404,7 @@ private:
                     validateValueFromJs(keys[i], vm_reflect_type_t{.primitive_type = type.primitive_type});
                     validateValueFromJs(value.call<val>("get", keys[i]), *type.collection->value_type);
                 }
-            } else {
+            } else if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_ARRAY) {
                 if (!value.isArray()) {
                     throwError("TypeError", "Native callback array values must be JavaScript arrays");
                 }
@@ -396,6 +415,12 @@ private:
                 for (vm_uint32_t i = 0; i < itemCount; ++i) {
                     validateValueFromJs(value[i], *type.collection->value_type);
                 }
+            } else if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_FUTURE) {
+                // TODO
+            } else if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MONO) {
+                // TODO
+            } else {
+                throwError("TypeError", "Unsupported collection kind");
             }
             return;
         }
@@ -449,7 +474,7 @@ private:
             if (itemSlots == 0) {
                 throwError("TypeError", "Collection item type has no VM slots");
             }
-            if (!type.collection->is_map) {
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_ARRAY) {
                 auto array = vm_value_new_array(vm, itemSlots);
                 if (array.type != VM_VALUE_TYPE_ARRAY) {
                     throwError("RangeError", "Failed to create VM array");
@@ -466,25 +491,37 @@ private:
                 return slots;
             }
 
-            if (itemSlots > 128) {
-                throwError("RangeError", "VM map values cannot exceed 128 slots");
-            }
-            auto map = vm_value_new_map(vm, itemSlots);
-            if (map.type != VM_VALUE_TYPE_MAP) {
-                throwError("RangeError", "Failed to create VM map");
-            }
-            const auto keys = val::global("Array").call<val>("from", value.call<val>("keys"));
-            const auto keyCount = keys["length"].as<vm_uint32_t>();
-            for (vm_uint32_t i = 0; i < keyCount; ++i) {
-                const auto jsKey = keys[i];
-                const auto key = valueFromJs(vm, jsKey, type.primitive_type);
-                const auto item = valueFromJs(vm, value.call<val>("get", jsKey), *type.collection->value_type);
-                if (key.type == VM_VALUE_TYPE_UNKNOWN || vm_value_collection_set(vm, &map, &key, item.data(), itemSlots) != itemSlots) {
-                    throwError("RangeError", "Failed to write VM map entry");
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MAP) {
+                if (itemSlots > 256) {
+                    throwError("RangeError", "VM map values cannot exceed 256 slots");
                 }
+                auto map = vm_value_new_map(vm, itemSlots);
+                if (map.type != VM_VALUE_TYPE_MAP) {
+                    throwError("RangeError", "Failed to create VM map");
+                }
+                const auto keys = val::global("Array").call<val>("from", value.call<val>("keys"));
+                const auto keyCount = keys["length"].as<vm_uint32_t>();
+                for (vm_uint32_t i = 0; i < keyCount; ++i) {
+                    const auto jsKey = keys[i];
+                    const auto key = valueFromJs(vm, jsKey, type.primitive_type);
+                    const auto item = valueFromJs(vm, value.call<val>("get", jsKey), *type.collection->value_type);
+                    if (key.type == VM_VALUE_TYPE_UNKNOWN || vm_value_collection_set(vm, &map, &key, item.data(), itemSlots) != itemSlots) {
+                        throwError("RangeError", "Failed to write VM map entry");
+                    }
+                }
+                slots[0] = map;
+                return slots;
             }
-            slots[0] = map;
-            return slots;
+
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_FUTURE) {
+                // TODO
+            }
+
+            if (type.collection->kind == VM_REFLECT_COLLECTION_KIND_MONO) {
+                // TODO
+            }
+
+            throwError("TypeError", "Unsupported collection kind");
         }
 
         slots[0] = valueFromJs(vm, value, type.primitive_type);

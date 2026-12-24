@@ -120,7 +120,7 @@ const vm_uint8_t& GarbageCollector::iteration() const noexcept {
 vm_uint64_t GarbageCollector::collectionBytes(const Collection& collection) noexcept {
     return std::visit([](const auto& data) -> vm_uint64_t {
         using Data = std::decay_t<decltype(data)>;
-        if constexpr (std::is_same_v<Data, Collection::Vector>) {
+        if constexpr (CollectionManager::isLinear<Data>()) {
             return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_uint32_t);
         } else {
             return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
@@ -160,7 +160,7 @@ bool GarbageCollector::mark() noexcept {
                     auto& itemInfoManager = _collectionManager.itemInfoManager();
                     auto itemTypes = itemInfoManager.view(collection->itemTypes);
                     auto managedIndices = itemInfoManager.view(collection->managedIndices);
-                    if constexpr (std::is_same_v<Data, Collection::Vector>) {
+                    if constexpr (CollectionManager::isLinear<Data>()) {
                         const auto dataSize = data.size();
                         const auto itemSize = collection->itemSize;
                         for (size_t offset = 0; offset < dataSize; offset += itemSize) {
@@ -232,15 +232,11 @@ void GarbageCollector::advance() {
 }
 
 void GarbageCollector::enqueue(const vm_value_t& value) {
-    Collection::Handle handle{};
-    if (value.type == VM_VALUE_TYPE_ARRAY) {
-        handle.handle = value.arr.handle;
-    } else if (value.type == VM_VALUE_TYPE_MAP) {
-        handle.handle = value.map.handle;
-    } else {
+    if (!utils::isCollection(value.type)) {
         return;
     }
-    if (handle != Undefined && _collections.contains(handle)) {
+    const auto handle = CollectionManager::handleFromCollection(value);
+    if (_collectionManager.isValidHandle(handle)) {
         const auto collection = _collections.access(handle);
         if (collection->gcIteration != _iteration) {
             if (collection->managedIndices != Undefined) {

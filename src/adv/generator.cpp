@@ -23,13 +23,24 @@ public:
         std::vector<uint8_t>& data,
         std::vector<uint8_t>& code,
         std::map<adv_symbol_h, Func>* functions = nullptr) noexcept
-        : ctx(ctx), strings(strings), data(data), code(code), functions(functions) {}
+        : ctx(ctx), strings(strings), data(data), code(code), functions(functions) {
+    }
 
-    void emitByte(uint8_t byte) { code.push_back(byte); }
-    void emitUint16(adv_uint16_t val) { emitUint16(val, code); }
-    void emitUint32(adv_uint32_t val) { emitUint32(val, code); }
-    void emitInt32(adv_sint32_t val) { emitUint32(static_cast<adv_uint32_t>(val), code); }
-    void emitString(vm_string_h str) { emitUint32(pushString(str), code); }
+    void emitByte(uint8_t byte) {
+        code.push_back(byte);
+    }
+    void emitUint16(adv_uint16_t val) {
+        emitUint16(val, code);
+    }
+    void emitUint32(adv_uint32_t val) {
+        emitUint32(val, code);
+    }
+    void emitInt32(adv_sint32_t val) {
+        emitUint32(static_cast<adv_uint32_t>(val), code);
+    }
+    void emitString(vm_string_h str) {
+        emitUint32(pushString(str), code);
+    }
     void emitType(adv_symbol_h type) {
         const auto sym = ctx.symbolTable().getSymbol(type);
         assert(sym);
@@ -45,6 +56,10 @@ public:
             const auto dataOffset = pushString(sym->name);
             assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
             emitUint32(utils::encodeExportFutureType(dataOffset));
+        } else if (sym->kind == ADV_SYMBOL_KIND_MONO) {
+            const auto dataOffset = pushString(sym->name);
+            assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
+            emitUint32(utils::encodeExportMonoType(dataOffset));
         } else if (sym->kind == ADV_SYMBOL_KIND_ARRAY) {
             const auto dataOffset = pushString(sym->name);
             assert(dataOffset <= (std::numeric_limits<adv_uint32_t>::max() >> utils::ExportTypeBits));
@@ -71,7 +86,9 @@ public:
         return patchOffset;
     }
 
-    void patchJump(adv_uint32_t patchOffset) { patchUint32(patchOffset, offset()); }
+    void patchJump(adv_uint32_t patchOffset) {
+        patchUint32(patchOffset, offset());
+    }
 
     void patchUint32(adv_uint32_t patchOffset, adv_uint32_t targetAddress) {
         targetAddress = utils::swapBytes(targetAddress);
@@ -84,38 +101,20 @@ public:
     void emitCast(vm_value_type_t from, vm_value_type_t to) {
         assert(from != to);
         constexpr vm_opcode_t castOperations[utils::PrimitiveCount][utils::PrimitiveCount] = {
-            {VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_NO_OPERATION},
-            {VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_BOOL_TO_INT,
-             VM_OPCODE_BOOL_TO_FLOAT,
-             VM_OPCODE_BOOL_TO_STRING},
-            {VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_INT_TO_BOOL,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_INT_TO_FLOAT,
-             VM_OPCODE_INT_TO_STRING},
-            {VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_FLOAT_TO_BOOL,
-             VM_OPCODE_FLOAT_TO_INT,
-             VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_FLOAT_TO_STRING},
-            {VM_OPCODE_NO_OPERATION,
-             VM_OPCODE_STRING_TO_BOOL,
-             VM_OPCODE_STRING_TO_INT,
-             VM_OPCODE_STRING_TO_FLOAT,
-             VM_OPCODE_NO_OPERATION},
+            {VM_OPCODE_NO_OPERATION, VM_OPCODE_NO_OPERATION, VM_OPCODE_NO_OPERATION, VM_OPCODE_NO_OPERATION, VM_OPCODE_NO_OPERATION},
+            {VM_OPCODE_NO_OPERATION, VM_OPCODE_NO_OPERATION, VM_OPCODE_BOOL_TO_INT, VM_OPCODE_BOOL_TO_FLOAT, VM_OPCODE_BOOL_TO_STRING},
+            {VM_OPCODE_NO_OPERATION, VM_OPCODE_INT_TO_BOOL, VM_OPCODE_NO_OPERATION, VM_OPCODE_INT_TO_FLOAT, VM_OPCODE_INT_TO_STRING},
+            {VM_OPCODE_NO_OPERATION, VM_OPCODE_FLOAT_TO_BOOL, VM_OPCODE_FLOAT_TO_INT, VM_OPCODE_NO_OPERATION, VM_OPCODE_FLOAT_TO_STRING},
+            {VM_OPCODE_NO_OPERATION, VM_OPCODE_STRING_TO_BOOL, VM_OPCODE_STRING_TO_INT, VM_OPCODE_STRING_TO_FLOAT, VM_OPCODE_NO_OPERATION},
         };
         const auto castOp = castOperations[from][to];
         assert(castOp != VM_OPCODE_NO_OPERATION);
         emitByte(castOp);
     }
 
-    [[nodiscard]] adv_uint32_t offset() const noexcept { return static_cast<adv_uint32_t>(code.size()); }
+    [[nodiscard]] adv_uint32_t offset() const noexcept {
+        return static_cast<adv_uint32_t>(code.size());
+    }
 
     Context& ctx;
     std::unordered_map<vm_string_h, adv_uint32_t>& strings;
@@ -163,8 +162,9 @@ struct CodeGenVisitor {
         Emitter& exportStruct,
         Emitter& exportFunc,
         Emitter& exportNative) noexcept
-        : ctx(ctx), modules(modules), code(code), exportVar(exportVar), exportStruct(exportStruct),
-          exportFunc(exportFunc), exportNative(exportNative) {}
+        : ctx(ctx), modules(modules), code(code), exportVar(exportVar), exportStruct(exportStruct), exportFunc(exportFunc),
+          exportNative(exportNative) {
+    }
     void visit(adv_node_t* node, Tag<ADV_NODE_PROGRAM>) {
         auto stmt = node->stmts.first_stmt;
         while (stmt) {
@@ -197,8 +197,8 @@ struct CodeGenVisitor {
             exportVar.emitType(sym->type);
             exportVar.count++;
         }
-        if (type && (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY ||
-                     type->kind == ADV_SYMBOL_KIND_MAP || type->kind == ADV_SYMBOL_KIND_FUTURE)) {
+        if (type && (type->kind == ADV_SYMBOL_KIND_PRIMITIVE || type->kind == ADV_SYMBOL_KIND_ARRAY || type->kind == ADV_SYMBOL_KIND_MAP ||
+                     type->kind == ADV_SYMBOL_KIND_FUTURE || type->kind == ADV_SYMBOL_KIND_MONO)) {
             if (sym->is_global) {
                 code.emitByte(VM_OPCODE_POP_GLOBAL_BY_NAME);
                 code.emitString(sym->name);
@@ -261,12 +261,9 @@ struct CodeGenVisitor {
         }
 
         const auto paramSlots = std::accumulate(
-            sym->linearChildren.begin(),
-            sym->linearChildren.end(),
-            adv_uint16_t(0),
-            [table = &ctx.symbolTable()](auto slots, auto symbol) {
-                return slots + table->getSymbol(symbol)->slot_count;
-            });
+            sym->linearChildren.begin(), sym->linearChildren.end(), adv_uint16_t(0), [table = &ctx.symbolTable()](auto slots, auto symbol) {
+            return slots + table->getSymbol(symbol)->slot_count;
+        });
 
         code.emitByte(VM_OPCODE_FUNCTION_PROLOGUE);
         code.emitByte(lexicalDepth);
@@ -293,8 +290,10 @@ struct CodeGenVisitor {
             ++exportStruct.count;
         }
     }
-    void visit(adv_node_t* node, Tag<ADV_NODE_FIELD_DECL>) {}
-    void visit(adv_node_t* node, Tag<ADV_NODE_PARAM_DECL>) {}
+    void visit(adv_node_t* node, Tag<ADV_NODE_FIELD_DECL>) {
+    }
+    void visit(adv_node_t* node, Tag<ADV_NODE_PARAM_DECL>) {
+    }
     void visit(adv_node_t* node, Tag<ADV_NODE_IMPORT_STMT>) {
         const auto module = ctx.intern(utils::getModuleName(ctx.getString(node->import_stmt.path)));
         if (!modules.contains(module)) {
@@ -342,15 +341,16 @@ struct CodeGenVisitor {
         }
         code.emitByte(VM_OPCODE_RETURN);
     }
-    void visit(adv_node_t* /* node */, Tag<ADV_NODE_YIELD_STMT>) { code.emitByte(VM_OPCODE_YIELD); }
+    void visit(adv_node_t* /* node */, Tag<ADV_NODE_YIELD_STMT>) {
+        code.emitByte(VM_OPCODE_YIELD);
+    }
     void visit(adv_node_t* node, Tag<ADV_NODE_WAIT_STMT>) {
         acceptNode(node->expr_stmt.expr);
         code.emitByte(VM_OPCODE_WAIT);
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_EXPR_STMT>) {
         acceptNode(node->expr_stmt.expr);
-        if (node->expr_stmt.expr->type != ADV_NODE_ASSIGN_EXPR &&
-            node->expr_stmt.expr->resolved_type != ctx.symbolTable().lookupVoid()) {
+        if (node->expr_stmt.expr->type != ADV_NODE_ASSIGN_EXPR && node->expr_stmt.expr->resolved_type != ctx.symbolTable().lookupVoid()) {
             const auto sym = ctx.symbolTable().getSymbol(node->expr_stmt.expr->resolved_type);
             code.emitByte(VM_OPCODE_POP);
             code.emitUint16(sym->slot_count);
@@ -442,8 +442,7 @@ struct CodeGenVisitor {
             acceptNode(node->binary_expr.left);
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
             code.emitString(ctx.intern(
-                node->binary_expr.op == Parser::token::LOWERBOUND ? utils::BuiltinArrayLowerbound
-                                                                  : utils::BuiltinArrayUpperbound));
+                node->binary_expr.op == Parser::token::LOWERBOUND ? utils::BuiltinArrayLowerbound : utils::BuiltinArrayUpperbound));
             return;
         }
         if (node->binary_expr.op == Parser::token::AND) {
@@ -603,7 +602,9 @@ struct CodeGenVisitor {
             code.emitString(sym->name);
         }
     }
-    void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) { emitMemberAccess(node, false, node); }
+    void visit(adv_node_t* node, Tag<ADV_NODE_MEMBER_ACCESS>) {
+        emitMemberAccess(node, false, node);
+    }
     void visit(adv_node_t* node, Tag<ADV_NODE_COLLECTION_GET_EXPR>) {
         acceptNode(node->collection_get_expr.collection);
         acceptNode(node->collection_get_expr.key);
@@ -688,11 +689,7 @@ struct CodeGenVisitor {
         emitStructureArgument(rootSymbol, root->resolved_type, type, fields, node);
     }
     void emitStructureArgument(
-        Symbol* rootSymbol,
-        adv_symbol_h rootType,
-        Symbol* structure,
-        std::vector<adv_symbol_h>& fields,
-        adv_node_t* referenceNode) {
+        Symbol* rootSymbol, adv_symbol_h rootType, Symbol* structure, std::vector<adv_symbol_h>& fields, adv_node_t* referenceNode) {
         for (const auto fieldHandle : structure->linearChildren) {
             const auto field = ctx.symbolTable().getSymbol(fieldHandle);
             assert(field);
@@ -755,8 +752,7 @@ struct CodeGenVisitor {
         }
         const auto resultType = ctx.symbolTable().getSymbol(node->resolved_type);
         assert(resultType);
-        const auto resultSlotCount =
-            resultType->kind == ADV_SYMBOL_KIND_STRUCTURE ? resultType->slot_count : adv_uint16_t(1);
+        const auto resultSlotCount = resultType->kind == ADV_SYMBOL_KIND_STRUCTURE ? resultType->slot_count : adv_uint16_t(1);
         for (adv_uint32_t slot = 0; slot < resultSlotCount; ++slot) {
             code.emitByte(VM_OPCODE_PUSH_LOCAL);
             code.emitUint16(static_cast<adv_uint16_t>(tempSlotIndex + fieldOffset + slot));
@@ -775,11 +771,7 @@ struct CodeGenVisitor {
         return ctx.rootFrameSlots();
     }
     void emitFieldPath(
-        Symbol* rootSymbol,
-        adv_symbol_h rootType,
-        const std::vector<adv_symbol_h>& fields,
-        bool isStore,
-        adv_node_t* referenceNode) {
+        Symbol* rootSymbol, adv_symbol_h rootType, const std::vector<adv_symbol_h>& fields, bool isStore, adv_node_t* referenceNode) {
         assert(rootSymbol && !fields.empty());
         if (rootSymbol->is_global) {
             std::string name{ctx.getString(rootSymbol->name)};
@@ -888,8 +880,8 @@ struct CodeGenVisitor {
             break;
         }
     }
-    void collectStructureLeafPaths(
-        Symbol* structure, std::vector<adv_symbol_h>& fields, std::vector<std::vector<adv_symbol_h>>& leafPaths) {
+    void
+    collectStructureLeafPaths(Symbol* structure, std::vector<adv_symbol_h>& fields, std::vector<std::vector<adv_symbol_h>>& leafPaths) {
         assert(structure && structure->kind == ADV_SYMBOL_KIND_STRUCTURE);
         for (const auto fieldHandle : structure->linearChildren) {
             const auto field = ctx.symbolTable().getSymbol(fieldHandle);
@@ -944,7 +936,8 @@ struct CodeGenVisitor {
 
 } // namespace
 
-Generator::Generator(const Options& options, Context& ctx) noexcept : _options(options), _ctx(ctx) {}
+Generator::Generator(const Options& options, Context& ctx) noexcept : _options(options), _ctx(ctx) {
+}
 
 adv_result_t Generator::gen() {
     if (_ctx.bytecode().empty()) {
@@ -1201,8 +1194,7 @@ adv_result_t Generator::text() {
     struct Line {
         size_t index;
         std::string_view op;
-        std::variant<std::monostate, adv_uint16_t, adv_sint32_t, adv_float32_t, std::string_view, Id, Function, Outer>
-            val;
+        std::variant<std::monostate, adv_uint16_t, adv_sint32_t, adv_float32_t, std::string_view, Id, Function, Outer> val;
     };
     std::map<std::string_view, std::pair<size_t, std::string_view>> strings;
     std::vector<Line> codeLines;
@@ -1391,9 +1383,7 @@ adv_result_t Generator::text() {
             case VM_OPCODE_CALL_NATIVE_BY_NAME:
             case VM_OPCODE_CALL_BY_NAME:
             case VM_OPCODE_SPAWN_BY_NAME: {
-                op = opcode == VM_OPCODE_CALL_NATIVE_BY_NAME
-                         ? "call_native"sv
-                         : (opcode == VM_OPCODE_CALL_BY_NAME ? "call"sv : "spawn"sv);
+                op = opcode == VM_OPCODE_CALL_NATIVE_BY_NAME ? "call_native"sv : (opcode == VM_OPCODE_CALL_BY_NAME ? "call"sv : "spawn"sv);
                 const auto name = utils::readString(text, ip, data);
                 val = Id{name};
                 break;
@@ -1548,8 +1538,7 @@ adv_result_t Generator::text() {
     return ADV_RESULT_SUCCESS;
 }
 
-void Generator::saveBinary(
-    const std::vector<uint8_t>& exportTable, const std::vector<uint8_t>& data, const std::vector<uint8_t>& code) {
+void Generator::saveBinary(const std::vector<uint8_t>& exportTable, const std::vector<uint8_t>& data, const std::vector<uint8_t>& code) {
     constexpr size_t sizeHeader = sizeof(vm_script_header_t);
     constexpr size_t sizeTable = sizeof(vm_script_table_t);
     std::vector<uint8_t> binary(sizeHeader + sizeTable + exportTable.size() + data.size() + code.size());

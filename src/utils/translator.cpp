@@ -712,6 +712,11 @@ private:
             const auto end = _prevToken.value.data() + _prevToken.value.size();
             return {VM_VALUE_TYPE_FUTURE, {typeName.data(), static_cast<size_t>(end - typeName.data())}};
         }
+        if (equals(typeName, "mono"sv)) {
+            static_cast<void>(parseScriptType());
+            const auto end = _prevToken.value.data() + _prevToken.value.size();
+            return {VM_VALUE_TYPE_MONO, {typeName.data(), static_cast<size_t>(end - typeName.data())}};
+        }
         if (equals(typeName, "array"sv)) {
             static_cast<void>(parseScriptType());
             const auto end = _prevToken.value.data() + _prevToken.value.size();
@@ -956,6 +961,8 @@ private:
                     return utils::encodeExportStructureType(dataOffset);
                 } else if (type.code == VM_VALUE_TYPE_FUTURE) {
                     return utils::encodeExportFutureType(dataOffset);
+                } else if (type.code == VM_VALUE_TYPE_MONO) {
+                    return utils::encodeExportMonoType(dataOffset);
                 } else if (type.code == VM_VALUE_TYPE_ARRAY) {
                     return utils::encodeExportArrayType(dataOffset);
                 } else if (type.code == VM_VALUE_TYPE_MAP) {

@@ -34,8 +34,8 @@
 #define VM_H
 
 #include "vm-opcode.h"
+#include "vm-reflect.h"
 #include "vm-script.h"
-#include "vm-value.h"
 #include "vm-version.h"
 
 #ifdef __cplusplus
@@ -83,119 +83,6 @@ typedef struct
     const vm_char_t* data; /**< Pointer to the bytecode bytes. */
     vm_uint32_t      size; /**< Size of the bytecode block in bytes. */
 } vm_bytecode_t;
-
-/**
- * @brief   Forward declaration of a reflect struct.
- * @details The struct definition follows below; pointers to this type are used
- *          to link types into reflection.
- * @ingroup vm_types
- */
-typedef struct vm_reflect_struct_t vm_reflect_struct_t;
-
-/**
- * @brief   Forward declaration of a reflected collection.
- * @details The struct definition follows below; pointers to this type describe
- *          reflected arrays and maps.
- * @ingroup vm_types
- */
-typedef struct vm_reflect_collection_t vm_reflect_collection_t;
-
-/**
- * @brief   Forward declaration of a reflected type.
- * @details The struct definition follows below; pointers to this type are used
- *          to describe primitive values, structures, and collections.
- * @ingroup vm_types
- */
-typedef struct vm_reflect_type_t vm_reflect_type_t;
-
-/**
- * @brief   Description of a reflected array or map.
- * @details @p value_type describes the array element type or map value type.
- *          The map key type is stored in the containing ::vm_reflect_type_t.
- * @ingroup vm_structs
- */
-struct vm_reflect_collection_t
-{
-    const vm_reflect_type_t* value_type; /**< Array element type or map value type. */
-    vm_bool_t                is_map; /**< *TRUE* for a map; *FALSE* for an array. */
-};
-
-/**
- * @brief   Reference to a primitive value type, reflected structure, or collection.
- * @details If @p structure is non-NULL, it identifies a structure. If
- *          @p collection is non-NULL, it identifies an array or map. For maps,
- *          @p primitive_type identifies the primitive key type. Otherwise,
- *          @p primitive_type identifies the primitive value type.
- * @ingroup vm_structs
- */
-struct vm_reflect_type_t
-{
-    vm_value_type_t                primitive_type; /**< Primitive type or map key type. */
-    const vm_reflect_struct_t*     structure; /**< Reflected structure, or NULL when not a structure. */
-    const vm_reflect_collection_t* collection; /**< Reflected collection, or NULL when not a collection. */
-};
-
-/**
- * @brief   Field information for a reflected structure.
- * @details Describes the name and type of one structure field. The slot range
- *          is relative to the start of the containing structure.
- * @ingroup vm_structs
- */
-typedef struct
-{
-    vm_utf8_t         name; /**< UTF-8 field name. */
-    vm_reflect_type_t type; /**< Type of the field value. */
-    vm_uint16_t       slot_index; /**< First slot occupied by the field in its containing structure. */
-    vm_uint16_t       slot_count; /**< Number of slots occupied by the field. */
-} vm_reflect_field_t;
-
-/**
- * @brief   Reflection information for a structure.
- * @details The array referenced by @p fields contains @p field_count entries.
- *          Structure values are flattened in field order; nested structures
- *          contribute all of their leaf-field slots. @p slot_count is the
- *          total number of VM slots occupied by the flattened structure.
- * @ingroup vm_structs
- */
-struct vm_reflect_struct_t
-{
-    vm_utf8_t                 name; /**< UTF-8 structure name. */
-    const vm_reflect_field_t* fields;  /**< Structure field information. */
-    vm_uint16_t               field_count; /**< Number of fields. */
-    vm_uint16_t               slot_count; /**< Total number of VM slots occupied by the structure. */
-};
-
-/**
- * @brief   Parameter information for a registered native function.
- * @details Describes the name and type of one native function parameter. The
- *          slot range is relative to the beginning of the native call's
- *          argument slots.
- * @ingroup vm_structs
- */
-typedef struct
-{
-    vm_utf8_t         name; /**< UTF-8 parameter name. */
-    vm_reflect_type_t type; /**< Type of the parameter value. */
-    vm_uint16_t       slot_index; /**< First VM argument slot occupied by the parameter. */
-    vm_uint16_t       slot_count; /**< Number of VM argument slots occupied by the parameter. */
-} vm_reflect_param_t;
-
-/**
- * @brief   Reflection information for a registered native function.
- * @details Describes the function name and parameters. @p return_type points
- *          to the single return type when the function returns a value, or is
- *          NULL for a function with no return value. The return value occupies
- *          @p return_slot_count VM slots; zero means there is no return value.
- * @ingroup vm_structs
- */
-typedef struct
-{
-    vm_utf8_t                 name; /**< UTF-8 function name. */
-    const vm_reflect_param_t* params; /**< Function parameter information. */
-    const vm_reflect_type_t*  return_type; /**< Single return type, or NULL for no return value. */
-    vm_uint16_t               param_count; /**< Number of parameters. */
-    vm_uint16_t               return_slot_count; /**< Number of VM slots occupied by the return value. */
-} vm_reflect_func_t;
 
 /**
  * @brief   VM statistics.

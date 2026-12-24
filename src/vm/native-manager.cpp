@@ -30,8 +30,7 @@ void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> byte
         structuresByName.emplace(std::string(utils::readString(structure.name, data)), i);
     }
 
-    const auto countSlots =
-        [&](auto&& self, vm_uint32_t packedType, std::vector<size_t>& structureStack) -> vm_uint32_t {
+    const auto countSlots = [&](auto&& self, vm_uint32_t packedType, std::vector<size_t>& structureStack) -> vm_uint32_t {
         const auto baseType = utils::exportTypeBase(packedType);
         if (baseType == VM_VALUE_TYPE_UNKNOWN) {
             return 0;
@@ -45,8 +44,7 @@ void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> byte
 
         const auto structureName = utils::readString(utils::exportTypeDataOffset(packedType), data);
         const auto it = structuresByName.find(std::string(structureName));
-        if (it == structuresByName.end() ||
-            std::find(structureStack.begin(), structureStack.end(), it->second) != structureStack.end()) {
+        if (it == structuresByName.end() || std::find(structureStack.begin(), structureStack.end(), it->second) != structureStack.end()) {
             return 1;
         }
 
@@ -71,13 +69,14 @@ void NativeManager::addNatives(vm_script_h script, std::span<const uint8_t> byte
             const auto param = utils::read<utils::NativeParam>(bytecode, i, j).param;
             argSlotCount += countSlots(countSlots, param.type, structureStack);
         }
-        const auto returnSlotCount =
-            static_cast<vm_uint16_t>(countSlots(countSlots, native.return_type, structureStack));
+        const auto returnSlotCount = static_cast<vm_uint16_t>(countSlots(countSlots, native.return_type, structureStack));
         addNative(script, name, argSlotCount, returnSlotCount);
     }
 }
 
-const Native* NativeManager::func(vm_native_h native) const noexcept { return _natives.get(native); }
+const Native* NativeManager::func(vm_native_h native) const noexcept {
+    return _natives.get(native);
+}
 
 vm_native_h NativeManager::find(std::string_view name) const noexcept {
     if (auto str = _cache.pool.find(name)) {
@@ -87,8 +86,8 @@ vm_native_h NativeManager::find(std::string_view name) const noexcept {
     return Undefined;
 }
 
-vm_native_h NativeManager::registerFunc(
-    std::string_view name, vm_native_callback_t func, vm_data_t data, CalcSlotsCallback calcSlots) noexcept {
+vm_native_h
+NativeManager::registerFunc(std::string_view name, vm_native_callback_t func, vm_data_t data, CalcSlotsCallback calcSlots) noexcept {
     auto str = _cache.pool.insert(name);
     auto [handle, native] = _natives.find(str);
     if (native) {
@@ -148,8 +147,7 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                 structsByName.emplace(structure.name, &structure.info);
             }
 
-            const auto countSlots =
-                [&](auto&& self, vm_uint32_t packedType, std::vector<size_t>& structureStack) -> vm_uint32_t {
+            const auto countSlots = [&](auto&& self, vm_uint32_t packedType, std::vector<size_t>& structureStack) -> vm_uint32_t {
                 const auto baseType = utils::exportTypeBase(packedType);
                 if (baseType == VM_VALUE_TYPE_UNKNOWN) {
                     return 0;
@@ -162,10 +160,9 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                 }
 
                 const auto structureName = utils::readString(utils::exportTypeDataOffset(packedType), data);
-                const auto it =
-                    std::find_if(func->structures.begin(), func->structures.end(), [&](const auto& structure) {
-                        return structure.name == structureName;
-                    });
+                const auto it = std::find_if(func->structures.begin(), func->structures.end(), [&](const auto& structure) {
+                    return structure.name == structureName;
+                });
                 if (it == func->structures.end()) {
                     return 1;
                 }
@@ -185,10 +182,17 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
 
             const auto reflectTypeText = [&](auto&& self, std::string_view typeText) -> vm_reflect_type_t {
                 vm_reflect_type_t type{};
-                if (typeText.starts_with("array ")) {
+
+                /**
+                 * TODO: add future
+                 */
+
+                if (typeText.starts_with("array ") || typeText.starts_with("mono ")) {
+                    const auto kind = typeText.starts_with("array ") ? VM_REFLECT_COLLECTION_KIND_ARRAY : VM_REFLECT_COLLECTION_KIND_MONO;
                     auto collection = std::make_unique<FuncReflect::CollectionReflect>();
                     collection->valueType = self(self, typeText.substr(6));
                     collection->info.value_type = &collection->valueType;
+                    collection->info.kind = kind;
                     const auto* collectionInfo = &collection->info;
                     func->collections.push_back(std::move(collection));
                     type.collection = collectionInfo;
@@ -217,7 +221,7 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                     auto collection = std::make_unique<FuncReflect::CollectionReflect>();
                     collection->valueType = self(self, typeText.substr(separator + 4));
                     collection->info.value_type = &collection->valueType;
-                    collection->info.is_map = 1;
+                    collection->info.kind = VM_REFLECT_COLLECTION_KIND_MAP;
                     const auto* collectionInfo = &collection->info;
                     func->collections.push_back(std::move(collection));
                     type.collection = collectionInfo;
@@ -240,18 +244,16 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
 
             const auto reflectType = [&](vm_uint32_t packedType) {
                 const auto baseType = utils::exportTypeBase(packedType);
-                if (baseType == VM_VALUE_TYPE_ARRAY || baseType == VM_VALUE_TYPE_MAP) {
-                    return reflectTypeText(
-                        reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
+                if (utils::isCollection(static_cast<vm_value_type_t>(baseType))) {
+                    return reflectTypeText(reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
                 }
-                if (baseType >= VM_VALUE_TYPE_BOOL && baseType <= VM_VALUE_TYPE_STRING) {
+                if (utils::isPrimitive(static_cast<vm_value_type_t>(baseType))) {
                     vm_reflect_type_t type{};
                     type.primitive_type = static_cast<vm_value_type_t>(baseType);
                     return type;
                 }
                 if (baseType == utils::ExportTypeStructure) {
-                    return reflectTypeText(
-                        reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
+                    return reflectTypeText(reflectTypeText, utils::readString(utils::exportTypeDataOffset(packedType), data));
                 }
                 return vm_reflect_type_t{};
             };
@@ -263,8 +265,7 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                     field.type = reflectType(structure.fieldTypes[k]);
                     field.slot_index = static_cast<vm_uint16_t>(fieldSlotIndex);
                     std::vector<size_t> structureStack;
-                    field.slot_count =
-                        static_cast<vm_uint16_t>(countSlots(countSlots, structure.fieldTypes[k], structureStack));
+                    field.slot_count = static_cast<vm_uint16_t>(countSlots(countSlots, structure.fieldTypes[k], structureStack));
                     fieldSlotIndex += field.slot_count;
                 }
                 structure.info.slot_count = static_cast<vm_uint16_t>(fieldSlotIndex);
@@ -279,16 +280,14 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
                 reflectedParam.type = reflectType(param.type);
                 reflectedParam.slot_index = static_cast<vm_uint16_t>(paramSlotIndex);
                 std::vector<size_t> structureStack;
-                reflectedParam.slot_count =
-                    static_cast<vm_uint16_t>(countSlots(countSlots, param.type, structureStack));
+                reflectedParam.slot_count = static_cast<vm_uint16_t>(countSlots(countSlots, param.type, structureStack));
                 paramSlotIndex += reflectedParam.slot_count;
             }
             if (utils::exportTypeBase(nativeData.return_type) != VM_VALUE_TYPE_UNKNOWN) {
                 func->hasReturn = true;
                 func->reflectedReturn = reflectType(nativeData.return_type);
                 std::vector<size_t> structureStack;
-                func->reflectedReturnSlotCount =
-                    static_cast<vm_uint16_t>(countSlots(countSlots, nativeData.return_type, structureStack));
+                func->reflectedReturnSlotCount = static_cast<vm_uint16_t>(countSlots(countSlots, nativeData.return_type, structureStack));
             }
             const auto bytes = func->memoryBytes();
             auto [result, inserted] = _reflections.emplace(native, std::move(func));
@@ -309,15 +308,14 @@ void NativeManager::unregisterFunc(vm_native_h native) noexcept {
 }
 
 void NativeManager::fetchStatistics(vm_statistics_t& statistics) const noexcept {
-    statistics.reflection_bytes = _reflectionBytes + static_cast<vm_uint64_t>(_reflections.size()) *
-                                                         (sizeof(decltype(_reflections)::value_type) + sizeof(void*));
+    statistics.reflection_bytes =
+        _reflectionBytes + static_cast<vm_uint64_t>(_reflections.size()) * (sizeof(decltype(_reflections)::value_type) + sizeof(void*));
     if (_reflections.bucket_count() > 1) {
         statistics.reflection_bytes += static_cast<vm_uint64_t>(_reflections.bucket_count()) * sizeof(void*);
     }
 }
 
-void NativeManager::addNative(
-    vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount) {
+void NativeManager::addNative(vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount) {
     auto str = _cache.pool.insert(name);
     if (auto [handle, native] = _natives.find(str); native) {
         native->script = script;

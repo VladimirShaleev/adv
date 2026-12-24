@@ -103,6 +103,8 @@ UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs)
         return lhs.str == rhs.str;
     case VM_VALUE_TYPE_FUTURE:
         return lhs.fut == rhs.fut;
+    case VM_VALUE_TYPE_MONO:
+        return lhs.mon == rhs.mon;
     case VM_VALUE_TYPE_ARRAY:
         return lhs.arr == rhs.arr;
     case VM_VALUE_TYPE_MAP:
@@ -135,6 +137,8 @@ struct hash<vm_value_t> {
             return std::hash<decltype(value.str)>{}(value.str);
         case VM_VALUE_TYPE_FUTURE:
             return std::hash<decltype(value.fut)>{}(value.fut);
+        case VM_VALUE_TYPE_MONO:
+            return std::hash<decltype(value.mon)>{}(value.mon);
         case VM_VALUE_TYPE_ARRAY:
             return std::hash<decltype(value.arr)>{}(value.arr);
         case VM_VALUE_TYPE_MAP:
@@ -170,6 +174,14 @@ inline constexpr std::string_view BuiltinMapValues = "__builtin_map_values";
 inline constexpr std::string_view BuiltinNewArray = "__builtin_new_array";
 inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
+[[nodiscard]] constexpr bool isPrimitive(vm_value_type_t type) noexcept {
+    return type > VM_VALUE_TYPE_UNKNOWN && type < PrimitiveCount;
+}
+
+[[nodiscard]] constexpr bool isCollection(vm_value_type_t type) noexcept {
+    return type >= utils::PrimitiveCount && type < VM_VALUE_TYPE_COUNT_ENUMS;
+}
+
 [[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept {
     return type & ExportTypeBaseMask;
 }
@@ -184,6 +196,10 @@ inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportFutureType(vm_uint32_t dataOffset) noexcept {
     return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_FUTURE;
+}
+
+[[nodiscard]] constexpr vm_uint32_t encodeExportMonoType(vm_uint32_t dataOffset) noexcept {
+    return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_MONO;
 }
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportArrayType(vm_uint32_t dataOffset) noexcept {

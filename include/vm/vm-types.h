@@ -77,6 +77,15 @@ VM_HANDLE(vm_native)
 VM_HANDLE(vm_future)
 
 /**
+ * @struct  vm_mono_h
+ * @brief   Handle of a mono value.
+ * @details Handle to a heap-allocated value holding 0 or 1 element managed by the VM.
+ * @var     vm_mono_h::handle
+ * Mono object descriptor on the heap.
+ */
+VM_HANDLE(vm_mono)
+
+/**
  * @struct  vm_array_h
  * @brief   Handle of an array.
  * @details Handle to an array managed by the VM.

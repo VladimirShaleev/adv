@@ -2,22 +2,22 @@
 
 namespace vm {
 
-GlobalManager::GlobalManager(Cache& cache) noexcept : _cache(cache) {}
+GlobalManager::GlobalManager(Cache& cache) noexcept : _cache(cache) {
+}
 
 void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> bytecode) {
     const auto data = utils::read<utils::SectionData>(bytecode).data;
     const auto exports = utils::read<vm_script_export_t>(bytecode);
     for (size_t i = 0; i < exports.struct_count; ++i) {
         const auto structure = utils::read<vm_script_export_struct_t>(bytecode, i);
-        auto nn = utils::readString(structure.name, data);
-        const auto structureName = _cache.pool.insert(nn);
+        auto structureNameView = utils::readString(structure.name, data);
+        const auto structureName = _cache.pool.insert(structureNameView);
         auto& layout = _structures[structureName];
         layout.fields.clear();
         layout.fields.reserve(structure.field_count);
         for (size_t fieldIndex = 0; fieldIndex < structure.field_count; ++fieldIndex) {
             const auto field = utils::read<vm_script_export_field_t>(bytecode, i, fieldIndex);
-            layout.fields.push_back(
-                {_cache.pool.insert(utils::readString(field.name, data)), readType(field.type, data)});
+            layout.fields.push_back({_cache.pool.insert(utils::readString(field.name, data)), readType(field.type, data)});
         }
     }
 
@@ -73,13 +73,21 @@ GlobalManager::FuncSlot GlobalManager::resolveFunc(std::string_view name) const 
     return Undefined;
 }
 
-void GlobalManager::setVar(VarSlot slot, const vm_value_t& value) noexcept { *_vars.get(slot) = value; }
+void GlobalManager::setVar(VarSlot slot, const vm_value_t& value) noexcept {
+    *_vars.get(slot) = value;
+}
 
-std::span<const vm_value_t> GlobalManager::vars() const noexcept { return _vars.values(); }
+std::span<const vm_value_t> GlobalManager::vars() const noexcept {
+    return _vars.values();
+}
 
-const vm_value_t& GlobalManager::getVar(VarSlot slot) const noexcept { return *_vars.get(slot); }
+const vm_value_t& GlobalManager::getVar(VarSlot slot) const noexcept {
+    return *_vars.get(slot);
+}
 
-const GlobalManager::Func& GlobalManager::getFunc(FuncSlot slot) const noexcept { return *_funcs.get(slot); }
+const GlobalManager::Func& GlobalManager::getFunc(FuncSlot slot) const noexcept {
+    return *_funcs.get(slot);
+}
 
 void GlobalManager::fetchStatistics(vm_statistics_t& statistics) const noexcept {
     statistics.globals_bytes = static_cast<vm_uint64_t>(_vars.values().size()) * sizeof(vm_value_t);
