@@ -163,7 +163,10 @@ public:
     [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (collection.type == VM_VALUE_TYPE_ARRAY || collection.type == VM_VALUE_TYPE_MAP) {
             const Collection::Handle handle{collection.type == VM_VALUE_TYPE_ARRAY ? collection.arr.handle : collection.map.handle};
-            return _collectionManager.isValidHandle(handle) && _collectionManager.contains(handle, key);
+            return _collectionManager.contains(handle, key);
+        }
+        if (collection.type == VM_VALUE_TYPE_STRING) {
+            return _collectionManager.contains(collection.str, key);
         }
         return false;
     }
@@ -182,6 +185,9 @@ public:
             if (_collectionManager.isValidHandle(handle)) {
                 return _collectionManager.length(handle);
             }
+        }
+        if (collection.type == VM_VALUE_TYPE_STRING) {
+            return static_cast<vm_uint32_t>(getString(collection.str).length());
         }
         return 0;
     }
@@ -232,6 +238,9 @@ public:
                 return 0;
             }
             return itemSize;
+        }
+        if (collection.type == VM_VALUE_TYPE_STRING) {
+            return _collectionManager.get(collection.str, key, item) ? 1 : 0;
         }
         return 0;
     }

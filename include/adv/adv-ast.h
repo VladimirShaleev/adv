@@ -159,7 +159,7 @@ struct adv_node_t
         {
             vm_string_h  name;      /**< Field name string handle. */
             vm_string_h  type_hint; /**< Field type annotation handle. */
-            adv_symbol_h symbol;   /**< Handle to associated symbol. */
+            adv_symbol_h symbol;    /**< Handle to associated symbol. */
         } field_decl; /**< Structure field declaration payload. */
 
         /**
@@ -169,7 +169,7 @@ struct adv_node_t
         {
             vm_string_h  name;      /**< Parameter name string handle. */
             vm_string_h  type_hint; /**< Type annotation handle (0 if omitted). */
-            adv_symbol_h symbol;   /**< Handle to associated symbol. */
+            adv_symbol_h symbol;    /**< Handle to associated symbol. */
         } param_decl; /**< Function parameter declaration payload. */
 
         /**
@@ -234,8 +234,8 @@ struct adv_node_t
          **/
         struct
         {
-            adv_node_t* target;     /**< Target node (IDENTIFIER_EXPR or MEMBER_ACCESS). */
-            adv_node_t* val;        /**< Value expression to assign. */
+            adv_node_t* target; /**< Target node (IDENTIFIER_EXPR or MEMBER_ACCESS). */
+            adv_node_t* val;    /**< Value expression to assign. */
         } assign_expr; /**< Assignment expression payload. */
 
         /**
@@ -243,9 +243,9 @@ struct adv_node_t
          **/
         struct
         {
-            adv_uint32_t op;        /**< Operator token code (e.g. '+', EQ). */
-            adv_node_t*  left;      /**< Left-hand operand. */
-            adv_node_t*  right;     /**< Right-hand operand. */
+            adv_uint32_t op;    /**< Operator token code (e.g. '+', EQ). */
+            adv_node_t*  left;  /**< Left-hand operand. */
+            adv_node_t*  right; /**< Right-hand operand. */
         } binary_expr; /**< Binary operator expression payload. */
 
         /**
@@ -253,8 +253,8 @@ struct adv_node_t
          **/
         struct
         {
-            adv_uint32_t op;        /**< Operator token code. */
-            adv_node_t*  operand;   /**< Target operand. */
+            adv_uint32_t op;      /**< Operator token code. */
+            adv_node_t*  operand; /**< Target operand. */
         } unary_expr; /**< Unary operator expression payload. */
 
         /**
@@ -274,32 +274,32 @@ struct adv_node_t
          **/
         struct
         {
-            adv_node_t*  target;     /**< Target object instance expression. */
-            vm_string_h  member;     /**< Member field name string handle. */
-            adv_symbol_h symbol;     /**< Handle to the resolved field symbol. */
+            adv_node_t*  target; /**< Target object instance expression. */
+            vm_string_h  member; /**< Member field name string handle. */
+            adv_symbol_h symbol; /**< Handle to the resolved field symbol. */
         } member_access; /**< Member access expression payload. */
 
         /** @brief Collection get expression payload. */
         struct
         {
             adv_node_t* collection; /**< Array or map expression. */
-            adv_node_t* key; /**< Array index or map key expression. */
-            adv_bool_t  is_map; /**< True when the collection is a map. */
+            adv_node_t* key;        /**< Array index or map key expression. */
+            adv_bool_t  is_map;     /**< True when the collection is a map. */
         } collection_get_expr; /**< Collection get expression payload. */
 
         /** @brief Collection set statement payload. */
         struct
         {
             adv_node_t* collection; /**< Array or map expression. */
-            adv_node_t* key; /**< Array index or map key expression. */
-            adv_node_t* value; /**< Value to store in the element. */
-            adv_bool_t  is_map; /**< True when the collection is a map. */
+            adv_node_t* key;        /**< Array index or map key expression. */
+            adv_node_t* value;      /**< Value to store in the element. */
+            adv_bool_t  is_map;     /**< True when the collection is a map. */
         } collection_set_stmt; /**< Collection set statement payload. */
 
-        adv_bool_t    bool_val;    /**< Boolean literal value. */
-        adv_sint32_t  int_val;     /**< Integer literal value. */
-        adv_float32_t float_val;   /**< Floating-point literal value. */
-        vm_string_h   str_val;     /**< String literal handle. */
+        adv_bool_t    bool_val;  /**< Boolean literal value. */
+        adv_sint32_t  int_val;   /**< Integer literal value. */
+        adv_float32_t float_val; /**< Floating-point literal value. */
+        vm_string_h   str_val;   /**< String literal handle. */
     }
 #ifdef DOXYGEN
     unnamed; /**< Node payload. */

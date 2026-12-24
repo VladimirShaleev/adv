@@ -87,10 +87,13 @@ public:
 
     [[nodiscard]] bool isValidHandle(Collection::Handle handle) const noexcept;
     [[nodiscard]] bool contains(Collection::Handle handle, const vm_value_t& key) noexcept;
+    [[nodiscard]] bool contains(vm_string_h str, const vm_value_t& key) const noexcept;
     [[nodiscard]] bool remove(Collection::Handle handle, const vm_value_t& key) noexcept;
     [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
+    [[nodiscard]] vm_sint32_t length(vm_string_h str) const noexcept;
     void clear(Collection::Handle handle) noexcept;
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle);
+    [[nodiscard]] bool get(vm_string_h str, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_data_t arrayData(vm_array_h handle, vm_uint32_t* sizeBytes) noexcept;
