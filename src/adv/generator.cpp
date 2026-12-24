@@ -492,6 +492,15 @@ struct CodeGenVisitor {
         case '>':
             code.emitByte(VM_OPCODE_GREAT);
             break;
+        case '&':
+            code.emitByte(VM_OPCODE_BITWISE_AND);
+            break;
+        case '|':
+            code.emitByte(VM_OPCODE_BITWISE_OR);
+            break;
+        case '^':
+            code.emitByte(VM_OPCODE_BITWISE_XOR);
+            break;
         case Parser::token::LE:
             code.emitByte(VM_OPCODE_LESS_EQUAL);
             break;
