@@ -7,7 +7,7 @@
   "registries": [
     {
       "kind": "git",
-      "baseline": "c6a51a63efbd8642e3bfae4e3f2fd83be2ecca66",
+      "baseline": "35711e5c8f9ff3e84da444e02f638ffce60f8d63",
       "reference": "vcpkg-registry",
       "repository": "https://github.com/VladimirShaleev/adv",
       "packages": [

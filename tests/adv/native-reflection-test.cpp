@@ -797,7 +797,7 @@ TEST(VM, PublicCollectionApiSlicesArraysAndValidatesItemBuffers) {
     const auto map = vm_value_new_map(vm, 1);
     ASSERT_EQ(map.type, VM_VALUE_TYPE_MAP);
     EXPECT_EQ(vm_value_array_slice(vm, &map, 0, 0).type, VM_VALUE_TYPE_UNKNOWN);
-    EXPECT_EQ(vm_value_new_map(vm, 129).type, VM_VALUE_TYPE_UNKNOWN);
+    EXPECT_EQ(vm_value_new_map(vm, 257).type, VM_VALUE_TYPE_UNKNOWN);
 
     const vm_value_t mapKeyA{.type = VM_VALUE_TYPE_INT, .i32 = 7};
     const vm_value_t mapKeyB{.type = VM_VALUE_TYPE_INT, .i32 = 9};
