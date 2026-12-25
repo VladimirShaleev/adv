@@ -585,35 +585,35 @@ private:
                 break;
             }
             case VM_OPCODE_PUSH_TRUE:
-                push(thread, valueFromBool(true), log);
+                push(thread, valueFrom(true), log);
                 break;
             case VM_OPCODE_PUSH_FALSE:
-                push(thread, valueFromBool(false), log);
+                push(thread, valueFrom(false), log);
                 break;
             case VM_OPCODE_PUSH_INT: {
                 const auto value = utils::readInt32(text, thread->instructionPos);
-                push(thread, valueFromInt32(value), log);
+                push(thread, valueFrom(value), log);
                 break;
             }
             case VM_OPCODE_PUSH_FLOAT: {
                 const auto value = utils::readFloat(text, thread->instructionPos);
-                push(thread, valueFromFloat(value), log);
+                push(thread, valueFrom(value), log);
                 break;
             }
             case VM_OPCODE_PUSH_STRING_FROM_DATA: {
                 const auto view = utils::readString(text, thread->instructionPos, data);
                 const auto str = _cache.pool.insert(view);
                 module->modifyOpcode(thread->instructionPos - 5, VM_OPCODE_PUSH_STRING, str.handle);
-                push(thread, valueFromString({str}), log);
+                push(thread, valueFrom(vm_string_h{str}), log);
                 break;
             }
             case VM_OPCODE_PUSH_STRING: {
                 const auto str = utils::readUint32(text, thread->instructionPos);
-                push(thread, valueFromString({str}), log);
+                push(thread, valueFrom(vm_string_h{str}), log);
                 break;
             }
             case VM_OPCODE_PUSH_EMPTY_FUTURE:
-                push(thread, valueFromFuture(Undefined), log);
+                push(thread, valueFrom(vm_future_h{}), log);
                 break;
             case VM_OPCODE_PUSH_GLOBAL_BY_NAME: {
                 const auto name = utils::readString(text, thread->instructionPos, data);
@@ -967,7 +967,7 @@ private:
             return thread->stack[--thread->stackPos];
         } else {
             log("There are no values in the stack.");
-            return valueFromInt32(0);
+            return valueFrom(vm_sint32_t{0});
         }
     }
 
@@ -1077,64 +1077,19 @@ private:
 
     template <typename Op, typename Logger>
     void operation(ScriptThread* thread, Logger&& log) noexcept {
+        vm_value_t result;
         if constexpr (Op::isUnary) {
             const auto a = pop(thread, log);
-            if constexpr (Op::isLogic) {
-                thread->stack[thread->stackPos++] = logicOperation<Op>(a, a, std::move(log));
-            } else {
-                thread->stack[thread->stackPos++] = arithmeticOperation<Op>(a, a, std::move(log));
-            }
+            result = Op::op(a, _cache.pool);
         } else {
             const auto b = pop(thread, log);
             const auto a = pop(thread, log);
-            if constexpr (Op::isLogic) {
-                thread->stack[thread->stackPos++] = logicOperation<Op>(a, b, std::move(log));
-            } else {
-                thread->stack[thread->stackPos++] = arithmeticOperation<Op>(a, b, std::move(log));
-            }
+            result = Op::op(a, b, _cache.pool);
         }
-    }
-
-    template <typename Op, typename Logger>
-    [[nodiscard]] vm_value_t logicOperation(const vm_value_t& a, const vm_value_t& b, Logger&& log) noexcept {
-        if (a.type == b.type && Op::allowed(a.type)) {
-            switch (a.type) {
-            case VM_VALUE_TYPE_BOOL:
-                return valueFromBool(Op::op(a.b != 0, b.b != 0, _cache.pool));
-            case VM_VALUE_TYPE_INT:
-                return valueFromBool(Op::op(a.i32, b.i32, _cache.pool));
-            case VM_VALUE_TYPE_FLOAT:
-                return valueFromBool(Op::op(a.f32, b.f32, _cache.pool));
-            case VM_VALUE_TYPE_STRING:
-                return valueFromBool(Op::op(a.str, b.str, _cache.pool));
-            default:
-                assert(!"unreachable code");
-                break;
-            }
+        if (result.type == VM_VALUE_TYPE_UNKNOWN) {
+            log("The operation cannot be performed because the operand types do not match");
         }
-        log("The logical operation cannot be performed because the operand types do not match");
-        return valueFromBool(false);
-    }
-
-    template <typename Op, typename Logger>
-    [[nodiscard]] vm_value_t arithmeticOperation(const vm_value_t& a, const vm_value_t& b, Logger&& log) noexcept {
-        if (a.type == b.type && Op::allowed(a.type)) {
-            switch (a.type) {
-            case VM_VALUE_TYPE_BOOL:
-                return valueFromBool(Op::op(a.b != 0, b.b != 0, _cache.pool));
-            case VM_VALUE_TYPE_INT:
-                return valueFromInt32(Op::op(a.i32, b.i32, _cache.pool));
-            case VM_VALUE_TYPE_FLOAT:
-                return valueFromFloat(Op::op(a.f32, b.f32, _cache.pool));
-            case VM_VALUE_TYPE_STRING:
-                return valueFromString(Op::op(a.str, b.str, _cache.pool));
-            default:
-                assert(!"unreachable code");
-                break;
-            }
-        }
-        log("The arithmetic operation cannot be performed because the operand types do not match");
-        return valueFromInt32(0);
+        thread->stack[thread->stackPos++] = result;
     }
 
     Cache _cache;

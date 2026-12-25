@@ -135,7 +135,7 @@ public:
             auto rng = Pcg32::unpack(engine, native, 0);
             const auto val = static_cast<vm_sint32_t>(rng.nextU32());
             rng.pack(engine, native, 0);
-            engine->setNativeResult(native, 4, valueFromInt32(val));
+            engine->setNativeResult(native, 4, valueFrom(val));
         });
         (void)native.registerFunc("rand_step_int_range", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
             auto* engine = static_cast<VM*>(vm);
@@ -145,7 +145,7 @@ public:
             if (minArg && maxArg && minArg->type == VM_VALUE_TYPE_INT && maxArg->type == VM_VALUE_TYPE_INT) {
                 const auto val = rng.nextRange(minArg->i32, maxArg->i32);
                 rng.pack(engine, native, 0);
-                engine->setNativeResult(native, 4, valueFromInt32(val));
+                engine->setNativeResult(native, 4, valueFrom(val));
             }
         });
         (void)native.registerFunc("rand_step_float", +[](vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
@@ -153,7 +153,7 @@ public:
             auto rng = Pcg32::unpack(engine, native, 0);
             const auto val = rng.nextFloat();
             rng.pack(engine, native, 0);
-            engine->setNativeResult(native, 4, valueFromFloat(val));
+            engine->setNativeResult(native, 4, valueFrom(val));
         });
     }
 
@@ -162,7 +162,7 @@ private:
     static void unaryInt(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_INT) {
-            engine->setNativeResult(native, 0, valueFromInt32(Fn(x->i32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->i32)));
         }
     }
 
@@ -172,7 +172,7 @@ private:
         const auto x = engine->getNativeArg(native, 0);
         const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
-            engine->setNativeResult(native, 0, valueFromInt32(Fn(x->i32, y->i32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->i32, y->i32)));
         }
     }
 
@@ -180,7 +180,7 @@ private:
     static void intPredicate(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_INT) {
-            engine->setNativeResult(native, 0, valueFromBool(Fn(x->i32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->i32)));
         }
     }
 
@@ -188,7 +188,7 @@ private:
     static void unaryFloat(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setNativeResult(native, 0, valueFromFloat(Fn(x->f32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->f32)));
         }
     }
 
@@ -198,7 +198,7 @@ private:
         const auto x = engine->getNativeArg(native, 0);
         const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_FLOAT && y->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setNativeResult(native, 0, valueFromFloat(Fn(x->f32, y->f32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->f32, y->f32)));
         }
     }
 
@@ -209,7 +209,7 @@ private:
         const auto b = engine->getNativeArg(native, 1);
         const auto c = engine->getNativeArg(native, 2);
         if (a && b && c && a->type == VM_VALUE_TYPE_FLOAT && b->type == VM_VALUE_TYPE_FLOAT && c->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setNativeResult(native, 0, valueFromFloat(Fn(a->f32, b->f32, c->f32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(a->f32, b->f32, c->f32)));
         }
     }
 
@@ -217,7 +217,7 @@ private:
     static void floatPredicate(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            engine->setNativeResult(native, 0, valueFromBool(Fn(x->f32)));
+            engine->setNativeResult(native, 0, valueFrom(Fn(x->f32)));
         }
     }
 
@@ -241,20 +241,20 @@ private:
     static void nativeModf(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            float whole = 0.0f;
-            const float fract = std::modf(x->f32, &whole);
-            engine->setNativeResult(native, 0, valueFromFloat(whole));
-            engine->setNativeResult(native, 1, valueFromFloat(fract));
+            vm_float32_t whole = 0.0f;
+            const vm_float32_t fract = std::modf(x->f32, &whole);
+            engine->setNativeResult(native, 0, valueFrom(whole));
+            engine->setNativeResult(native, 1, valueFrom(fract));
         }
     }
 
     static void nativeFrexp(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
         auto* engine = static_cast<VM*>(vm);
         if (const auto x = engine->getNativeArg(native, 0); x && x->type == VM_VALUE_TYPE_FLOAT) {
-            int exp = 0;
-            const float sig = std::frexp(x->f32, &exp);
-            engine->setNativeResult(native, 0, valueFromFloat(sig));
-            engine->setNativeResult(native, 1, valueFromInt32(exp));
+            vm_sint32_t exp = 0;
+            const vm_float32_t sig = std::frexp(x->f32, &exp);
+            engine->setNativeResult(native, 0, valueFrom(sig));
+            engine->setNativeResult(native, 1, valueFrom(exp));
         }
     }
 
@@ -264,8 +264,8 @@ private:
         const auto exp = engine->getNativeArg(native, 1);
 
         if (x && exp && x->type == VM_VALUE_TYPE_FLOAT && exp->type == VM_VALUE_TYPE_INT) {
-            const float res = std::ldexp(x->f32, exp->i32);
-            engine->setNativeResult(native, 0, valueFromFloat(res));
+            const vm_float32_t res = std::ldexp(x->f32, exp->i32);
+            engine->setNativeResult(native, 0, valueFrom(res));
         }
     }
 
@@ -273,7 +273,7 @@ private:
         auto* engine = static_cast<VM*>(vm);
         if (const auto val = engine->getNativeArg(native, 0); val && val->type == VM_VALUE_TYPE_FLOAT) {
             const auto bits = std::bit_cast<vm_sint32_t>(val->f32);
-            engine->setNativeResult(native, 0, valueFromInt32(bits));
+            engine->setNativeResult(native, 0, valueFrom(bits));
         }
     }
 
@@ -281,7 +281,7 @@ private:
         auto* engine = static_cast<VM*>(vm);
         if (const auto bits = engine->getNativeArg(native, 0); bits && bits->type == VM_VALUE_TYPE_INT) {
             const auto val = std::bit_cast<vm_float32_t>(bits->i32);
-            engine->setNativeResult(native, 0, valueFromFloat(val));
+            engine->setNativeResult(native, 0, valueFrom(val));
         }
     }
 
@@ -295,11 +295,11 @@ private:
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setNativeResult(native, 0, valueFromInt32(0));
+                engine->setNativeResult(native, 0, valueFrom(vm_sint32_t(0)));
                 return;
             }
             const vm_uint32_t mask = (b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u);
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>((u >> o) & mask)));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>((u >> o) & mask)));
         }
     }
 
@@ -313,11 +313,11 @@ private:
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setNativeResult(native, 0, valueFromInt32(0));
+                engine->setNativeResult(native, 0, valueFrom(vm_sint32_t(0)));
                 return;
             }
             if (b >= 32) {
-                engine->setNativeResult(native, 0, valueFromInt32(val->i32 >> o));
+                engine->setNativeResult(native, 0, valueFrom(vm_sint32_t(val->i32 >> o)));
                 return;
             }
             const vm_uint32_t mask = (1u << b) - 1u;
@@ -325,7 +325,7 @@ private:
             if (extracted & (1u << (b - 1))) {
                 extracted |= ~mask;
             }
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(extracted)));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(extracted)));
         }
     }
 
@@ -340,16 +340,16 @@ private:
             const vm_sint32_t o = off->i32;
             const vm_sint32_t b = bits->i32;
             if (b <= 0 || o < 0 || o >= 32) {
-                engine->setNativeResult(native, 0, valueFromInt32(base->i32));
+                engine->setNativeResult(native, 0, valueFrom(base->i32));
                 return;
             }
             if (b >= 32 && o == 0) {
-                engine->setNativeResult(native, 0, valueFromInt32(ins->i32));
+                engine->setNativeResult(native, 0, valueFrom(ins->i32));
                 return;
             }
             const vm_uint32_t mask = ((b >= 32) ? 0xFFFFFFFFu : ((1u << b) - 1u)) << o;
             const vm_uint32_t res = (static_cast<vm_uint32_t>(base->i32) & ~mask) | ((static_cast<vm_uint32_t>(ins->i32) << o) & mask);
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(res)));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(res)));
         }
     }
 
@@ -359,8 +359,8 @@ private:
         const auto y = engine->getNativeArg(native, 1);
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
             const vm_sint64_t prod = static_cast<vm_sint64_t>(x->i32) * static_cast<vm_sint64_t>(y->i32);
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(prod >> 32)));
-            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_sint32_t>(prod)));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(prod >> 32)));
+            engine->setNativeResult(native, 1, valueFrom(static_cast<vm_sint32_t>(prod)));
         }
     }
 
@@ -371,8 +371,8 @@ private:
         if (x && y && x->type == VM_VALUE_TYPE_INT && y->type == VM_VALUE_TYPE_INT) {
             const vm_uint64_t prod =
                 static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) * static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_uint32_t>(prod >> 32)));
-            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_uint32_t>(prod)));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(prod >> 32)));
+            engine->setNativeResult(native, 1, valueFrom(static_cast<vm_sint32_t>(prod)));
         }
     }
 
@@ -383,8 +383,8 @@ private:
         if (x && y) {
             const vm_uint64_t sum =
                 static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(x->i32)) + static_cast<vm_uint64_t>(static_cast<vm_uint32_t>(y->i32));
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_uint32_t>(sum)));       // sum
-            engine->setNativeResult(native, 1, valueFromInt32(static_cast<vm_uint32_t>(sum >> 32))); // carry (0 или 1)
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(sum)));       // sum
+            engine->setNativeResult(native, 1, valueFrom(static_cast<vm_sint32_t>(sum >> 32))); // carry (0 или 1)
         }
     }
 
@@ -395,13 +395,13 @@ private:
         if (x && y) {
             const vm_uint32_t ux = static_cast<vm_uint32_t>(x->i32);
             const vm_uint32_t uy = static_cast<vm_uint32_t>(y->i32);
-            engine->setNativeResult(native, 0, valueFromInt32(static_cast<vm_sint32_t>(ux - uy)));
-            engine->setNativeResult(native, 1, valueFromInt32(ux < uy ? 1 : 0));
+            engine->setNativeResult(native, 0, valueFrom(static_cast<vm_sint32_t>(ux - uy)));
+            engine->setNativeResult(native, 1, valueFrom(static_cast<vm_sint32_t>(ux < uy ? 1 : 0)));
         }
     }
 
     static void nativeIsLittleEndian(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t) noexcept {
-        static_cast<VM*>(vm)->setNativeResult(native, 0, valueFromBool(std::endian::native == std::endian::little));
+        static_cast<VM*>(vm)->setNativeResult(native, 0, valueFrom(std::endian::native == std::endian::little));
     }
 
 private:
@@ -460,10 +460,10 @@ private:
         }
 
         void pack(VM* engine, vm_native_h native, vm_uint16_t baseSlot = 0) const noexcept {
-            engine->setNativeResult(native, baseSlot + 0, valueFromInt32(static_cast<vm_sint32_t>(state)));
-            engine->setNativeResult(native, baseSlot + 1, valueFromInt32(static_cast<vm_sint32_t>(state >> 32)));
-            engine->setNativeResult(native, baseSlot + 2, valueFromInt32(static_cast<vm_sint32_t>(inc)));
-            engine->setNativeResult(native, baseSlot + 3, valueFromInt32(static_cast<vm_sint32_t>(inc >> 32)));
+            engine->setNativeResult(native, baseSlot + 0, valueFrom(static_cast<vm_sint32_t>(state)));
+            engine->setNativeResult(native, baseSlot + 1, valueFrom(static_cast<vm_sint32_t>(state >> 32)));
+            engine->setNativeResult(native, baseSlot + 2, valueFrom(static_cast<vm_sint32_t>(inc)));
+            engine->setNativeResult(native, baseSlot + 3, valueFrom(static_cast<vm_sint32_t>(inc >> 32)));
         }
 
         [[nodiscard]] static Pcg32 unpack(VM* engine, vm_native_h native, vm_uint16_t baseSlot = 0) noexcept {

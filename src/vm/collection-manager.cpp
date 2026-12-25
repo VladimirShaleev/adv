@@ -228,7 +228,7 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                                         if (prototypeHandle != Undefined) {
                                             const auto prototype = _collections.access(prototypeHandle);
                                             // clang-format off
-                                            Collection::Handle handle = { utils::accept(type, utils::visitor{
+                                            Collection::Handle handle = { accept(type, visitor{
                                                 [&](Tag<VM_VALUE_TYPE_FUTURE>) { return newFuture().handle; },
                                                 [&](Tag<VM_VALUE_TYPE_MONO>)   { return newMono(itemSize).handle; },
                                                 [&](Tag<VM_VALUE_TYPE_ARRAY>)  { return newArray(itemSize).handle; },
@@ -639,7 +639,7 @@ size_t CollectionManager::memoryReserved() const noexcept {
 
 vm_value_t CollectionManager::valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept {
     // clang-format off
-    return {utils::accept(type, utils::visitor{
+    return {accept(type, visitor{
         [](Tag<VM_VALUE_TYPE_UNKNOWN>, auto)        { return vm_value_t{}; },
         [](Tag<VM_VALUE_TYPE_BOOL>   tag, auto raw) { return vm_value_t{.type = tag.type, .b   = static_cast<vm_bool_t>(raw) }; },
         [](Tag<VM_VALUE_TYPE_INT>    tag, auto raw) { return vm_value_t{.type = tag.type, .i32 = static_cast<vm_sint32_t>(raw) }; },
@@ -652,7 +652,7 @@ vm_value_t CollectionManager::valueFromRaw(vm_value_type_t type, vm_uint32_t raw
 
 vm_uint32_t CollectionManager::rawFromValue(const vm_value_t& value) noexcept {
     // clang-format off
-    return {utils::acceptValue(value, utils::visitor{
+    return {acceptValue(value, visitor{
         [](std::monostate)       { return static_cast<vm_uint32_t>(0); },
         [](bool value)           { return static_cast<vm_uint32_t>(value); },
         [](vm_sint32_t value)    { return static_cast<vm_uint32_t>(value); },
@@ -664,7 +664,7 @@ vm_uint32_t CollectionManager::rawFromValue(const vm_value_t& value) noexcept {
 }
 
 Collection::Handle CollectionManager::handleFromCollection(const vm_value_t& value) noexcept {
-    return {utils::acceptValue(value, utils::visitor{[](IsCollectionHandle auto handle) { return handle.handle; }, [](auto) {
+    return {acceptValue(value, visitor{[](IsCollectionHandle auto handle) { return handle.handle; }, [](auto) {
         assert(!"unreachable code");
         return static_cast<vm_uint32_t>(0);
     }})};
@@ -672,7 +672,7 @@ Collection::Handle CollectionManager::handleFromCollection(const vm_value_t& val
 
 vm_value_t CollectionManager::valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept {
     // clang-format off
-    return utils::accept(type, utils::visitor{
+    return accept(type, visitor{
         [](Tag<VM_VALUE_TYPE_FUTURE> tag, auto h) { return vm_value_t{.type = tag.type, .fut = { h }}; },
         [](Tag<VM_VALUE_TYPE_MONO>   tag, auto h) { return vm_value_t{.type = tag.type, .mon = { h }}; },
         [](Tag<VM_VALUE_TYPE_ARRAY>  tag, auto h) { return vm_value_t{.type = tag.type, .arr = { h }}; },
@@ -686,28 +686,25 @@ int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rh
     if (lhs.type != rhs.type) {
         return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
     }
-    switch (lhs.type) {
-    case VM_VALUE_TYPE_UNKNOWN:
-        return 0;
-    case VM_VALUE_TYPE_BOOL:
-        return (lhs.b != 0) == (rhs.b != 0) ? 0 : lhs.b != 0 ? 1 : -1;
-    case VM_VALUE_TYPE_INT:
-        return lhs.i32 < rhs.i32 ? -1 : lhs.i32 > rhs.i32 ? 1 : 0;
-    case VM_VALUE_TYPE_FLOAT: {
-        const auto lhsNan = std::isnan(lhs.f32);
-        const auto rhsNan = std::isnan(rhs.f32);
-        if (lhsNan || rhsNan) {
-            return lhsNan == rhsNan ? 0 : lhsNan ? 1 : -1;
+    // clang-format off
+    return acceptValue(lhs, rhs, visitor{
+        [](std::monostate, std::monostate) { return 0; },
+        [](IsCollectionHandle auto, IsCollectionHandle auto) { return 0; },
+        [](auto lhs, auto rhs) { return lhs == rhs ? 0 : lhs < rhs ? -1 : 1; },
+        [](vm_float32_t lhs, vm_float32_t rhs) {
+            const auto lhsNan = std::isnan(lhs);
+            const auto rhsNan = std::isnan(rhs);
+            if (lhsNan || rhsNan) {
+                return lhsNan == rhsNan ? 0 : lhsNan ? 1 : -1;
+            }
+            return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
+        },
+        [this](vm_string_h lhs, vm_string_h rhs) { 
+            const auto result = _cache.pool[lhs].compare(_cache.pool[rhs]);
+            return  result < 0 ? -1 : result > 0 ? 1 : 0; 
         }
-        return lhs.f32 < rhs.f32 ? -1 : lhs.f32 > rhs.f32 ? 1 : 0;
-    }
-    case VM_VALUE_TYPE_STRING: {
-        const auto result = _cache.pool[lhs.str].compare(_cache.pool[rhs.str]);
-        return result < 0 ? -1 : result > 0 ? 1 : 0;
-    }
-    default:
-        return 0;
-    }
+    });
+    // clang-format on
 }
 
 void CollectionManager::builtinCollectionContains(

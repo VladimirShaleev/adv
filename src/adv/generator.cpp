@@ -1017,18 +1017,11 @@ adv_result_t Generator::text() {
 
     auto readType = [&](vm_uint32_t type) noexcept {
         const auto baseType = utils::exportTypeBase(type);
-        if (baseType > VM_VALUE_TYPE_STRING) {
+        if (baseType >= utils::PrimitiveCount) {
             return utils::readString(utils::exportTypeDataOffset(type), data);
         }
-        switch (baseType) {
-        case VM_VALUE_TYPE_BOOL:
-            return "bool"sv;
-        case VM_VALUE_TYPE_INT:
-            return "int"sv;
-        case VM_VALUE_TYPE_FLOAT:
-            return "float"sv;
-        case VM_VALUE_TYPE_STRING:
-            return "string"sv;
+        if (utils::isPrimitive(static_cast<vm_value_type_t>(baseType))) {
+            return primitiveName(static_cast<vm_value_type_t>(baseType));
         }
         return ""sv;
     };

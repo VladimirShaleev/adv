@@ -52,7 +52,6 @@ public:
 private:
     [[nodiscard]] adv_scope_h allocScope(adv_scope_h parent);
     [[nodiscard]] adv_symbol_h allocSymbol(adv_node_t* node);
-    [[nodiscard]] static std::string_view getTypeString(vm_value_type_t type) noexcept;
 
     adv_scope_h _glocalScope{};
     adv_scope_h _scope{};

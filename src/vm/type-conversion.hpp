@@ -11,35 +11,35 @@ struct Cast {};
 template <>
 struct Cast<bool, vm_sint32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromInt32(value.b ? 1 : 0);
+        return valueFrom(vm_sint32_t{value.b ? 1 : 0});
     }
 };
 
 template <>
 struct Cast<bool, vm_float32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromFloat(value.b ? 1.0f : 0.0f);
+        return valueFrom(value.b ? 1.0f : 0.0f);
     }
 };
 
 template <>
 struct Cast<bool, vm_string_h> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& /* failed */) noexcept {
-        return valueFromString(value.b ? cache.strTrue : cache.strFalse);
+        return valueFrom(value.b ? cache.strTrue : cache.strFalse);
     }
 };
 
 template <>
 struct Cast<vm_sint32_t, bool> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromBool(value.i32 != 0);
+        return valueFrom(value.i32 != 0);
     }
 };
 
 template <>
 struct Cast<vm_sint32_t, vm_float32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromFloat(value.i32);
+        return valueFrom(static_cast<vm_float32_t>(value.i32));
     }
 };
 
@@ -47,9 +47,9 @@ template <>
 struct Cast<vm_sint32_t, vm_string_h> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& /* failed */) noexcept {
         if (value.i32 < cache.strInts.size()) {
-            return valueFromString(cache.strInts[value.i32]);
+            return valueFrom(cache.strInts[value.i32]);
         } else {
-            return valueFromString(cache.pool.insert(std::to_string(value.i32)));
+            return valueFrom(cache.pool.insert(std::to_string(value.i32)));
         }
     }
 };
@@ -57,14 +57,14 @@ struct Cast<vm_sint32_t, vm_string_h> {
 template <>
 struct Cast<vm_float32_t, bool> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromBool(value.f32 != 0.0f);
+        return valueFrom(value.f32 != 0.0f);
     }
 };
 
 template <>
 struct Cast<vm_float32_t, vm_sint32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromInt32(static_cast<vm_sint32_t>(value.f32));
+        return valueFrom(static_cast<vm_sint32_t>(value.f32));
     }
 };
 
@@ -72,24 +72,24 @@ template <>
 struct Cast<vm_float32_t, vm_string_h> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& /* failed */) noexcept {
         if (std::isnan(value.f32)) {
-            return valueFromString(cache.strNan);
+            return valueFrom(cache.strNan);
         }
         if (std::isinf(value.f32)) {
-            return valueFromString(value.f32 < 0.0f ? cache.strNegInf : cache.strInf);
+            return valueFrom(value.f32 < 0.0f ? cache.strNegInf : cache.strInf);
         }
         auto str = fmt::format("{:g}", value.f32);
         if (str.find_first_of(".eE") == std::string::npos) {
             using namespace std::literals;
             str += ".0"s;
         }
-        return valueFromString(cache.pool.insert(str));
+        return valueFrom(cache.pool.insert(str));
     }
 };
 
 template <>
 struct Cast<vm_string_h, bool> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& /* cache */, bool& /* failed */) noexcept {
-        return valueFromBool(value.str.handle != 0);
+        return valueFrom(value.str != Undefined);
     }
 };
 
@@ -97,10 +97,10 @@ template <>
 struct Cast<vm_string_h, vm_sint32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& failed) noexcept {
         if (const auto result = parseString<vm_sint32_t>(value.str, cache.pool)) {
-            return valueFromInt32(result.value());
+            return valueFrom(vm_sint32_t{result.value()});
         }
         failed = true;
-        return valueFromInt32(0);
+        return valueFrom(vm_sint32_t{0});
     }
 };
 
@@ -108,13 +108,13 @@ template <>
 struct Cast<vm_string_h, vm_float32_t> {
     [[nodiscard]] static vm_value_t cast(const vm_value_t& value, Cache& cache, bool& failed) noexcept {
         if (value.str == cache.strInf) {
-            return valueFromFloat(std::numeric_limits<float>::infinity());
+            return valueFrom(std::numeric_limits<float>::infinity());
         }
         if (value.str == cache.strNegInf) {
-            return valueFromFloat(-std::numeric_limits<float>::infinity());
+            return valueFrom(-std::numeric_limits<float>::infinity());
         }
         if (value.str == cache.strNan) {
-            return valueFromFloat(std::numeric_limits<float>::quiet_NaN());
+            return valueFrom(std::numeric_limits<float>::quiet_NaN());
         }
         auto view = cache.pool[value.str];
         if (!view.empty()) {
@@ -123,14 +123,14 @@ struct Cast<vm_string_h, vm_float32_t> {
             const bool isNumberStart = (first >= '0' && first <= '9') || (first == '-' && second >= '0' && second <= '9');
             if (!isNumberStart) {
                 failed = true;
-                return valueFromFloat(0.0f);
+                return valueFrom(0.0f);
             }
         }
         if (const auto result = parseString<vm_float32_t>(value.str, cache.pool)) {
-            return valueFromFloat(result.value());
+            return valueFrom(result.value());
         }
         failed = true;
-        return valueFromFloat(0.0f);
+        return valueFrom(0.0f);
     }
 };
 

@@ -5,383 +5,240 @@
 
 namespace vm {
 
+template <typename T>
+concept Numeric = std::signed_integral<T> || std::floating_point<T>;
+
+template <typename T>
+concept Trivial = std::integral<T> || std::floating_point<T>;
+
+// clang-format off
+
 struct BitwiseNot {
     static constexpr bool isUnary = true;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t /* b */, utils::StringPool& /* pool */) noexcept {
-        return ~a;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, visitor {
+            [](auto) { return vm_value_t{}; },
+            [](vm_sint32_t a) { return valueFrom(~a); }
+        });
     }
 };
 
 struct LogicalNot {
     static constexpr bool isUnary = true;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_BOOL;
-    }
-    [[nodiscard]] static bool op(bool a, bool /* b */, utils::StringPool& /* pool */) noexcept {
-        return !a;
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, visitor {
+            [](auto) { return vm_value_t{}; },
+            [](bool a) { return valueFrom(!a); }
+        });
     }
 };
 
 struct NumericNegation {
     static constexpr bool isUnary = true;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t /* b */, utils::StringPool& /* pool */) noexcept {
-        return -a;
-    }
-    [[nodiscard]] static vm_float32_t op(vm_float32_t a, vm_float32_t /* b */, utils::StringPool& /* pool */) noexcept {
-        return -a;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, visitor {
+            [](auto) { return vm_value_t{}; },
+            [](Numeric auto a) { return valueFrom(-a); }
+        });
     }
 };
 
 struct And {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a & b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) { return valueFrom(a & b); }
+        });
     }
 };
 
 struct Or {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a | b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) { return valueFrom(a | b); }
+        });
     }
 };
 
 struct Xor {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a ^ b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) { return valueFrom(a ^ b); }
+        });
     }
 };
 
 struct ShiftLeft {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        const auto shift = static_cast<uint32_t>(b) & 31U;
-        return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) << shift);
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) {
+                const auto shift = static_cast<uint32_t>(b) & 31U;
+                return valueFrom(static_cast<vm_sint32_t>(static_cast<uint32_t>(a) << shift));
+            }
+        });
     }
 };
 
 struct LogicShiftRight {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        const auto shift = static_cast<vm_uint32_t>(b) & 31U;
-        return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) >> shift);
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) {
+                const auto shift = static_cast<vm_uint32_t>(b) & 31U;
+                return valueFrom(static_cast<vm_sint32_t>(static_cast<uint32_t>(a) >> shift));
+            }
+        });
     }
 };
 
 struct ArithmeticShiftRight {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        const auto shift = static_cast<vm_uint32_t>(b) & 31U;
-        return a >> shift;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) {
+                const auto shift = static_cast<vm_uint32_t>(b) & 31U;
+                return valueFrom(a >> shift);
+            }
+        });
     }
 };
 
 struct Add {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT || type == VM_VALUE_TYPE_STRING;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a + b;
-    }
-    [[nodiscard]] static vm_float32_t op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a + b;
-    }
-    [[nodiscard]] static vm_string_h op(vm_string_h a, vm_string_h b, utils::StringPool& pool) noexcept {
-        auto strA = pool[a];
-        auto strB = pool[b];
-        const auto len = strA.length() + strB.length();
-        if (len < 128) {
-            char buffer[128];
-            std::memcpy(buffer, strA.data(), strA.length());
-            std::memcpy(buffer + strA.length(), strB.data(), strB.length());
-            std::string_view str{buffer, len};
-            return pool.insert(str);
-        } else {
-            std::string str;
-            str.reserve(len);
-            str += strA;
-            str += strB;
-            return pool.insert(str);
-        }
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& pool) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Numeric auto a, Numeric auto b) { return valueFrom(a + b); },
+            [&](vm_string_h a, vm_string_h b) { 
+                auto strA = pool[a];
+                auto strB = pool[b];
+                const auto len = strA.length() + strB.length();
+                if (len < 128) {
+                    char buffer[128];
+                    std::memcpy(buffer, strA.data(), strA.length());
+                    std::memcpy(buffer + strA.length(), strB.data(), strB.length());
+                    std::string_view str{buffer, len};
+                    return valueFrom(pool.insert(str));
+                } else {
+                    std::string str;
+                    str.reserve(len);
+                    str += strA;
+                    str += strB;
+                    return valueFrom(pool.insert(str));
+                }
+            }
+        });
     }
 };
 
 struct Sub {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a - b;
-    }
-    [[nodiscard]] static vm_float32_t op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a - b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Numeric auto a, Numeric auto b) { return valueFrom(a - b); }
+        });
     }
 };
 
 struct Mul {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a * b;
-    }
-    [[nodiscard]] static vm_float32_t op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a * b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Numeric auto a, Numeric auto b) { return valueFrom(a * b); }
+        });
     }
 };
 
 struct Div {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT || type == VM_VALUE_TYPE_FLOAT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a / b;
-    }
-    [[nodiscard]] static vm_float32_t op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a / b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Numeric auto a, Numeric auto b) { return valueFrom(a / b); }
+        });
     }
 };
 
 struct Mod {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type == VM_VALUE_TYPE_INT;
-    }
-    [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a % b;
-    }
-    template <typename T>
-    [[nodiscard]] static T op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](vm_sint32_t a, vm_sint32_t b) { return valueFrom(a % b); }
+        });
     }
 };
 
 struct Equal {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept {
-        return true;
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
-        return a == b;
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return valueFrom(a == b);
     }
 };
 
 struct NotEqual {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept {
-        return true;
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
-        return a != b;
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& /* pool */) noexcept {
+        return valueFrom(a != b);
     }
 };
 
 struct Less {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
-    }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
-        return a < b;
-    }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a < b;
-    }
-    [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a < b;
-    }
-    [[nodiscard]] static bool op(vm_string_h a, vm_string_h b, utils::StringPool& pool) noexcept {
-        if (a == b) {
-            return false;
-        }
-        return pool[a] < pool[b];
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& pool) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Trivial auto a, Trivial auto b) { return valueFrom(a < b); },
+            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? false : pool[a] < pool[b]); }
+        });
     }
 };
 
 struct LessEqual {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
-    }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
-        return a <= b;
-    }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a <= b;
-    }
-    [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a <= b;
-    }
-    [[nodiscard]] static bool op(vm_string_h a, vm_string_h b, utils::StringPool& pool) noexcept {
-        if (a == b) {
-            return true;
-        }
-        return pool[a] <= pool[b];
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& pool) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Trivial auto a, Trivial auto b) { return valueFrom(a <= b); },
+            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? true : pool[a] <= pool[b]); }
+        });
     }
 };
 
 struct Great {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
-    }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
-        return a > b;
-    }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a > b;
-    }
-    [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a > b;
-    }
-    [[nodiscard]] static bool op(vm_string_h a, vm_string_h b, utils::StringPool& pool) noexcept {
-        if (a == b) {
-            return false;
-        }
-        return pool[a] > pool[b];
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& pool) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Trivial auto a, Trivial auto b) { return valueFrom(a > b); },
+            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? false : pool[a] > pool[b]); }
+        });
     }
 };
 
 struct GreatEqual {
     static constexpr bool isUnary = false;
-    static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
-        return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
-    }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
-        return a >= b;
-    }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
-        return a >= b;
-    }
-    [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
-        return a >= b;
-    }
-    [[nodiscard]] static bool op(vm_string_h a, vm_string_h b, utils::StringPool& pool) noexcept {
-        if (a == b) {
-            return true;
-        }
-        return pool[a] >= pool[b];
-    }
-    template <typename T>
-    [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
-        return {};
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, utils::StringPool& pool) noexcept {
+        return acceptValue(a, b, visitor {
+            [](auto, auto) { return vm_value_t{}; },
+            [](Trivial auto a, Trivial auto b) { return valueFrom(a >= b); },
+            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? true : pool[a] >= pool[b]); }
+        });
     }
 };
+
+// clang-format on
 
 } // namespace vm
 

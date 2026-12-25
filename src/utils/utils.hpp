@@ -95,30 +95,120 @@ struct Tag {
     static constexpr vm_value_type_t type = Type;
 };
 
-UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
-    if (lhs.type != rhs.type) {
-        return false;
-    }
-    switch (lhs.type) {
+template <class... Ts>
+struct visitor : Ts... {
+    using Ts::operator()...;
+};
+
+template <class... Ts>
+visitor(Ts...) -> visitor<Ts...>;
+
+template <typename Visitor, typename... Args>
+UTILS_FORCE_INLINE auto accept(vm_value_type_t type, Visitor&& visit, Args&&... args) {
+    switch (type) {
+    case VM_VALUE_TYPE_UNKNOWN:
+        return visit(Tag<VM_VALUE_TYPE_UNKNOWN>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_BOOL:
-        return (lhs.b != 0) == (rhs.b != 0);
+        return visit(Tag<VM_VALUE_TYPE_BOOL>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_INT:
-        return lhs.i32 == rhs.i32;
+        return visit(Tag<VM_VALUE_TYPE_INT>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_FLOAT:
-        return lhs.f32 == rhs.f32;
+        return visit(Tag<VM_VALUE_TYPE_FLOAT>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_STRING:
-        return lhs.str == rhs.str;
+        return visit(Tag<VM_VALUE_TYPE_STRING>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_FUTURE:
-        return lhs.fut == rhs.fut;
+        return visit(Tag<VM_VALUE_TYPE_FUTURE>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_MONO:
-        return lhs.mon == rhs.mon;
+        return visit(Tag<VM_VALUE_TYPE_MONO>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_ARRAY:
-        return lhs.arr == rhs.arr;
+        return visit(Tag<VM_VALUE_TYPE_ARRAY>{}, std::forward<Args>(args)...);
     case VM_VALUE_TYPE_MAP:
-        return lhs.map == rhs.map;
+        return visit(Tag<VM_VALUE_TYPE_MAP>{}, std::forward<Args>(args)...);
     default:
-        return false;
+        assert(!"unreachable");
+        return visit(Tag<VM_VALUE_TYPE_UNKNOWN>{}, std::forward<Args>(args)...);
     }
+}
+
+template <typename Value, typename Visitor, typename... Args>
+    requires std::same_as<std::remove_cvref_t<Value>, vm_value_t>
+UTILS_FORCE_INLINE auto accept(Value&& value, Visitor&& visit, Args&&... args) {
+    return accept(value.type, [&](auto tag, auto&&... forwardedArgs) -> decltype(auto) {
+        return visit(tag, std::forward<Value>(value), std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+    }, std::forward<Args>(args)...);
+}
+
+template <typename Value, typename Visitor, typename... Args>
+    requires std::same_as<std::remove_cvref_t<Value>, vm_value_t>
+UTILS_FORCE_INLINE auto acceptValue(Value&& value, Visitor&& visit, Args&&... args) {
+    // clang-format off
+    return accept(value.type, visitor{
+        [&](Tag<VM_VALUE_TYPE_UNKNOWN>, auto&, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(std::monostate{}, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_BOOL>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.b != 0, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_INT>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.i32, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_FLOAT>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.f32, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_STRING>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.str, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_FUTURE>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.fut, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_MONO>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.mon, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_ARRAY>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.arr, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        },
+        [&](Tag<VM_VALUE_TYPE_MAP>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
+            return visit(val.map, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
+        }
+    }, std::forward<Value>(value), std::forward<Args>(args)...);
+    // clang-format on
+}
+
+template <typename Value, typename Visitor>
+    requires std::same_as<std::remove_cvref_t<Value>, vm_value_t>
+UTILS_FORCE_INLINE auto acceptValue(Value&& lhs, Value&& rhs, Visitor&& visit) {
+    assert(lhs.type == rhs.type && "Mismatched value types in acceptValue");
+    return accept(
+        lhs.type,
+        visitor{
+            [&](Tag<VM_VALUE_TYPE_UNKNOWN>, auto&, auto&) -> decltype(auto) { return visit(std::monostate{}, std::monostate{}); },
+            [&](Tag<VM_VALUE_TYPE_BOOL>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.b != 0, rhs.b != 0); },
+            [&](Tag<VM_VALUE_TYPE_INT>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.i32, rhs.i32); },
+            [&](Tag<VM_VALUE_TYPE_FLOAT>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.f32, rhs.f32); },
+            [&](Tag<VM_VALUE_TYPE_STRING>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.str, rhs.str); },
+            [&](Tag<VM_VALUE_TYPE_FUTURE>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.fut, rhs.fut); },
+            [&](Tag<VM_VALUE_TYPE_MONO>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.mon, rhs.mon); },
+            [&](Tag<VM_VALUE_TYPE_ARRAY>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.arr, rhs.arr); },
+            [&](Tag<VM_VALUE_TYPE_MAP>, auto& lhs, auto& rhs) -> decltype(auto) { return visit(lhs.map, rhs.map); }},
+        std::forward<Value>(lhs),
+        std::forward<Value>(rhs));
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE std::string_view primitiveName(vm_value_type_t baseType) noexcept {
+    using namespace std::string_view_literals;
+    // clang-format off
+    return accept(baseType, visitor{
+        [](Tag<VM_VALUE_TYPE_BOOL>)   { return "bool"sv; },
+        [](Tag<VM_VALUE_TYPE_INT>)    { return "int"sv; },
+        [](Tag<VM_VALUE_TYPE_FLOAT>)  { return "float"sv; },
+        [](Tag<VM_VALUE_TYPE_STRING>) { return "string"sv; },
+        [](auto) { assert(!"unreachable"); return ""sv; }
+    });
+    // clang-format on
+}
+
+UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
+    return lhs.type == rhs.type ? acceptValue(lhs, rhs, [](auto a, auto b) { return a == b; }) : false;
 }
 
 namespace std {
@@ -132,27 +222,13 @@ struct hash<H> {
 
 template <>
 struct hash<vm_value_t> {
-    [[nodiscard]] UTILS_FORCE_INLINE constexpr size_t operator()(const vm_value_t& value) const noexcept {
-        switch (value.type) {
-        case VM_VALUE_TYPE_BOOL:
-            return std::hash<bool>{}(value.b != 0);
-        case VM_VALUE_TYPE_INT:
-            return std::hash<decltype(value.i32)>{}(value.i32);
-        case VM_VALUE_TYPE_FLOAT:
-            return std::hash<decltype(value.f32)>{}(value.f32);
-        case VM_VALUE_TYPE_STRING:
-            return std::hash<decltype(value.str)>{}(value.str);
-        case VM_VALUE_TYPE_FUTURE:
-            return std::hash<decltype(value.fut)>{}(value.fut);
-        case VM_VALUE_TYPE_MONO:
-            return std::hash<decltype(value.mon)>{}(value.mon);
-        case VM_VALUE_TYPE_ARRAY:
-            return std::hash<decltype(value.arr)>{}(value.arr);
-        case VM_VALUE_TYPE_MAP:
-            return std::hash<decltype(value.map)>{}(value.map);
-        default:
-            return 0;
-        }
+    [[nodiscard]] UTILS_FORCE_INLINE size_t operator()(const vm_value_t& value) const noexcept {
+        // clang-format off
+        return acceptValue(value, visitor{ 
+            [](auto value) { return std::hash<decltype(value)>{}(value); },
+            [](std::monostate) { return size_t{0}; }
+        });
+        // clang-format on
     }
 };
 
@@ -215,86 +291,6 @@ inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 
 [[nodiscard]] constexpr vm_uint32_t encodeExportMapType(vm_uint32_t dataOffset) noexcept {
     return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_MAP;
-}
-
-template <class... Ts>
-struct visitor : Ts... {
-    using Ts::operator()...;
-};
-
-template <class... Ts>
-visitor(Ts...) -> visitor<Ts...>;
-
-template <typename Visitor, typename... Args>
-UTILS_FORCE_INLINE auto accept(vm_value_type_t type, Visitor&& visit, Args&&... args) {
-    switch (type) {
-    case VM_VALUE_TYPE_UNKNOWN:
-        return visit(Tag<VM_VALUE_TYPE_UNKNOWN>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_BOOL:
-        return visit(Tag<VM_VALUE_TYPE_BOOL>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_INT:
-        return visit(Tag<VM_VALUE_TYPE_INT>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_FLOAT:
-        return visit(Tag<VM_VALUE_TYPE_FLOAT>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_STRING:
-        return visit(Tag<VM_VALUE_TYPE_STRING>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_FUTURE:
-        return visit(Tag<VM_VALUE_TYPE_FUTURE>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_MONO:
-        return visit(Tag<VM_VALUE_TYPE_MONO>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_ARRAY:
-        return visit(Tag<VM_VALUE_TYPE_ARRAY>{}, std::forward<Args>(args)...);
-    case VM_VALUE_TYPE_MAP:
-        return visit(Tag<VM_VALUE_TYPE_MAP>{}, std::forward<Args>(args)...);
-    default:
-        assert(!"unreachable");
-        return visit(Tag<VM_VALUE_TYPE_UNKNOWN>{}, std::forward<Args>(args)...);
-    }
-}
-
-template <typename Value, typename Visitor, typename... Args>
-    requires std::same_as<std::remove_cvref_t<Value>, vm_value_t>
-UTILS_FORCE_INLINE auto accept(Value&& value, Visitor&& visit, Args&&... args) {
-    return accept(value.type, [&](auto tag, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(tag, std::forward<Value>(value), std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    }, std::forward<Args>(args)...);
-}
-
-template <typename Value, typename Visitor, typename... Args>
-    requires std::same_as<std::remove_cvref_t<Value>, vm_value_t>
-UTILS_FORCE_INLINE auto acceptValue(Value&& value, Visitor&& visit, Args&&... args) {
-    return accept(
-        value.type,
-        visitor{
-            [&](Tag<VM_VALUE_TYPE_UNKNOWN>, auto&, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(std::monostate{}, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_BOOL>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.b != 0, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_INT>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.i32, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_FLOAT>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.f32, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_STRING>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.str, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_FUTURE>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.fut, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_MONO>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.mon, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_ARRAY>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.arr, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    },
-            [&](Tag<VM_VALUE_TYPE_MAP>, auto& val, auto&&... forwardedArgs) -> decltype(auto) {
-        return visit(val.map, std::forward<decltype(forwardedArgs)>(forwardedArgs)...);
-    }},
-        std::forward<Value>(value),
-        std::forward<Args>(args)...);
 }
 
 UTILS_FORCE_INLINE void trim(std::string& s, char ch) {

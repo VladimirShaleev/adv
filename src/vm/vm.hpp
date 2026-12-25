@@ -31,24 +31,36 @@
 
 namespace vm {
 
-[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromBool(bool value) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(bool value) noexcept {
     return vm_value_t{.type = VM_VALUE_TYPE_BOOL, .b = value};
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromInt32(int32_t value) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_sint32_t value) noexcept {
     return vm_value_t{.type = VM_VALUE_TYPE_INT, .i32 = value};
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromFloat(float value) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_float32_t value) noexcept {
     return vm_value_t{.type = VM_VALUE_TYPE_FLOAT, .f32 = value};
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromString(vm_string_h str) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_string_h str) noexcept {
     return vm_value_t{.type = VM_VALUE_TYPE_STRING, .str = str};
 }
 
-[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFromFuture(vm_future_h future) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_future_h future) noexcept {
     return vm_value_t{.type = VM_VALUE_TYPE_FUTURE, .fut = future};
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_mono_h mono) noexcept {
+    return vm_value_t{.type = VM_VALUE_TYPE_MONO, .mon = mono};
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_array_h array) noexcept {
+    return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = array};
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE static vm_value_t valueFrom(vm_map_h map) noexcept {
+    return vm_value_t{.type = VM_VALUE_TYPE_MAP, .map = map};
 }
 
 template <typename T>

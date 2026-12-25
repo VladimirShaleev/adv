@@ -9,7 +9,7 @@ namespace adv {
 
 void SymbolTable::init(const Options& options, Context& ctx) {
     auto addBaseType = [&ctx](vm_value_type_t type) {
-        const auto handle = ctx.intern(getTypeString(type)).handle;
+        const auto handle = ctx.intern(primitiveName(type)).handle;
         assert(handle < utils::PrimitiveCount && "the SymbolTable must be initialized before starting the parser.");
     };
     for (int i = 1; i < utils::PrimitiveCount; ++i) {
@@ -283,21 +283,6 @@ adv_symbol_h SymbolTable::allocSymbol(adv_node_t* node) {
     sym.scope = _scope;
     sym.is_global = _scope == _glocalScope ? 1 : 0;
     return handle;
-}
-
-std::string_view SymbolTable::getTypeString(vm_value_type_t type) noexcept {
-    switch (type) {
-    case VM_VALUE_TYPE_BOOL:
-        return "bool"sv;
-    case VM_VALUE_TYPE_INT:
-        return "int"sv;
-    case VM_VALUE_TYPE_FLOAT:
-        return "float"sv;
-    case VM_VALUE_TYPE_STRING:
-        return "string"sv;
-    default:
-        return "<error>"sv;
-    }
 }
 
 } // namespace adv
