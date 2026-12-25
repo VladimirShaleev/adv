@@ -85,8 +85,6 @@ struct CollectionReflectionResult {
     bool valid{};
 };
 
-/*
-TODO
 void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<CollectionReflectionResult*>(data);
     const auto* func = vm_reflect_native_func(vm, result.target);
@@ -111,18 +109,21 @@ void triggerCollectionReflection(vm_t vm, vm_thread_h, vm_native_h, vm_uint16_t,
     const auto* returnMap = func->return_type ? func->return_type->collection : nullptr;
     const auto* returnArray = returnMap && returnMap->value_type ? returnMap->value_type->collection : nullptr;
     result.valid =
-        array && !array->is_map && arrayType.primitive_type == VM_VALUE_TYPE_UNKNOWN && map && map->is_map && array->value_type &&
-        array->value_type->primitive_type == VM_VALUE_TYPE_STRING && point && std::string_view(point->name) == "Point" &&
-        point->slot_count == 1 && mapOfArray && mapOfArray->is_map && mapType.primitive_type == VM_VALUE_TYPE_INT && arrayOfStruct &&
-        !arrayOfStruct->is_map && packet && std::string_view(packet->name) == "Packet" && packet->slot_count == 2 && packetType &&
-        std::string_view(packetType->name) == "Packet" && packetType->field_count == 2 && packetType->slot_count == 2 &&
-        packetType->fields[0].slot_count == 1 && packetType->fields[0].type.collection && !packetType->fields[0].type.collection->is_map &&
-        packetType->fields[1].slot_index == 1 && packetType->fields[1].slot_count == 1 && lookupMap && lookupMap->is_map && lookupArray &&
-        !lookupArray->is_map && returnMap && returnMap->is_map && func->return_type->primitive_type == VM_VALUE_TYPE_FLOAT && returnArray &&
-        !returnArray->is_map && returnArray->value_type && returnArray->value_type->structure == point && func->return_slot_count == 1 &&
+        array && array->kind == VM_REFLECT_COLLECTION_KIND_ARRAY && arrayType.primitive_type == VM_VALUE_TYPE_UNKNOWN && map &&
+        map->kind == VM_REFLECT_COLLECTION_KIND_MAP && array->value_type && array->value_type->primitive_type == VM_VALUE_TYPE_STRING &&
+        point && std::string_view(point->name) == "Point" && point->slot_count == 1 && mapOfArray &&
+        mapOfArray->kind == VM_REFLECT_COLLECTION_KIND_MAP && mapType.primitive_type == VM_VALUE_TYPE_INT && arrayOfStruct &&
+        arrayOfStruct->kind == VM_REFLECT_COLLECTION_KIND_ARRAY && packet && std::string_view(packet->name) == "Packet" &&
+        packet->slot_count == 2 && packetType && std::string_view(packetType->name) == "Packet" && packetType->field_count == 2 &&
+        packetType->slot_count == 2 && packetType->fields[0].slot_count == 1 && packetType->fields[0].type.collection &&
+        packetType->fields[0].type.collection->kind == VM_REFLECT_COLLECTION_KIND_ARRAY && packetType->fields[1].slot_index == 1 &&
+        packetType->fields[1].slot_count == 1 && lookupMap && lookupMap->kind == VM_REFLECT_COLLECTION_KIND_MAP && lookupArray &&
+        lookupArray->kind == VM_REFLECT_COLLECTION_KIND_ARRAY && returnMap && returnMap->kind == VM_REFLECT_COLLECTION_KIND_MAP &&
+        func->return_type->primitive_type == VM_VALUE_TYPE_FLOAT && returnArray && returnArray->kind == VM_REFLECT_COLLECTION_KIND_ARRAY &&
+        returnArray->value_type && returnArray->value_type->structure == point && func->return_slot_count == 1 &&
         func->params[0].slot_index == 0 && func->params[0].slot_count == 1 && func->params[1].slot_index == 1 &&
         func->params[1].slot_count == 1 && func->params[2].slot_index == 2 && func->params[2].slot_count == 2;
-}*/
+}
 
 void verifyNativeResult(vm_t vm, vm_thread_h, vm_native_h native, vm_uint16_t, vm_data_t data) {
     auto& result = *static_cast<ReflectionResult*>(data);
@@ -198,8 +199,6 @@ TEST(VM, ReflectsNestedNativeParameterAndReturnStructures) {
     EXPECT_EQ(reflection.returnedValue, 1);
 }
 
-/*
-TODO
 TEST(VM, ReflectsNestedArrayAndMapTypes) {
     constexpr char sourceText[] =
         "struct Point { x: int; }\n"
@@ -238,7 +237,7 @@ TEST(VM, ReflectsNestedArrayAndMapTypes) {
     }
 
     EXPECT_TRUE(result.valid);
-}*/
+}
 
 TEST(VM, RejectsDynamicNativeReturnThatExceedsStackCapacity) {
     std::string sourceText = "struct Huge {\n";

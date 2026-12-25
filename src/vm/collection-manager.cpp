@@ -132,8 +132,12 @@ bool CollectionManager::get(vm_string_h str, const vm_value_t& key, vm_value_t* 
         auto sv = _cache.pool.get(str);
         if (key.i32 >= 0 && static_cast<size_t>(key.i32) < sv.length()) {
             dest->type = VM_VALUE_TYPE_STRING;
-            dest->str = _cache.pool.insert({&sv[key.i32], 1});
-            return true;
+            try {
+                dest->str = _cache.pool.insert({&sv[key.i32], 1});
+                return true;
+            } catch (const std::bad_alloc&) {
+                return false;
+            }
         }
     }
     return false;
@@ -226,10 +230,10 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                                             Collection::Handle handle;
                                             switch (type) {
                                             case VM_VALUE_TYPE_FUTURE:
-                                                // TODO:
+                                                handle = {newFuture(/* TODO */).handle};
                                                 break;
                                             case VM_VALUE_TYPE_MONO:
-                                                // TODO:
+                                                handle = {newMono(prototype->itemSize).handle};
                                                 break;
                                             case VM_VALUE_TYPE_ARRAY:
                                                 handle = {newArray(prototype->itemSize).handle};
@@ -296,7 +300,7 @@ vm_data_t CollectionManager::arrayData(vm_array_h array, vm_uint32_t* sizeBytes)
     return static_cast<vm_data_t>(source->data());
 }
 
-vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) {
+vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
     const Collection::Handle handle{array.handle};
     if (!isValidHandle(handle)) {
         return Undefined;
@@ -322,13 +326,17 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
     const auto first = source->begin() + static_cast<size_t>(startSlot);
     Collection::Vector sliced(first, first + static_cast<size_t>(slotCount));
 
-    auto [sliceHandle, destination] = _collections.obtainAndAccess();
-    destination->itemSize = itemSize;
-    destination->itemTypes = sourceCollection->itemTypes;
-    destination->managedIndices = sourceCollection->managedIndices;
-    destination->gcIteration = _gcIteration;
-    destination->data = std::move(sliced);
-    return {sliceHandle.handle};
+    try {
+        auto [sliceHandle, destination] = _collections.obtainAndAccess();
+        destination->itemSize = itemSize;
+        destination->itemTypes = sourceCollection->itemTypes;
+        destination->managedIndices = sourceCollection->managedIndices;
+        destination->gcIteration = _gcIteration;
+        destination->data = std::move(sliced);
+        return {sliceHandle.handle};
+    } catch (const std::bad_alloc&) {
+        return Undefined;
+    }
 }
 
 bool CollectionManager::sortArray(vm_array_h array) noexcept {
@@ -513,39 +521,67 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
     const auto itemSize = keys ? vm_uint16_t{1} : source->itemSize;
     Collection::Vector items;
     vm_value_type_t keyType = VM_VALUE_TYPE_UNKNOWN;
-    std::visit([&](const auto& data) {
-        using CollectionType = std::decay_t<decltype(data)>;
-        if constexpr (!isLinear<CollectionType>()) {
-            for (const auto& [key, value] : data) {
-                if (keys) {
-                    keyType = key.type;
-                    items.push_back(rawFromValue(key));
-                } else {
-                    items.insert(items.end(), value.begin(), value.begin() + itemSize);
+    try {
+        std::visit([&](const auto& data) {
+            using CollectionType = std::decay_t<decltype(data)>;
+            if constexpr (!isLinear<CollectionType>()) {
+                for (const auto& [key, value] : data) {
+                    if (keys) {
+                        keyType = key.type;
+                        items.push_back(rawFromValue(key));
+                    } else {
+                        items.insert(items.end(), value.begin(), value.begin() + itemSize);
+                    }
                 }
             }
+        }, source->data);
+        auto [arrayHandle, destination] = _collections.obtainAndAccess();
+        destination->itemSize = itemSize;
+        destination->gcIteration = _gcIteration;
+        destination->data = std::move(items);
+        if (keys) {
+            const vm_value_t keyValue = {.type = keyType};
+            destination->itemTypes = _itemInfoManager.getInfo({&keyValue, 1}).itemTypes;
+        } else {
+            destination->itemTypes = source->itemTypes;
+            destination->managedIndices = source->managedIndices;
         }
-    }, source->data);
-    auto [arrayHandle, destination] = _collections.obtainAndAccess();
-    destination->itemSize = itemSize;
-    destination->gcIteration = _gcIteration;
-    destination->data = std::move(items);
-    if (keys) {
-        const vm_value_t keyValue = {.type = keyType};
-        destination->itemTypes = _itemInfoManager.getInfo({&keyValue, 1}).itemTypes;
-    } else {
-        destination->itemTypes = source->itemTypes;
-        destination->managedIndices = source->managedIndices;
+        return {arrayHandle.handle};
+    } catch (const std::bad_alloc&) {
+        return Undefined;
     }
-    return {arrayHandle.handle};
+}
+
+vm_future_h CollectionManager::newFuture() noexcept {
+    try {
+        return Undefined; // TODO
+    } catch (const std::bad_alloc&) {
+        return Undefined;
+    }
+}
+
+vm_mono_h CollectionManager::newMono(vm_uint16_t itemSize) noexcept {
+    try {
+        auto [handle, collection] = _collections.obtainAndAccess();
+        collection->itemSize = itemSize;
+        collection->gcIteration = _gcIteration;
+        collection->data = Collection::Mono{};
+        return {handle.handle};
+    } catch (const std::bad_alloc&) {
+        return Undefined;
+    }
 }
 
 vm_array_h CollectionManager::newArray(vm_uint16_t itemSize) noexcept {
-    auto [handle, collection] = _collections.obtainAndAccess();
-    collection->itemSize = itemSize;
-    collection->gcIteration = _gcIteration;
-    collection->data = Collection::Vector{};
-    return {handle.handle};
+    try {
+        auto [handle, collection] = _collections.obtainAndAccess();
+        collection->itemSize = itemSize;
+        collection->gcIteration = _gcIteration;
+        collection->data = Collection::Vector{};
+        return {handle.handle};
+    } catch (const std::bad_alloc&) {
+        return Undefined;
+    }
 }
 
 vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
@@ -556,30 +592,34 @@ vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
     }
     const auto pageSize = *it;
 
-    auto [handle, collection] = _collections.obtainAndAccess();
-    collection->itemSize = itemSize;
-    collection->gcIteration = _gcIteration;
-    switch (pageSize) {
-    case 16:
-        collection->data = Collection::Map16{};
-        break;
-    case 32:
-        collection->data = Collection::Map32{};
-        break;
-    case 64:
-        collection->data = Collection::Map64{};
-        break;
-    case 128:
-        collection->data = Collection::Map128{};
-        break;
-    case 256:
-        collection->data = Collection::Map256{};
-        break;
-    default:
-        assert(!"unreachable code");
-        break;
+    try {
+        auto [handle, collection] = _collections.obtainAndAccess();
+        collection->itemSize = itemSize;
+        collection->gcIteration = _gcIteration;
+        switch (pageSize) {
+        case 16:
+            collection->data = Collection::Map16{};
+            break;
+        case 32:
+            collection->data = Collection::Map32{};
+            break;
+        case 64:
+            collection->data = Collection::Map64{};
+            break;
+        case 128:
+            collection->data = Collection::Map128{};
+            break;
+        case 256:
+            collection->data = Collection::Map256{};
+            break;
+        default:
+            assert(!"unreachable code");
+            break;
+        }
+        return {handle.handle};
+    } catch (const std::bad_alloc&) {
+        return Undefined;
     }
-    return {handle.handle};
 }
 
 vm_uint16_t CollectionManager::getItemSize(Collection::Handle handle) const noexcept {
@@ -607,85 +647,48 @@ size_t CollectionManager::memoryReserved() const noexcept {
 }
 
 vm_value_t CollectionManager::valueFromRaw(vm_value_type_t type, vm_uint32_t raw) noexcept {
-    switch (type) {
-    case VM_VALUE_TYPE_UNKNOWN:
-        return {.type = VM_VALUE_TYPE_UNKNOWN};
-    case VM_VALUE_TYPE_BOOL:
-        return {.type = VM_VALUE_TYPE_BOOL, .b = static_cast<vm_bool_t>(raw)};
-    case VM_VALUE_TYPE_INT:
-        return {.type = VM_VALUE_TYPE_INT, .i32 = static_cast<vm_sint32_t>(raw)};
-    case VM_VALUE_TYPE_FLOAT:
-        return {.type = VM_VALUE_TYPE_FLOAT, .f32 = std::bit_cast<vm_float32_t>(raw)};
-    case VM_VALUE_TYPE_STRING:
-        return {.type = VM_VALUE_TYPE_STRING, .str = {raw}};
-    case VM_VALUE_TYPE_FUTURE:
-        return {.type = VM_VALUE_TYPE_FUTURE, .fut = {raw}};
-    case VM_VALUE_TYPE_ARRAY:
-        return {.type = VM_VALUE_TYPE_ARRAY, .arr = {raw}};
-    case VM_VALUE_TYPE_MAP:
-        return {.type = VM_VALUE_TYPE_MAP, .map = {raw}};
-    default:
-        assert(!"unreachable code");
-        return {.type = VM_VALUE_TYPE_UNKNOWN};
-    }
+    // clang-format off
+    return {utils::accept(type, utils::visitor{
+        [](Tag<VM_VALUE_TYPE_UNKNOWN>, auto)        { return vm_value_t{}; },
+        [](Tag<VM_VALUE_TYPE_BOOL>   tag, auto raw) { return vm_value_t{.type = tag.type, .b   = static_cast<vm_bool_t>(raw) }; },
+        [](Tag<VM_VALUE_TYPE_INT>    tag, auto raw) { return vm_value_t{.type = tag.type, .i32 = static_cast<vm_sint32_t>(raw) }; },
+        [](Tag<VM_VALUE_TYPE_FLOAT>  tag, auto raw) { return vm_value_t{.type = tag.type, .f32 = std::bit_cast<vm_float32_t>(raw) }; },
+        [](Tag<VM_VALUE_TYPE_STRING> tag, auto raw) { return vm_value_t{.type = tag.type, .str = {raw} }; },
+        [](auto tag, auto raw)                      { return valueFromCollection({raw}, tag.type); }
+    }, raw)};
+    // clang-format on
 }
 
 vm_uint32_t CollectionManager::rawFromValue(const vm_value_t& value) noexcept {
-    switch (value.type) {
-    case VM_VALUE_TYPE_UNKNOWN:
-        return 0;
-    case VM_VALUE_TYPE_BOOL:
-        return static_cast<vm_uint32_t>(value.b != 0 ? 1 : 0);
-    case VM_VALUE_TYPE_INT:
-        return static_cast<vm_uint32_t>(value.i32);
-    case VM_VALUE_TYPE_FLOAT:
-        return std::bit_cast<vm_uint32_t>(value.f32);
-    case VM_VALUE_TYPE_STRING:
-        return value.str.handle;
-    case VM_VALUE_TYPE_FUTURE:
-        return value.fut.handle;
-    case VM_VALUE_TYPE_ARRAY:
-        return value.arr.handle;
-    case VM_VALUE_TYPE_MAP:
-        return value.map.handle;
-    default:
-        assert(!"unreachable code");
-        return 0;
-    }
+    // clang-format off
+    return {utils::acceptValue(value, utils::visitor{
+        [](std::monostate)       { return static_cast<vm_uint32_t>(0); },
+        [](bool value)           { return static_cast<vm_uint32_t>(value); },
+        [](vm_sint32_t value)    { return static_cast<vm_uint32_t>(value); },
+        [](vm_float32_t value)   { return std::bit_cast<vm_uint32_t>(value); },
+        [](IsHandle auto handle) { return handle.handle; }, 
+        [](auto)                 { assert(!"unreachable code"); return static_cast<vm_uint32_t>(0); }
+        })};
+    // clang-format on
 }
 
 Collection::Handle CollectionManager::handleFromCollection(const vm_value_t& value) noexcept {
-    assert(utils::isCollection(value.type));
-    switch (value.type) {
-    case VM_VALUE_TYPE_FUTURE:
-        return {}; // TODO
-    case VM_VALUE_TYPE_MONO:
-        return Collection::Handle{value.mon.handle};
-    case VM_VALUE_TYPE_ARRAY:
-        return Collection::Handle{value.arr.handle};
-    case VM_VALUE_TYPE_MAP:
-        return Collection::Handle{value.map.handle};
-    default:
+    return {utils::acceptValue(value, utils::visitor{[](IsCollectionHandle auto handle) { return handle.handle; }, [](auto) {
         assert(!"unreachable code");
-        return {};
-    }
+        return static_cast<vm_uint32_t>(0);
+    }})};
 }
 
 vm_value_t CollectionManager::valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept {
-    assert(utils::isCollection(type));
-    switch (type) {
-    case VM_VALUE_TYPE_FUTURE:
-        return vm_value_t{.type = VM_VALUE_TYPE_FUTURE, .fut = {.handle = handle.handle}};
-    case VM_VALUE_TYPE_MONO:
-        return vm_value_t{.type = VM_VALUE_TYPE_MONO, .mon = {.handle = handle.handle}};
-    case VM_VALUE_TYPE_ARRAY:
-        return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = {.handle = handle.handle}};
-    case VM_VALUE_TYPE_MAP:
-        return vm_value_t{.type = VM_VALUE_TYPE_MAP, .map = {.handle = handle.handle}};
-    default:
-        assert(!"unreachable code");
-        return {};
-    }
+    // clang-format off
+    return utils::accept(type, utils::visitor{
+        [](Tag<VM_VALUE_TYPE_FUTURE> tag, auto h) { return vm_value_t{.type = tag.type, .fut = { h }}; },
+        [](Tag<VM_VALUE_TYPE_MONO>   tag, auto h) { return vm_value_t{.type = tag.type, .mon = { h }}; },
+        [](Tag<VM_VALUE_TYPE_ARRAY>  tag, auto h) { return vm_value_t{.type = tag.type, .arr = { h }}; },
+        [](Tag<VM_VALUE_TYPE_MAP>    tag, auto h) { return vm_value_t{.type = tag.type, .map = { h }}; },
+        [](auto, auto)                            { assert(!"unreachable code"); return vm_value_t{}; }
+    }, handle.handle);
+    // clang-format on
 }
 
 int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {

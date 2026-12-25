@@ -9,9 +9,15 @@ class Module {
 public:
     explicit Module(std::span<const uint8_t> bytecode);
 
-    [[nodiscard]] std::span<const uint8_t> text() const noexcept { return _text; };
-    [[nodiscard]] std::span<const uint8_t> data() const noexcept { return _data; };
-    [[nodiscard]] std::span<const uint8_t> bytecode() const noexcept { return _bytecode; };
+    [[nodiscard]] std::span<const uint8_t> text() const noexcept {
+        return _text;
+    };
+    [[nodiscard]] std::span<const uint8_t> data() const noexcept {
+        return _data;
+    };
+    [[nodiscard]] std::span<const uint8_t> bytecode() const noexcept {
+        return _bytecode;
+    };
 
     [[nodiscard]] std::string_view name() const noexcept;
     [[nodiscard]] vm_uint32_t checksum() const noexcept;
@@ -43,13 +49,11 @@ public:
 #ifndef VM_PLATFORM_WEB
     [[nodiscard]] std::pair<vm_script_h, bool> loadScript(vm_utf8_t file, std::span<const std::filesystem::path> dirs);
 #endif
-    [[nodiscard]] std::pair<vm_script_h, bool>
-    loadScript(std::span<const vm_char_t> code, std::string_view moduleName = {});
+    [[nodiscard]] std::pair<vm_script_h, bool> loadScript(std::span<const vm_char_t> code, std::string_view moduleName = {});
 
 private:
     [[nodiscard]] static std::string_view getModuleName(std::span<const vm_uint8_t> bytecode) noexcept;
-    [[nodiscard]] static std::span<const vm_char_t>
-    tryTranslate(std::span<const vm_char_t> code, std::vector<vm_uint8_t>& buffer) noexcept;
+    [[nodiscard]] static std::span<const vm_char_t> tryTranslate(std::span<const vm_char_t> code, std::vector<vm_uint8_t>& buffer) noexcept;
 
     Cache& _cache;
     utils::FlatMap<vm_string_h, vm_script_h, Module> _modules;

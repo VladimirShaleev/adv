@@ -8,7 +8,9 @@ namespace vm {
 struct BitwiseNot {
     static constexpr bool isUnary = true;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t /* b */, utils::StringPool& /* pool */) noexcept {
         return ~a;
     }
@@ -21,8 +23,12 @@ struct BitwiseNot {
 struct LogicalNot {
     static constexpr bool isUnary = true;
     static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_BOOL; }
-    [[nodiscard]] static bool op(bool a, bool /* b */, utils::StringPool& /* pool */) noexcept { return !a; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_BOOL;
+    }
+    [[nodiscard]] static bool op(bool a, bool /* b */, utils::StringPool& /* pool */) noexcept {
+        return !a;
+    }
     template <typename T>
     [[nodiscard]] static bool op(T /* a */, T /* b */, utils::StringPool& /* pool */) noexcept {
         return {};
@@ -50,7 +56,9 @@ struct NumericNegation {
 struct And {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a & b;
     }
@@ -63,7 +71,9 @@ struct And {
 struct Or {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a | b;
     }
@@ -76,7 +86,9 @@ struct Or {
 struct Xor {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a ^ b;
     }
@@ -89,7 +101,9 @@ struct Xor {
 struct ShiftLeft {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         const auto shift = static_cast<uint32_t>(b) & 31U;
         return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) << shift);
@@ -103,7 +117,9 @@ struct ShiftLeft {
 struct LogicShiftRight {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         const auto shift = static_cast<vm_uint32_t>(b) & 31U;
         return static_cast<vm_sint32_t>(static_cast<uint32_t>(a) >> shift);
@@ -117,7 +133,9 @@ struct LogicShiftRight {
 struct ArithmeticShiftRight {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         const auto shift = static_cast<vm_uint32_t>(b) & 31U;
         return a >> shift;
@@ -221,7 +239,9 @@ struct Div {
 struct Mod {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = false;
-    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept { return type == VM_VALUE_TYPE_INT; }
+    [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
+        return type == VM_VALUE_TYPE_INT;
+    }
     [[nodiscard]] static vm_sint32_t op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a % b;
     }
@@ -234,7 +254,9 @@ struct Mod {
 struct Equal {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept { return true; }
+    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept {
+        return true;
+    }
     template <typename T>
     [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
         return a == b;
@@ -244,7 +266,9 @@ struct Equal {
 struct NotEqual {
     static constexpr bool isUnary = false;
     static constexpr bool isLogic = true;
-    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept { return true; }
+    [[nodiscard]] static bool allowed(vm_value_type_t /* type */) noexcept {
+        return true;
+    }
     template <typename T>
     [[nodiscard]] static bool op(T a, T b, utils::StringPool& /* pool */) noexcept {
         return a != b;
@@ -257,8 +281,12 @@ struct Less {
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
         return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a < b; }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept { return a < b; }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
+        return a < b;
+    }
+    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
+        return a < b;
+    }
     [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
         return a < b;
     }
@@ -280,7 +308,9 @@ struct LessEqual {
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
         return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a <= b; }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
+        return a <= b;
+    }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a <= b;
     }
@@ -305,8 +335,12 @@ struct Great {
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
         return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a > b; }
-    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept { return a > b; }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
+        return a > b;
+    }
+    [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
+        return a > b;
+    }
     [[nodiscard]] static bool op(vm_float32_t a, vm_float32_t b, utils::StringPool& /* pool */) noexcept {
         return a > b;
     }
@@ -328,7 +362,9 @@ struct GreatEqual {
     [[nodiscard]] static bool allowed(vm_value_type_t type) noexcept {
         return type > VM_VALUE_TYPE_UNKNOWN && type < utils::PrimitiveCount;
     }
-    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept { return a >= b; }
+    [[nodiscard]] static bool op(bool a, bool b, utils::StringPool& /* pool */) noexcept {
+        return a >= b;
+    }
     [[nodiscard]] static bool op(vm_sint32_t a, vm_sint32_t b, utils::StringPool& /* pool */) noexcept {
         return a >= b;
     }

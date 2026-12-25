@@ -9,13 +9,17 @@ public:
     Finally(const Finally&) = delete;
 
     Finally& operator=(const Finally&) = delete;
-    Finally& operator=(Finally&&)      = delete;
+    Finally& operator=(Finally&&) = delete;
 
-    Finally(const F& func) : _func(func) {}
+    Finally(const F& func) : _func(func) {
+    }
 
-    Finally(F&& func) : _func(std::move(func)) {}
+    Finally(F&& func) : _func(std::move(func)) {
+    }
 
-    Finally(Finally&& other) : _func(std::move(other._func)) { other._valid = false; }
+    Finally(Finally&& other) : _func(std::move(other._func)) {
+        other._valid = false;
+    }
 
     ~Finally() {
         if (_valid) {

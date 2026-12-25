@@ -12,8 +12,8 @@
 
 namespace {
 
-std::vector<char> makeBinary(
-    vm_uint32_t dataOffset, vm_uint32_t dataSize, vm_uint32_t textOffset, vm_uint32_t textSize, size_t fileSize = 64) {
+std::vector<char>
+makeBinary(vm_uint32_t dataOffset, vm_uint32_t dataSize, vm_uint32_t textOffset, vm_uint32_t textSize, size_t fileSize = 64) {
     std::vector<char> code(fileSize);
     vm_script_header_t header{{'a', 'd', 'v', 'b'}, 0, 0};
     vm_script_table_t table{0, 0, dataOffset, dataSize, textOffset, textSize};
@@ -60,20 +60,19 @@ TEST(Translator, BinarySectionExtendsPastEndOfFile) {
 }
 
 TEST(Translator, TranslatesNasmlikeSectionsAndInstructions) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        "\n"
-        ".text\n"
-        "    import other_module\n"
-        "    push 3\n"
-        "    push_global g_test\n"
-        "    call sum\n"
-        "    pop_global ok\n"
-        "    jump label\n"
-        "label:\n"
-        "    halt\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               "\n"
+                               ".text\n"
+                               "    import other_module\n"
+                               "    push 3\n"
+                               "    push_global g_test\n"
+                               "    call sum\n"
+                               "    pop_global ok\n"
+                               "    jump label\n"
+                               "label:\n"
+                               "    halt\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
@@ -84,20 +83,19 @@ TEST(Translator, TranslatesNasmlikeSectionsAndInstructions) {
 }
 
 TEST(Translator, ParsesFunctionProloguesAsLabels) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        ".export\n"
-        "    module test 0\n"
-        "    function func(): bool\n"
-        ".text\n"
-        "    call func\n"
-        "    halt\n"
-        ".function func (rets: 0, depth: 0, slots: 1, params: 0):\n"
-        "    ret\n"
-        ".function @inner:\n"
-        "    ret\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               ".export\n"
+                               "    module test 0\n"
+                               "    function func(): bool\n"
+                               ".text\n"
+                               "    call func\n"
+                               "    halt\n"
+                               ".function func (rets: 0, depth: 0, slots: 1, params: 0):\n"
+                               "    ret\n"
+                               ".function @inner:\n"
+                               "    ret\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
@@ -108,19 +106,18 @@ TEST(Translator, ParsesFunctionProloguesAsLabels) {
 }
 
 TEST(Translator, TranslatesSpawnAndAwait) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 0.3.0\n"
-        ".export\n"
-        "    module test 0\n"
-        "    function func(): bool\n"
-        ".text\n"
-        "    spawn func\n"
-        "    await\n"
-        "    halt\n"
-        ".function func (rets: 0, depth: 0, slots: 1, params: 0):\n"
-        "    ret\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 0.3.0\n"
+                               ".export\n"
+                               "    module test 0\n"
+                               "    function func(): bool\n"
+                               ".text\n"
+                               "    spawn func\n"
+                               "    await\n"
+                               "    halt\n"
+                               ".function func (rets: 0, depth: 0, slots: 1, params: 0):\n"
+                               "    ret\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
@@ -130,13 +127,12 @@ TEST(Translator, TranslatesSpawnAndAwait) {
 }
 
 TEST(Translator, RejectsNegativeFunctionPrologueValues) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        ".text\n"
-        ".function func (slots: -1):\n"
-        "    ret\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               ".text\n"
+                               ".function func (slots: -1):\n"
+                               "    ret\n";
 
     utils::TranslateResult result{};
     utils::translateTextToBinary(source, result);
@@ -146,26 +142,25 @@ TEST(Translator, RejectsNegativeFunctionPrologueValues) {
 }
 
 TEST(Translator, ResolvesUncalledExportedFunctionOffset) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        ".export\n"
-        "    module other_module 0\n"
-        "    var g_test: int\n"
-        "    native export_native(value: bool)\n"
-        "    function sum(a: int, b: int): int\n"
-        ".text\n"
-        "    push 2\n"
-        "    pop_global g_test\n"
-        "    jump label\n"
-        ".function sum (slots: 2):\n"
-        "    push_local 0\n"
-        "    push_local 1\n"
-        "    add\n"
-        "    ret\n"
-        "label:\n"
-        "    halt\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               ".export\n"
+                               "    module other_module 0\n"
+                               "    var g_test: int\n"
+                               "    native export_native(value: bool)\n"
+                               "    function sum(a: int, b: int): int\n"
+                               ".text\n"
+                               "    push 2\n"
+                               "    pop_global g_test\n"
+                               "    jump label\n"
+                               ".function sum (slots: 2):\n"
+                               "    push_local 0\n"
+                               "    push_local 1\n"
+                               "    add\n"
+                               "    ret\n"
+                               "label:\n"
+                               "    halt\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
@@ -176,25 +171,23 @@ TEST(Translator, ResolvesUncalledExportedFunctionOffset) {
 }
 
 TEST(Translator, SerializesExportSymbols) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        ".export\n"
-        "    module test 0\n"
-        "    var ok: int\n"
-        "    var cret: string\n"
-        "    native c_func(a: float, b: string): string\n"
-        "    function myfunc(a: int, b: float): float\n"
-        ".text\n"
-        ".function myfunc (slots: 3):\n"
-        "    halt\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               ".export\n"
+                               "    module test 0\n"
+                               "    var ok: int\n"
+                               "    var cret: string\n"
+                               "    native c_func(a: float, b: string): string\n"
+                               "    function myfunc(a: int, b: float): float\n"
+                               ".text\n"
+                               ".function myfunc (slots: 3):\n"
+                               "    halt\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
     ASSERT_EQ(result.errorCode, utils::TranslateResult::NoError) << result.message;
-    const std::span<const char> binary(
-        reinterpret_cast<const char*>(bytecode.data()), bytecode.size());
+    const std::span<const char> binary(reinterpret_cast<const char*>(bytecode.data()), bytecode.size());
     EXPECT_TRUE(utils::isBinaryCode(binary));
     EXPECT_TRUE(utils::validateChecksum(binary));
 
@@ -202,9 +195,10 @@ TEST(Translator, SerializesExportSymbols) {
     const auto table = utils::read<vm_script_table_t>(bytecode);
     const auto data = utils::read<utils::SectionData>(bytecode).data;
     EXPECT_EQ(table.export_offset, sizeof(vm_script_header_t) + sizeof(vm_script_table_t));
-    EXPECT_EQ(table.export_size, sizeof(vm_script_export_t) + 2 * sizeof(vm_script_export_var_t) +
-                                     sizeof(vm_script_export_func_t) + 2 * sizeof(vm_script_export_param_t) +
-                                     sizeof(vm_script_export_native_t) + 2 * sizeof(vm_script_export_param_t));
+    EXPECT_EQ(
+        table.export_size,
+        sizeof(vm_script_export_t) + 2 * sizeof(vm_script_export_var_t) + sizeof(vm_script_export_func_t) +
+            2 * sizeof(vm_script_export_param_t) + sizeof(vm_script_export_native_t) + 2 * sizeof(vm_script_export_param_t));
     EXPECT_EQ(table.data_offset, table.export_offset + table.export_size);
     EXPECT_EQ(table.text_offset, table.data_offset + table.data_size);
     EXPECT_EQ(utils::readString(exports.module_name, data), "test");
@@ -246,29 +240,30 @@ TEST(Translator, SerializesExportSymbols) {
 
 TEST(Translator, SerializesStructureExportsAndDynamicTypes) {
     const auto source = std::string(
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: " VM_VERSION_STRING "\n"
-        ".export\n"
-        "    module test 0\n"
-        "    struct A { count: int; child: B; }\n"
-        "    struct B {\n"
-        "        enabled: bool;\n"
-        "    }\n"
-        "    var global: A\n"
-        "    var zeta: int\n"
-        "    function run(value: A, count: int): bool\n"
-        "    function zetaRun(count: int): bool\n"
-        "    native inspect(value: B): A\n"
-        "    native zetaNative(enabled: bool)\n"
-        ".data\n"
-        "    padding: \"") +
-                         std::string(300, 'x') + "\"\n"
-        ".text\n"
-        ".function run (slots: 2):\n"
-        "    ret\n"
-        ".function zetaRun (slots: 1):\n"
-        "    ret\n";
+                            ".header\n"
+                            "    format: ADVT\n"
+                            "    version: " VM_VERSION_STRING "\n"
+                            ".export\n"
+                            "    module test 0\n"
+                            "    struct A { count: int; child: B; }\n"
+                            "    struct B {\n"
+                            "        enabled: bool;\n"
+                            "    }\n"
+                            "    var global: A\n"
+                            "    var zeta: int\n"
+                            "    function run(value: A, count: int): bool\n"
+                            "    function zetaRun(count: int): bool\n"
+                            "    native inspect(value: B): A\n"
+                            "    native zetaNative(enabled: bool)\n"
+                            ".data\n"
+                            "    padding: \"") +
+                        std::string(300, 'x') +
+                        "\"\n"
+                        ".text\n"
+                        ".function run (slots: 2):\n"
+                        "    ret\n"
+                        ".function zetaRun (slots: 1):\n"
+                        "    ret\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);
@@ -276,9 +271,7 @@ TEST(Translator, SerializesStructureExportsAndDynamicTypes) {
 
     const auto exports = utils::read<vm_script_export_t>(bytecode);
     const auto data = utils::read<utils::SectionData>(bytecode).data;
-    auto readTypeName = [&](vm_uint32_t type) {
-        return utils::readString(utils::exportTypeDataOffset(type), data);
-    };
+    auto readTypeName = [&](vm_uint32_t type) { return utils::readString(utils::exportTypeDataOffset(type), data); };
     EXPECT_EQ(exports.struct_count, 2);
     EXPECT_EQ(exports.struct_size, 36);
     EXPECT_EQ(exports.var_size, 16);
@@ -307,8 +300,7 @@ TEST(Translator, SerializesStructureExportsAndDynamicTypes) {
     EXPECT_EQ(utils::exportTypeBase(firstParam.type), utils::ExportTypeStructure);
     EXPECT_EQ(readTypeName(firstParam.type), "A");
     EXPECT_EQ(utils::exportTypeBase(secondParam.type), VM_VALUE_TYPE_INT);
-    EXPECT_EQ(secondParamOffset, utils::internal::Offset<vm_script_export_param_t>::offset(bytecode, 0, 0).first +
-                                     sizeof(firstParam));
+    EXPECT_EQ(secondParamOffset, utils::internal::Offset<vm_script_export_param_t>::offset(bytecode, 0, 0).first + sizeof(firstParam));
     const auto secondFunction = utils::read<vm_script_export_func_t>(bytecode, 1);
     EXPECT_EQ(utils::readString(secondFunction.name, data), "zetaRun");
     const auto secondFunctionParam = utils::read<vm_script_export_param_t>(bytecode, 1, 0);
@@ -332,71 +324,49 @@ TEST(Translator, SerializesStructureExportsAndDynamicTypes) {
     vm_script_export_func_t apiFunction{};
     vm_script_export_native_t apiNative{};
     vm_script_export_param_t apiParam{};
-    EXPECT_EQ(vm_read_script_export_var(
-                  rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, &apiVariable),
-              &apiVariable);
+    EXPECT_EQ(vm_read_script_export_var(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, &apiVariable), &apiVariable);
     EXPECT_EQ(utils::readString(apiVariable.name, data), "global");
     EXPECT_EQ(readTypeName(apiVariable.type), "A");
-    EXPECT_EQ(vm_read_script_export_struct(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, &apiStruct),
-              &apiStruct);
+    EXPECT_EQ(vm_read_script_export_struct(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, &apiStruct), &apiStruct);
     EXPECT_EQ(utils::readString(apiStruct.name, data), "A");
-    EXPECT_EQ(
-        vm_read_script_export_struct_field(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 1, &apiField),
-        &apiField);
+    EXPECT_EQ(vm_read_script_export_struct_field(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 1, &apiField), &apiField);
     EXPECT_EQ(utils::readString(apiField.name, data), "child");
     EXPECT_EQ(readTypeName(apiField.type), "B");
-    EXPECT_EQ(
-        vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &apiParam),
-        &apiParam);
+    EXPECT_EQ(vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &apiParam), &apiParam);
     EXPECT_EQ(readTypeName(apiParam.type), "A");
-    EXPECT_EQ(
-        vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 1, &apiParam),
-        &apiParam);
+    EXPECT_EQ(vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 1, &apiParam), &apiParam);
     EXPECT_EQ(utils::exportTypeBase(apiParam.type), VM_VALUE_TYPE_INT);
-    EXPECT_EQ(
-        vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiParam),
-        &apiParam);
+    EXPECT_EQ(vm_read_script_export_func_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiParam), &apiParam);
     EXPECT_EQ(utils::exportTypeBase(apiParam.type), VM_VALUE_TYPE_INT);
-    EXPECT_EQ(
-        vm_read_script_export_native_param(
-            rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &apiParam),
-        &apiParam);
+    EXPECT_EQ(vm_read_script_export_native_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 0, 0, &apiParam), &apiParam);
     EXPECT_EQ(readTypeName(apiParam.type), "B");
-    EXPECT_EQ(
-        vm_read_script_export_native_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiParam),
-        &apiParam);
+    EXPECT_EQ(vm_read_script_export_native_param(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiParam), &apiParam);
     EXPECT_EQ(utils::exportTypeBase(apiParam.type), VM_VALUE_TYPE_BOOL);
-    EXPECT_EQ(vm_read_script_export_struct(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiStruct),
-              &apiStruct);
+    EXPECT_EQ(vm_read_script_export_struct(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiStruct), &apiStruct);
     EXPECT_EQ(utils::readString(apiStruct.name, data), "B");
-    EXPECT_EQ(
-        vm_read_script_export_struct_field(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiField),
-        &apiField);
+    EXPECT_EQ(vm_read_script_export_struct_field(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, 0, &apiField), &apiField);
     EXPECT_EQ(utils::exportTypeBase(apiField.type), VM_VALUE_TYPE_BOOL);
-    EXPECT_EQ(vm_read_script_export_func(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiFunction),
-              &apiFunction);
-    EXPECT_EQ(vm_read_script_export_native(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiNative),
-              &apiNative);
+    EXPECT_EQ(vm_read_script_export_func(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiFunction), &apiFunction);
+    EXPECT_EQ(vm_read_script_export_native(rawBuffer, static_cast<vm_uint32_t>(bytecode.size()), 1, &apiNative), &apiNative);
     EXPECT_EQ(utils::readString(apiFunction.name, data), "zetaRun");
     EXPECT_EQ(utils::readString(apiNative.name, data), "zetaNative");
 }
 
 TEST(Translator, LeavesExternalTypesAndRuntimeSymbolsUnresolved) {
-    const std::string source =
-        ".header\n"
-        "    format: ADVT\n"
-        "    version: 1.0.0\n"
-        ".export\n"
-        "    module test 0\n"
-        "    struct Box { value: ImportedType; }\n"
-        "    var current: ImportedType\n"
-        "    function run(value: ImportedType)\n"
-        ".text\n"
-        "    push_global run\n"
-        "    call current\n"
-        "    halt\n"
-        ".function run (slots: 1):\n"
-        "    ret\n";
+    const std::string source = ".header\n"
+                               "    format: ADVT\n"
+                               "    version: 1.0.0\n"
+                               ".export\n"
+                               "    module test 0\n"
+                               "    struct Box { value: ImportedType; }\n"
+                               "    var current: ImportedType\n"
+                               "    function run(value: ImportedType)\n"
+                               ".text\n"
+                               "    push_global run\n"
+                               "    call current\n"
+                               "    halt\n"
+                               ".function run (slots: 1):\n"
+                               "    ret\n";
 
     utils::TranslateResult result{};
     const auto bytecode = utils::translateTextToBinary(source, result);

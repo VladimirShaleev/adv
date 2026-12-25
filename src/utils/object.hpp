@@ -12,7 +12,9 @@ class Object {
 public:
     virtual ~Object() = default;
 
-    void reference() noexcept { ++_refCount; }
+    void reference() noexcept {
+        ++_refCount;
+    }
 
     void destroy() noexcept {
         if (--_refCount == 0) {

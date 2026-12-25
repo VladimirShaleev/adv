@@ -1,7 +1,10 @@
 /**
  * @file      vm-reflect.h
  * @brief     Reflection utilities for the virtual machine.
- * @details   TODO.
+ * @details   Defines C reflection metadata structures used to describe VM
+ *            primitive values, flattened structures, handle-backed containers
+ *            (futures, mono values, arrays, and maps), and registered native
+ *            function signatures and slot layouts.
  * @author    Vladimir Shaleev <vladimirshaleev@gmail.com>
  * @ingroup   vm_files
  * @copyright MIT License
@@ -40,17 +43,18 @@ typedef struct vm_reflect_collection_t vm_reflect_collection_t;
 typedef struct vm_reflect_type_t vm_reflect_type_t;
 
 /**
- * @brief   TODO.
- * @details TODO.
+ * @brief   Reflected collection category identifiers.
+ * @details Identifies which collection or handle-backed container layout a
+ *          ::vm_reflect_collection_t describes in reflection metadata.
  * @ingroup vm_enums
  */
 typedef enum
 {
-    VM_REFLECT_COLLECTION_KIND_FUTURE      = 0, /**< TODO */
-    VM_REFLECT_COLLECTION_KIND_MONO        = 1, /**< TODO */
-    VM_REFLECT_COLLECTION_KIND_ARRAY       = 2, /**< TODO */
-    VM_REFLECT_COLLECTION_KIND_MAP         = 3, /**< TODO */
-    VM_REFLECT_COLLECTION_KIND_COUNT_ENUMS = 4, /**< TODO */
+    VM_REFLECT_COLLECTION_KIND_FUTURE      = 0, /**< Future handle container. */
+    VM_REFLECT_COLLECTION_KIND_MONO        = 1, /**< Heap-allocated 0- or 1-element value container. */
+    VM_REFLECT_COLLECTION_KIND_ARRAY       = 2, /**< Contiguous array collection. */
+    VM_REFLECT_COLLECTION_KIND_MAP         = 3, /**< Key-value map collection. */
+    VM_REFLECT_COLLECTION_KIND_COUNT_ENUMS = 4, /**< Number of entries in the enumeration. */
     VM_REFLECT_COLLECTION_KIND_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used). */
 } vm_reflect_collection_kind_t;
 

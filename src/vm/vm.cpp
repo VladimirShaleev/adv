@@ -17,7 +17,7 @@ class VM final : public _vm {
 public:
     VM()
         : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache), _collectionManager(_cache),
-          _garbageCollector(_globalManager, _collectionManager, _futureManager, _threads, _threadHandles) {
+          _garbageCollector(_globalManager, _collectionManager, _threads, _threadHandles) {
         _cache.strTrue = _cache.pool.insert("true");
         _cache.strFalse = _cache.pool.insert("false");
         _cache.strNan = _cache.pool.insert("nan");
@@ -1145,7 +1145,6 @@ private:
     GlobalManager _globalManager;
     NativeManager _nativeManager;
     CollectionManager _collectionManager;
-    FutureManager _futureManager;
     GarbageCollector _garbageCollector;
     vm_thread_h _activeThread{};
     vm_native_h _activeNative{};

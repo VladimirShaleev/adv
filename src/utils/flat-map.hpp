@@ -64,26 +64,30 @@ public:
         return {offsetToHandle(pos->second), &_values[pos->second]};
     }
 
-    [[nodiscard]] UTILS_FORCE_INLINE bool contains(const K& key) const noexcept { return find(key).first != Undefined; }
+    [[nodiscard]] UTILS_FORCE_INLINE bool contains(const K& key) const noexcept {
+        return find(key).first != Undefined;
+    }
 
-    [[nodiscard]] std::span<const V> values() const noexcept { return _values; }
+    [[nodiscard]] std::span<const V> values() const noexcept {
+        return _values;
+    }
 
 private:
     using KeyEntry = std::pair<K, decltype(H::handle)>;
 
     [[nodiscard]] UTILS_FORCE_INLINE auto lowerBound(const K& key) noexcept {
-        return std::lower_bound(_keys.begin(), _keys.end(), key, [this](const auto& entry, const auto& key) {
-            return _compare(entry.first, key);
-        });
+        return std::lower_bound(
+            _keys.begin(), _keys.end(), key, [this](const auto& entry, const auto& key) { return _compare(entry.first, key); });
     }
 
     [[nodiscard]] UTILS_FORCE_INLINE auto lowerBound(const K& key) const noexcept {
-        return std::lower_bound(_keys.begin(), _keys.end(), key, [this](const auto& entry, const auto& key) {
-            return _compare(entry.first, key);
-        });
+        return std::lower_bound(
+            _keys.begin(), _keys.end(), key, [this](const auto& entry, const auto& key) { return _compare(entry.first, key); });
     }
 
-    [[nodiscard]] UTILS_FORCE_INLINE static auto handleToOffset(H handle) noexcept { return handle.handle - 1; }
+    [[nodiscard]] UTILS_FORCE_INLINE static auto handleToOffset(H handle) noexcept {
+        return handle.handle - 1;
+    }
     [[nodiscard]] UTILS_FORCE_INLINE static auto offsetToHandle(size_t offset) noexcept {
         return H{static_cast<decltype(H::handle)>(offset + 1)};
     }

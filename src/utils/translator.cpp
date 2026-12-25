@@ -80,8 +80,7 @@ struct Symbol {
 };
 
 struct Advt {
-    static constexpr vm_uint32_t offsetExport =
-        static_cast<vm_uint32_t>(sizeof(vm_script_header_t) + sizeof(vm_script_table_t));
+    static constexpr vm_uint32_t offsetExport = static_cast<vm_uint32_t>(sizeof(vm_script_header_t) + sizeof(vm_script_table_t));
 
     Format format;
     vm_uint32_t version;
@@ -101,9 +100,12 @@ struct Advt {
 
 class Lexer {
 public:
-    explicit Lexer(std::span<const vm_char_t> code) noexcept : _source(code.data(), code.size()) {}
+    explicit Lexer(std::span<const vm_char_t> code) noexcept : _source(code.data(), code.size()) {
+    }
 
-    void setStructFieldMode(bool enabled) noexcept { _structFieldMode = enabled; }
+    void setStructFieldMode(bool enabled) noexcept {
+        _structFieldMode = enabled;
+    }
 
     [[nodiscard]] Token nextToken() noexcept {
         skipWhitespaces();
@@ -194,9 +196,7 @@ private:
     [[nodiscard]] bool isStructFieldSeparator() const noexcept {
         const auto lineStart = _source.find_last_of("\r\n", _cursor);
         const auto prefixStart = lineStart == std::string_view::npos ? 0 : lineStart + 1;
-        if (std::all_of(_source.begin() + prefixStart, _source.begin() + _cursor, [](char c) {
-                return c == ' ' || c == '\t';
-            })) {
+        if (std::all_of(_source.begin() + prefixStart, _source.begin() + _cursor, [](char c) { return c == ' ' || c == '\t'; })) {
             return false;
         }
 
@@ -209,8 +209,8 @@ private:
         }
 
         while (next < _source.size() && _source[next] != ':' && _source[next] != ';' &&
-               !std::isspace(static_cast<unsigned char>(_source[next])) && _source[next] != '{' &&
-               _source[next] != '}' && _source[next] != ',' && _source[next] != '(' && _source[next] != ')') {
+               !std::isspace(static_cast<unsigned char>(_source[next])) && _source[next] != '{' && _source[next] != '}' &&
+               _source[next] != ',' && _source[next] != '(' && _source[next] != ')') {
             ++next;
         }
         while (next < _source.size() && (_source[next] == ' ' || _source[next] == '\t')) {
@@ -224,7 +224,9 @@ private:
         _column++;
     }
 
-    [[nodiscard]] char peek() const noexcept { return _cursor + 1 < _source.size() ? _source[_cursor + 1] : '\0'; }
+    [[nodiscard]] char peek() const noexcept {
+        return _cursor + 1 < _source.size() ? _source[_cursor + 1] : '\0';
+    }
 
     void skipWhitespaces() noexcept {
         while (_cursor < _source.size()) {
@@ -238,8 +240,7 @@ private:
     }
 
     [[nodiscard]] static bool isDelimiter(char c) noexcept {
-        return std::isspace(c) || c == ':' || c == ';' || c == '"' || c == ',' || c == '(' || c == ')' || c == '{' ||
-               c == '}';
+        return std::isspace(c) || c == ':' || c == ';' || c == '"' || c == ',' || c == '(' || c == ')' || c == '{' || c == '}';
     }
 
     std::string_view _source;
@@ -251,7 +252,9 @@ private:
 
 class Parser {
 public:
-    explicit Parser(Lexer& lexer) : _lexer(lexer) { advance(); }
+    explicit Parser(Lexer& lexer) : _lexer(lexer) {
+        advance();
+    }
 
     std::pair<std::vector<uint8_t>, Format> parse() {
         Advt result{};
@@ -395,11 +398,7 @@ private:
                     advance();
                     field.type = parseScriptType();
                     if (!fieldNames.insert(field.name).second) {
-                        error(
-                            fmt::format("Duplicate field '{}'", field.name),
-                            TranslateResult::RedefinedIdentifier,
-                            false,
-                            fieldLine);
+                        error(fmt::format("Duplicate field '{}'", field.name), TranslateResult::RedefinedIdentifier, false, fieldLine);
                     }
                     symbol.fields.push_back(field);
                     if (_currentToken.type == TokenType::Semicolon) {
@@ -415,11 +414,7 @@ private:
                 _lexer.setStructFieldMode(false);
                 expectExportLineEnd();
                 if (auto it = result.symbolMap.find(symbol.name); it != result.symbolMap.end()) {
-                    error(
-                        fmt::format("Duplicate export identifier '{}'", symbol.name),
-                        TranslateResult::RedefinedIdentifier,
-                        false,
-                        line);
+                    error(fmt::format("Duplicate export identifier '{}'", symbol.name), TranslateResult::RedefinedIdentifier, false, line);
                 } else {
                     result.symbolMap[symbol.name] = std::move(symbol);
                 }
@@ -449,19 +444,11 @@ private:
                     symbol.compositeName = type.compositeName;
                 }
             } else {
-                error(
-                    fmt::format("Unknown export declaration '{}'", declaration),
-                    TranslateResult::SyntaxError,
-                    false,
-                    line);
+                error(fmt::format("Unknown export declaration '{}'", declaration), TranslateResult::SyntaxError, false, line);
             }
             expectExportLineEnd();
             if (auto it = result.symbolMap.find(symbol.name); it != result.symbolMap.end()) {
-                error(
-                    fmt::format("Duplicate export identifier '{}'", symbol.name),
-                    TranslateResult::RedefinedIdentifier,
-                    false,
-                    line);
+                error(fmt::format("Duplicate export identifier '{}'", symbol.name), TranslateResult::RedefinedIdentifier, false, line);
             } else {
                 result.symbolMap[symbol.name] = std::move(symbol);
             }
@@ -486,9 +473,7 @@ private:
             skipNewlinesAndComments();
             expect(TokenType::String, "Expected string literal in .data section");
             if (result.symbolMap.contains(name)) {
-                error(
-                    fmt::format("Duplicate identifier '{}'", _currentToken.value),
-                    TranslateResult::RedefinedIdentifier);
+                error(fmt::format("Duplicate identifier '{}'", _currentToken.value), TranslateResult::RedefinedIdentifier);
             }
             Symbol symbol{};
             symbol.kind = SymbolKind::Data;
@@ -614,11 +599,7 @@ private:
                         error(fmt::format("Unknown function prologue field '{}'", field), TranslateResult::SyntaxError);
                     }
                     if (seen[operandIndex]) {
-                        error(
-                            fmt::format("Duplicate function prologue field '{}'", field),
-                            TranslateResult::SyntaxError,
-                            false,
-                            fieldLine);
+                        error(fmt::format("Duplicate function prologue field '{}'", field), TranslateResult::SyntaxError, false, fieldLine);
                     }
                     seen[operandIndex] = true;
                     advance();
@@ -629,11 +610,7 @@ private:
                     const auto valueLine = _currentToken.line;
                     const auto parsedValue = parseValue<vm_sint64_t>(value);
                     if (parsedValue < 0) {
-                        error(
-                            "Function prologue values must be non-negative",
-                            TranslateResult::SyntaxError,
-                            false,
-                            valueLine);
+                        error("Function prologue values must be non-negative", TranslateResult::SyntaxError, false, valueLine);
                     }
                     if (static_cast<vm_uint64_t>(parsedValue) > maxValue) {
                         error(
@@ -737,9 +714,7 @@ private:
     }
 
     [[nodiscard]] std::vector<SymbolParameter> parseExportParameters() {
-        expect(
-            _currentToken.type == TokenType::LBrace ? TokenType::LBrace : TokenType::LParen,
-            "Expected '(' before function parameters");
+        expect(_currentToken.type == TokenType::LBrace ? TokenType::LBrace : TokenType::LParen, "Expected '(' before function parameters");
         const auto closeType = _currentToken.type == TokenType::LBrace ? TokenType::RBrace : TokenType::RParen;
         advance();
         std::vector<SymbolParameter> parameters;
@@ -822,8 +797,7 @@ private:
             if (!operand.empty() && operand[0] == '"') {
                 pushUint32(emplaceData(result, operand), result.textSection);
             } else {
-                if (auto it = result.symbolMap.find(operand);
-                    it != result.symbolMap.end() && it->second.kind == SymbolKind::Data) {
+                if (auto it = result.symbolMap.find(operand); it != result.symbolMap.end() && it->second.kind == SymbolKind::Data) {
                     pushUint32(it->second.offset, result.textSection);
                 } else {
                     result.pushData.emplace_back(operand, pollOffset(result.textSection), instruction.line);
@@ -873,19 +847,14 @@ private:
 
     void resolveIdentifiers(Advt& result) {
         for (const auto& patch : result.pushData) {
-            if (auto it = result.symbolMap.find(patch.identifier);
-                it != result.symbolMap.end() && it->second.kind == SymbolKind::Data) {
+            if (auto it = result.symbolMap.find(patch.identifier); it != result.symbolMap.end() && it->second.kind == SymbolKind::Data) {
                 patchUint32(patch.offset, it->second.offset, result.textSection);
             }
         }
         for (const auto& [id, offsetText, line] : result.jumps) {
             auto it = result.labelMap.find(id);
             if (it == result.labelMap.end()) {
-                error(
-                    fmt::format("Label identifier '{}' not found", id),
-                    TranslateResult::UnknownIdentifier,
-                    false,
-                    line);
+                error(fmt::format("Label identifier '{}' not found", id), TranslateResult::UnknownIdentifier, false, line);
             }
             const auto offset = it->second;
             patchUint32(offsetText, offset, result.textSection);
@@ -896,10 +865,7 @@ private:
                     symbol.offset = lb->second;
                 } else {
                     error(
-                        fmt::format("Function label '{}' not found", id),
-                        TranslateResult::InvalidIdentifierReference,
-                        false,
-                        symbol.line);
+                        fmt::format("Function label '{}' not found", id), TranslateResult::InvalidIdentifierReference, false, symbol.line);
                 }
             }
         }
@@ -907,14 +873,11 @@ private:
             const auto opcode = result.textSection[offsetText - 1];
             if (!result.symbolMap.contains(id)) {
                 if (auto it = result.labelMap.find(id); it != result.labelMap.end()) {
-                    result.textSection[offsetText - 1] =
-                        opcode == VM_OPCODE_SPAWN_BY_NAME ? VM_OPCODE_SPAWN : VM_OPCODE_CALL;
+                    result.textSection[offsetText - 1] = opcode == VM_OPCODE_SPAWN_BY_NAME ? VM_OPCODE_SPAWN : VM_OPCODE_CALL;
                     patchUint32(offsetText, it->second, result.textSection);
                 } else if (
-                    opcode != VM_OPCODE_CALL_BY_NAME && opcode != VM_OPCODE_CALL_NATIVE_BY_NAME &&
-                    opcode != VM_OPCODE_SPAWN_BY_NAME) {
-                    error(
-                        fmt::format("Identifier '{}' not found", id), TranslateResult::UnknownIdentifier, false, line);
+                    opcode != VM_OPCODE_CALL_BY_NAME && opcode != VM_OPCODE_CALL_NATIVE_BY_NAME && opcode != VM_OPCODE_SPAWN_BY_NAME) {
+                    error(fmt::format("Identifier '{}' not found", id), TranslateResult::UnknownIdentifier, false, line);
                 }
             }
         }
@@ -951,11 +914,7 @@ private:
             if (type.code > VM_VALUE_TYPE_STRING) {
                 const auto dataOffset = emplaceData(result, type.compositeName);
                 if (dataOffset > (std::numeric_limits<vm_uint32_t>::max() >> utils::ExportTypeBits)) {
-                    error(
-                        "Composite type name offset exceeds export type limit",
-                        TranslateResult::ValueOutOfRange,
-                        false,
-                        line);
+                    error("Composite type name offset exceeds export type limit", TranslateResult::ValueOutOfRange, false, line);
                 }
                 if (type.code == utils::ExportTypeStructure) {
                     return utils::encodeExportStructureType(dataOffset);
@@ -978,17 +937,14 @@ private:
                 continue;
             }
             const auto structLine = symbol.line;
-            appendRecord(
-                vm_script_export_struct_t{
-                    emplaceData(result, symbol.name), checkedUint16(symbol.fields.size(), structLine)});
+            appendRecord(vm_script_export_struct_t{emplaceData(result, symbol.name), checkedUint16(symbol.fields.size(), structLine)});
             exports.struct_count = checkedUint16(static_cast<size_t>(exports.struct_count) + 1, structLine);
-            exports.struct_size =
-                checkedUint16(static_cast<size_t>(exports.struct_size) + sizeof(vm_script_export_struct_t), structLine);
+            exports.struct_size = checkedUint16(static_cast<size_t>(exports.struct_size) + sizeof(vm_script_export_struct_t), structLine);
             for (const auto& field : symbol.fields) {
                 const auto type = encodeType(field.type, structLine);
                 appendRecord(vm_script_export_field_t{emplaceData(result, field.name), type});
-                exports.struct_size = checkedUint16(
-                    static_cast<size_t>(exports.struct_size) + sizeof(vm_script_export_field_t), structLine);
+                exports.struct_size =
+                    checkedUint16(static_cast<size_t>(exports.struct_size) + sizeof(vm_script_export_field_t), structLine);
             }
         }
         for (const auto& [_, symbol] : result.symbolMap) {
@@ -996,24 +952,21 @@ private:
                 const SymbolType type{symbol.type, symbol.compositeName};
                 appendRecord(vm_script_export_var_t{emplaceData(result, symbol.name), encodeType(type, symbol.line)});
                 exports.var_count = checkedUint16(static_cast<size_t>(exports.var_count) + 1, symbol.line);
-                exports.var_size =
-                    checkedUint16(static_cast<size_t>(exports.var_size) + sizeof(vm_script_export_var_t), symbol.line);
+                exports.var_size = checkedUint16(static_cast<size_t>(exports.var_size) + sizeof(vm_script_export_var_t), symbol.line);
             }
         }
         for (const auto& [_, symbol] : result.symbolMap) {
             if (symbol.kind == SymbolKind::Function) {
                 const SymbolType type{symbol.type, symbol.compositeName};
-                vm_script_export_func_t func{
-                    emplaceData(result, symbol.name), symbol.offset, encodeType(type, symbol.line)};
+                vm_script_export_func_t func{emplaceData(result, symbol.name), symbol.offset, encodeType(type, symbol.line)};
                 func.param_count = checkedUint8(symbol.parameters.size(), symbol.line);
                 appendRecord(func);
                 exports.func_count = checkedUint16(static_cast<size_t>(exports.func_count) + 1, symbol.line);
                 exports.func_size = checkedUint16(static_cast<size_t>(exports.func_size) + sizeof(func), symbol.line);
                 for (const auto& param : symbol.parameters) {
-                    appendRecord(
-                        vm_script_export_param_t{emplaceData(result, param.name), encodeType(param.type, symbol.line)});
-                    exports.func_size = checkedUint16(
-                        static_cast<size_t>(exports.func_size) + sizeof(vm_script_export_param_t), symbol.line);
+                    appendRecord(vm_script_export_param_t{emplaceData(result, param.name), encodeType(param.type, symbol.line)});
+                    exports.func_size =
+                        checkedUint16(static_cast<size_t>(exports.func_size) + sizeof(vm_script_export_param_t), symbol.line);
                 }
             }
         }
@@ -1024,13 +977,11 @@ private:
                 native.param_count = checkedUint8(symbol.parameters.size(), symbol.line);
                 appendRecord(native);
                 exports.native_count = checkedUint16(static_cast<size_t>(exports.native_count) + 1, symbol.line);
-                exports.native_size =
-                    checkedUint16(static_cast<size_t>(exports.native_size) + sizeof(native), symbol.line);
+                exports.native_size = checkedUint16(static_cast<size_t>(exports.native_size) + sizeof(native), symbol.line);
                 for (const auto& param : symbol.parameters) {
-                    appendRecord(
-                        vm_script_export_param_t{emplaceData(result, param.name), encodeType(param.type, symbol.line)});
-                    exports.native_size = checkedUint16(
-                        static_cast<size_t>(exports.native_size) + sizeof(vm_script_export_param_t), symbol.line);
+                    appendRecord(vm_script_export_param_t{emplaceData(result, param.name), encodeType(param.type, symbol.line)});
+                    exports.native_size =
+                        checkedUint16(static_cast<size_t>(exports.native_size) + sizeof(vm_script_export_param_t), symbol.line);
                 }
             }
         }
@@ -1239,14 +1190,12 @@ private:
         }
         if (const auto pos = operand.find('.'); pos != std::string_view::npos) {
             vm_float32_t floatValue{};
-            if (const auto [_, ec] = std::from_chars(operand.data(), operand.data() + operand.size(), floatValue);
-                ec == std::errc{}) {
+            if (const auto [_, ec] = std::from_chars(operand.data(), operand.data() + operand.size(), floatValue); ec == std::errc{}) {
                 return {VM_OPCODE_PUSH_FLOAT, 1};
             }
         }
         vm_sint32_t intValue{};
-        if (const auto [_, ec] = std::from_chars(operand.data(), operand.data() + operand.size(), intValue);
-            ec == std::errc{}) {
+        if (const auto [_, ec] = std::from_chars(operand.data(), operand.data() + operand.size(), intValue); ec == std::errc{}) {
             return {VM_OPCODE_PUSH_INT, 1};
         }
         return {VM_OPCODE_PUSH_STRING_FROM_DATA, 1};

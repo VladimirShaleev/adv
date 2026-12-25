@@ -24,8 +24,12 @@ struct TrackedValue {
 
     int value = 0;
 
-    TrackedValue() { ++constructors; }
-    ~TrackedValue() { destroyedValues.push_back(value); }
+    TrackedValue() {
+        ++constructors;
+    }
+    ~TrackedValue() {
+        destroyedValues.push_back(value);
+    }
 };
 
 } // namespace

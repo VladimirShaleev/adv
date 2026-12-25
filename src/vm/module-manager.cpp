@@ -16,7 +16,9 @@ std::string_view Module::name() const noexcept {
     return utils::readString(name, _data);
 }
 
-vm_uint32_t Module::checksum() const noexcept { return utils::read<vm_script_header_t>(_bytecode).checksum; }
+vm_uint32_t Module::checksum() const noexcept {
+    return utils::read<vm_script_header_t>(_bytecode).checksum;
+}
 
 void Module::modifyOpcode(vm_uint32_t instructionPos, vm_opcode_t newOpcode, vm_uint32_t slot) noexcept {
     assert(instructionPos < _text.size());
@@ -57,7 +59,8 @@ void Module::modifyOpcode(vm_uint32_t instructionPos, vm_opcode_t newOpcode, vm_
     _changes.emplace_back(instructionPos, newOpcode, slot);
 }
 
-ModuleManager::ModuleManager(Cache& cache) noexcept : _cache(cache) {}
+ModuleManager::ModuleManager(Cache& cache) noexcept : _cache(cache) {
+}
 
 bool ModuleManager::hasModule(std::string_view moduleName) const noexcept {
     if (auto str = _cache.pool.find(moduleName)) {
@@ -66,9 +69,13 @@ bool ModuleManager::hasModule(std::string_view moduleName) const noexcept {
     return false;
 }
 
-Module* ModuleManager::getModule(vm_script_h script) noexcept { return _modules.get(script); }
+Module* ModuleManager::getModule(vm_script_h script) noexcept {
+    return _modules.get(script);
+}
 
-const Module* ModuleManager::getModule(vm_script_h script) const noexcept { return _modules.get(script); }
+const Module* ModuleManager::getModule(vm_script_h script) const noexcept {
+    return _modules.get(script);
+}
 
 void ModuleManager::fetchStatistics(vm_statistics_t& statistics) const noexcept {
     const auto modules = _modules.values();
@@ -138,8 +145,7 @@ std::pair<vm_script_h, bool> ModuleManager::loadScript(std::span<const vm_char_t
     return {script, true};
 }
 
-std::span<const vm_char_t>
-ModuleManager::tryTranslate(std::span<const vm_char_t> code, std::vector<vm_uint8_t>& buffer) noexcept {
+std::span<const vm_char_t> ModuleManager::tryTranslate(std::span<const vm_char_t> code, std::vector<vm_uint8_t>& buffer) noexcept {
     utils::TranslateResult result{};
     buffer = utils::translateTextToBinary(code, result);
     if (result.errorCode == utils::TranslateResult::NoError) {

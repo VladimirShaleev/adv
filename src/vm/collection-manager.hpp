@@ -99,12 +99,14 @@ public:
     [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_data_t arrayData(vm_array_h handle, vm_uint32_t* sizeBytes) noexcept;
-    [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount);
+    [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept;
     [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
     [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
     [[nodiscard]] vm_sint32_t arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
     [[nodiscard]] vm_uint32_t copyKeys(vm_map_h map, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
     [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
+    [[nodiscard]] vm_future_h newFuture() noexcept;
+    [[nodiscard]] vm_mono_h newMono(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
