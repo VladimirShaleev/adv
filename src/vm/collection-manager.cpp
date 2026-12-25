@@ -227,24 +227,15 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                                         const auto prototypeHandle = handleFromCollection(value[slot]);
                                         if (prototypeHandle != Undefined) {
                                             const auto prototype = _collections.access(prototypeHandle);
-                                            Collection::Handle handle;
-                                            switch (type) {
-                                            case VM_VALUE_TYPE_FUTURE:
-                                                handle = {newFuture(/* TODO */).handle};
-                                                break;
-                                            case VM_VALUE_TYPE_MONO:
-                                                handle = {newMono(prototype->itemSize).handle};
-                                                break;
-                                            case VM_VALUE_TYPE_ARRAY:
-                                                handle = {newArray(prototype->itemSize).handle};
-                                                break;
-                                            case VM_VALUE_TYPE_MAP:
-                                                handle = {newMap(prototype->itemSize).handle};
-                                                break;
-                                            default:
-                                                assert(!"unreachable");
-                                                break;
-                                            }
+                                            // clang-format off
+                                            Collection::Handle handle = { utils::accept(type, utils::visitor{
+                                                [&](Tag<VM_VALUE_TYPE_FUTURE>) { return newFuture().handle; },
+                                                [&](Tag<VM_VALUE_TYPE_MONO>)   { return newMono(itemSize).handle; },
+                                                [&](Tag<VM_VALUE_TYPE_ARRAY>)  { return newArray(itemSize).handle; },
+                                                [&](Tag<VM_VALUE_TYPE_MAP>)    { return newMap(itemSize).handle; },
+                                                [](auto) { assert(!"unreachable"); return static_cast<vm_uint32_t>(0); }
+                                            })};
+                                            // clang-format on
                                             auto collection = _collections.access(handle);
                                             collection->itemTypes = prototype->itemTypes;
                                             collection->managedIndices = prototype->managedIndices;
