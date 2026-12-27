@@ -684,7 +684,9 @@ vm_value_t CollectionManager::valueFromCollection(const Collection::Handle handl
 
 int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
     if (lhs.type != rhs.type) {
-        return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
+        const auto lhsType = static_cast<uint32_t>(lhs.type);
+        const auto rhsType = static_cast<uint32_t>(rhs.type);
+        return lhsType < rhsType ? -1 : 1;
     }
     // clang-format off
     return acceptValue(lhs, rhs, visitor{
@@ -692,16 +694,16 @@ int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rh
         [](IsCollectionHandle auto, IsCollectionHandle auto) { return 0; },
         [](auto lhs, auto rhs) { return lhs == rhs ? 0 : lhs < rhs ? -1 : 1; },
         [](vm_float32_t lhs, vm_float32_t rhs) {
-            const auto lhsNan = std::isnan(lhs);
-            const auto rhsNan = std::isnan(rhs);
-            if (lhsNan || rhsNan) {
-                return lhsNan == rhsNan ? 0 : lhsNan ? 1 : -1;
+            const auto lhsNan = canonicalizeFloatBits(lhs);
+            const auto rhsNan = canonicalizeFloatBits(rhs);
+            if (lhsNan == CanonicalQNaNBits || rhsNan == CanonicalQNaNBits) {
+                return lhsNan == rhsNan ? 0 : lhsNan == CanonicalQNaNBits ? 1 : -1;
             }
             return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
         },
         [this](vm_string_h lhs, vm_string_h rhs) { 
             const auto result = _cache.pool[lhs].compare(_cache.pool[rhs]);
-            return  result < 0 ? -1 : result > 0 ? 1 : 0; 
+            return result < 0 ? -1 : result > 0 ? 1 : 0; 
         }
     });
     // clang-format on

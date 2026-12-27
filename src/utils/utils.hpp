@@ -207,8 +207,37 @@ UTILS_FORCE_INLINE auto acceptValue(Value&& lhs, Value&& rhs, Visitor&& visit) {
     // clang-format on
 }
 
+inline constexpr vm_uint32_t CanonicalQNaNBits = 0x7FC00000u;
+inline constexpr vm_uint32_t NegZeroBits = 0x80000000u;
+
+[[nodiscard]] UTILS_FORCE_INLINE vm_uint32_t canonicalizeFloatBits(vm_float32_t value) noexcept {
+    const auto bits = std::bit_cast<vm_uint32_t>(value);
+    const auto exp = (bits >> 23) & 0xFFu;
+    const auto frac = bits & 0x007FFFFFu;
+    if (exp == 0xFFu && frac != 0u) {
+        return CanonicalQNaNBits;
+    }
+    if (bits == NegZeroBits) {
+        return 0u;
+    }
+    return bits;
+}
+
+[[nodiscard]] inline vm_float32_t canonicalizeFloat(vm_float32_t value) noexcept {
+    return std::bit_cast<vm_float32_t>(canonicalizeFloatBits(value));
+}
+
 UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
-    return lhs.type == rhs.type ? acceptValue(lhs, rhs, [](auto a, auto b) { return a == b; }) : false;
+    // clang-format off
+    return lhs.type == rhs.type ? acceptValue(lhs, rhs, visitor{
+        [](auto a, auto b) { return a == b; },
+        [](vm_float32_t a, vm_float32_t b) {
+            const auto aBits = canonicalizeFloatBits(a);
+            const auto bBits = canonicalizeFloatBits(b);
+            return (aBits == CanonicalQNaNBits && bBits == CanonicalQNaNBits) || (a == b);
+        }
+    }) : false;
+    // clang-format on
 }
 
 namespace std {
@@ -226,6 +255,7 @@ struct hash<vm_value_t> {
         // clang-format off
         return acceptValue(value, visitor{ 
             [](auto value) { return std::hash<decltype(value)>{}(value); },
+            [](vm_float32_t value) { return std::hash<vm_uint32_t>{}(canonicalizeFloatBits(value)); },
             [](std::monostate) { return size_t{0}; }
         });
         // clang-format on
