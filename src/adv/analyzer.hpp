@@ -29,10 +29,7 @@ private:
     void resolveSlots();
 
     void visitStmtsWithRules(
-        adv_node_t* node,
-        std::function<void(adv_node_t*, adv_node_t*)> accept,
-        bool useScopes = false,
-        bool allocateSlots = false);
+        adv_node_t* node, std::function<void(adv_node_t*, adv_node_t*)> accept, bool useScopes = false, bool allocateSlots = false);
 
     struct FunctionFrameState {
         adv_uint32_t currentSlot{};
@@ -57,8 +54,7 @@ private:
         FieldPath& path,
         std::vector<adv_symbol_h>& ancestors,
         std::vector<FieldPath>& leafFields);
-    [[nodiscard]] adv_node_t*
-    buildMemberAccessNode(adv_node_t* baseNode, const FieldPath& path, const adv_location_t& loc);
+    [[nodiscard]] adv_node_t* buildMemberAccessNode(adv_node_t* baseNode, const FieldPath& path, const adv_location_t& loc);
     [[nodiscard]] adv_node_t* buildEqualityComparison(
         adv_node_t* leftNode,
         adv_node_t* rightNode,

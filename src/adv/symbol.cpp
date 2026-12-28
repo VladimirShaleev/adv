@@ -36,9 +36,13 @@ void SymbolTable::init(const Options& options, Context& ctx) {
     _void = nodeVoid.var_decl.symbol;
 }
 
-void SymbolTable::beginScope() { _scope = allocScope(_scope); }
+void SymbolTable::beginScope() {
+    _scope = allocScope(_scope);
+}
 
-void SymbolTable::endScope() { _scope = getScope(_scope)->parent; }
+void SymbolTable::endScope() {
+    _scope = getScope(_scope)->parent;
+}
 
 adv_scope_t* SymbolTable::getRawScope(adv_scope_h handle) noexcept {
     auto scope = getScope(handle);
@@ -60,7 +64,9 @@ adv_symbol_t* SymbolTable::getRawSymbol(adv_symbol_h handle) noexcept {
     return sym;
 }
 
-adv_scope_h SymbolTable::getGlobalScope() const noexcept { return _glocalScope; }
+adv_scope_h SymbolTable::getGlobalScope() const noexcept {
+    return _glocalScope;
+}
 
 Scope* SymbolTable::getScope(adv_scope_h handle) noexcept {
     if (handle.handle > 0) {
@@ -78,9 +84,13 @@ Symbol* SymbolTable::getSymbol(adv_symbol_h handle) noexcept {
     return nullptr;
 }
 
-adv_symbol_h SymbolTable::lookupVoid() noexcept { return _void; }
+adv_symbol_h SymbolTable::lookupVoid() noexcept {
+    return _void;
+}
 
-adv_symbol_h SymbolTable::lookup(vm_value_type_t primitiveType) noexcept { return _primitives[primitiveType]; }
+adv_symbol_h SymbolTable::lookup(vm_value_type_t primitiveType) noexcept {
+    return _primitives[primitiveType];
+}
 
 adv_symbol_h SymbolTable::lookup(adv_scope_h scope, vm_string_h name) noexcept {
     if (name.handle > VM_VALUE_TYPE_UNKNOWN && name.handle < utils::PrimitiveCount) {
@@ -148,9 +158,8 @@ adv_symbol_h SymbolTable::addFuture(Context& ctx, adv_scope_h scope, adv_symbol_
     }
 
     const auto resultSymbol = getSymbol(resultType);
-    const auto type = resultSymbol->kind == ADV_SYMBOL_KIND_VOID
-                          ? ctx.intern("future"sv)
-                          : ctx.intern("future " + std::string(ctx.getString(resultSymbol->name)));
+    const auto type = resultSymbol->kind == ADV_SYMBOL_KIND_VOID ? ctx.intern("future"sv)
+                                                                 : ctx.intern("future " + std::string(ctx.getString(resultSymbol->name)));
     const auto prevScope = _scope;
     _scope = scope;
 
@@ -226,8 +235,8 @@ adv_symbol_h SymbolTable::addMap(Context& ctx, adv_scope_h scope, adv_symbol_h k
     return handle;
 }
 
-void SymbolTable::getVisibleSymbolsAt(
-    const adv_location_t& loc, adv_symbol_h* symbols, adv_uint32_t& symbolCount) noexcept {}
+void SymbolTable::getVisibleSymbolsAt(const adv_location_t& loc, adv_symbol_h* symbols, adv_uint32_t& symbolCount) noexcept {
+}
 
 adv_scope_h SymbolTable::allocScope(adv_scope_h parent) {
     const adv_scope_h handle = {static_cast<decltype(adv_scope_h::handle)>(_scopePool.size() + 1u)};
@@ -243,7 +252,8 @@ adv_scope_h SymbolTable::allocScope(adv_scope_h parent) {
 
 adv_symbol_h SymbolTable::allocSymbol(adv_node_t* node) {
     struct KindVisitor {
-        explicit KindVisitor(adv_symbol_h symbol) noexcept : symbol(symbol) {}
+        explicit KindVisitor(adv_symbol_h symbol) noexcept : symbol(symbol) {
+        }
         void visit(adv_node_t* node, Tag<ADV_NODE_VAR_DECL>) noexcept {
             set(ADV_SYMBOL_KIND_VARIABLE, node->var_decl.name, node->var_decl.symbol);
         }
@@ -262,7 +272,9 @@ adv_symbol_h SymbolTable::allocSymbol(adv_node_t* node) {
         void visit(adv_node_t* node, Tag<ADV_NODE_PARAM_DECL>) noexcept {
             set(ADV_SYMBOL_KIND_PARAMETER, node->param_decl.name, node->param_decl.symbol);
         }
-        void visit(...) noexcept { assert(!"unreachable code"); }
+        void visit(...) noexcept {
+            assert(!"unreachable code");
+        }
         void set(adv_symbol_kind_t nodeKind, vm_string_h nodeName, adv_symbol_h& nodeSymbol) noexcept {
             kind = nodeKind, name = nodeName, nodeSymbol = symbol;
         }

@@ -52,7 +52,6 @@ public:
     [[nodiscard]] std::pair<vm_script_h, bool> loadScript(std::span<const vm_char_t> code, std::string_view moduleName = {});
 
 private:
-    [[nodiscard]] static std::string_view getModuleName(std::span<const vm_uint8_t> bytecode) noexcept;
     [[nodiscard]] static std::span<const vm_char_t> tryTranslate(std::span<const vm_char_t> code, std::vector<vm_uint8_t>& buffer) noexcept;
 
     Cache& _cache;

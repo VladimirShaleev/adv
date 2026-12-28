@@ -43,9 +43,13 @@ public:
 
     int yylex(Parser::semantic_type* yylval, Parser::location_type* yylloc);
 
-    [[nodiscard]] Context& context() noexcept { return _ctx; }
+    [[nodiscard]] Context& context() noexcept {
+        return _ctx;
+    }
 
-    [[nodiscard]] const std::string* filename() const noexcept { return _filename.empty() ? nullptr : &_filename; }
+    [[nodiscard]] const std::string* filename() const noexcept {
+        return _filename.empty() ? nullptr : &_filename;
+    }
 
     template <adv_status_t Status, typename... Args>
     void log(const adv_location_t& loc, Args&&... args) {
@@ -65,8 +69,7 @@ public:
 
         std::vector<char> data;
         data.reserve(size);
-        std::copy(
-            std::istreambuf_iterator<char>(*_stream.get()), std::istreambuf_iterator<char>(), std::back_inserter(data));
+        std::copy(std::istreambuf_iterator<char>(*_stream.get()), std::istreambuf_iterator<char>(), std::back_inserter(data));
 
         utils::TranslateResult result{};
         auto bytecode = std::move(utils::translateTextToBinary({data.data(), data.size()}, result));
@@ -169,8 +172,7 @@ private:
         _filename = path.string();
     }
 
-    [[nodiscard]] static std::filesystem::path
-    normalize(const std::filesystem::path& path, const std::filesystem::path& basePath) {
+    [[nodiscard]] static std::filesystem::path normalize(const std::filesystem::path& path, const std::filesystem::path& basePath) {
         auto filename = path.is_absolute() ? std::filesystem::relative(path, basePath) : path;
         filename.make_preferred();
         return filename;
@@ -219,7 +221,7 @@ private:
         options.getImportDirs(dirCount, dirs.data());
         importDirs.reserve(dirs.size() + 1);
         for (const auto dir : dirs) {
-            importDirs.push_back(dir);
+            importDirs.push_back(utils::utf8ToPath(dir));
         }
         return {utils::findFile(file, importDirs), nullptr, false};
 #else
@@ -231,8 +233,7 @@ private:
         const auto moduleName = utils::getModuleName(filename);
         if (source) {
             if (utils::isBinaryCode({source->data, source->size})) {
-                std::vector<adv_uint8_t> bytecode(
-                    (adv_uint8_t*)source->data, (adv_uint8_t*)source->data + source->size);
+                std::vector<adv_uint8_t> bytecode((adv_uint8_t*)source->data, (adv_uint8_t*)source->data + source->size);
                 _ctx.addImport(filename);
                 _ctx.setBytecode(moduleName, std::move(bytecode), utils::Format::Advb);
                 return true;
@@ -257,8 +258,7 @@ private:
 
             std::vector<adv_uint8_t> bytecode;
             bytecode.resize(size);
-            if (stream.read((char*)bytecode.data(), size) &&
-                utils::isBinaryCode({(const char*)bytecode.data(), bytecode.size()})) {
+            if (stream.read((char*)bytecode.data(), size) && utils::isBinaryCode({(const char*)bytecode.data(), bytecode.size()})) {
                 stream.close();
                 _ctx.addImport(filename);
                 _ctx.setBytecode(moduleName, std::move(bytecode), utils::Format::Advb);

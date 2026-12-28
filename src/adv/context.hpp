@@ -12,17 +12,29 @@ namespace adv {
 
 class Context : public _adv_compilation_result {
 public:
-    [[nodiscard]] bool hasNotes() const noexcept { return _hasNotes; }
-    [[nodiscard]] bool hasWarnings() const noexcept { return _hasWarnings; }
-    [[nodiscard]] bool hasErrors() const noexcept { return _hasErrors; }
+    [[nodiscard]] bool hasNotes() const noexcept {
+        return _hasNotes;
+    }
+    [[nodiscard]] bool hasWarnings() const noexcept {
+        return _hasWarnings;
+    }
+    [[nodiscard]] bool hasErrors() const noexcept {
+        return _hasErrors;
+    }
 
-    [[nodiscard]] vm_string_h intern(std::string_view str) { return _strPool.insert(str); }
-    [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept { return _strPool[str]; }
+    [[nodiscard]] vm_string_h intern(std::string_view str) {
+        return _strPool.insert(str);
+    }
+    [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept {
+        return _strPool[str];
+    }
     [[nodiscard]] std::optional<vm_string_h> findString(std::string_view str) const noexcept {
         return _strPool.find(str);
     }
 
-    [[nodiscard]] SymbolTable& symbolTable() noexcept { return _symbolTable; }
+    [[nodiscard]] SymbolTable& symbolTable() noexcept {
+        return _symbolTable;
+    }
 
     [[nodiscard]] adv_node_t* allocNode(const adv_location_t& loc, adv_node_type_t type);
 
@@ -30,7 +42,9 @@ public:
     [[nodiscard]] vm_string_h rootModule() const noexcept;
 
     [[nodiscard]] const std::vector<adv_uint8_t>& bytecode(const std::string& module = {}) const noexcept;
-    [[nodiscard]] adv_uint16_t rootFrameSlots() const noexcept { return _rootFrameSlots; }
+    [[nodiscard]] adv_uint16_t rootFrameSlots() const noexcept {
+        return _rootFrameSlots;
+    }
 
     [[nodiscard]] utils::Format codeFormat(const std::string& module = {}) const noexcept;
 
@@ -44,17 +58,17 @@ public:
 
     void setNodeTree(const std::filesystem::path& path, adv_node_t* root);
 
-    void
-    setBytecode(const std::filesystem::path& path, std::vector<adv_uint8_t>&& bytecode, utils::Format format) noexcept;
+    void setBytecode(const std::filesystem::path& path, std::vector<adv_uint8_t>&& bytecode, utils::Format format) noexcept;
 
-    void setRootFrameSlots(adv_uint16_t slots) noexcept { _rootFrameSlots = slots; }
+    void setRootFrameSlots(adv_uint16_t slots) noexcept {
+        _rootFrameSlots = slots;
+    }
 
     template <adv_status_t Status, typename... Args>
     void log(const Options& options, const adv_location_t& loc, Args&&... args) {
         const auto warnAsError = options.getWarningsAsErrors();
-        addMessage(Status, warnAsError, loc.filename, loc.line, loc.column, [&]() {
-            return err<Status>(unpackArg(std::forward<Args>(args))...);
-        });
+        addMessage(
+            Status, warnAsError, loc.filename, loc.line, loc.column, [&]() { return err<Status>(unpackArg(std::forward<Args>(args))...); });
     }
 
     virtual void addMessage(
@@ -65,7 +79,9 @@ public:
         adv_uint32_t column,
         std::function<std::string(void)> message) = 0;
 
-    virtual void getMessages(adv_uint32_t& messageCount, adv_message_t* messages) const noexcept { messageCount = 0; }
+    virtual void getMessages(adv_uint32_t& messageCount, adv_message_t* messages) const noexcept {
+        messageCount = 0;
+    }
 
     virtual void clearMessages() noexcept {
         _hasNotes = 0;
@@ -83,7 +99,9 @@ private:
     T&& unpackArg(T&& arg) const noexcept {
         return static_cast<T&&>(arg);
     }
-    std::string_view unpackArg(vm_string_h str) const noexcept { return getString(str); }
+    std::string_view unpackArg(vm_string_h str) const noexcept {
+        return getString(str);
+    }
     std::string_view unpackArg(adv_symbol_h symbol) noexcept {
         return symbol != Undefined ? getString(_symbolTable.getSymbol(symbol)->name) : "";
     }

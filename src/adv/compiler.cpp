@@ -11,8 +11,7 @@ namespace adv {
 
 class Compiler final : public _adv_compiler {
 public:
-    adv_result_t
-    compile(adv_utf8_t file, std::span<const adv_source_t> sources, const Options& options, Context& context) noexcept {
+    adv_result_t compile(adv_utf8_t file, std::span<const adv_source_t> sources, const Options& options, Context& context) noexcept {
         Analyzer analyzer(options, context);
         Generator generator(options, context);
         if (auto result = parse(file, sources, options, context); result != ADV_RESULT_SUCCESS) {
@@ -41,9 +40,8 @@ private:
         }
 #if !defined(__EMSCRIPTEN__)
         else {
-            auto cPath = options.getOutputPath();
-            auto outputPath =
-                cPath && cPath[0] != '\0' ? std::filesystem::path(cPath) : std::filesystem::current_path();
+            auto path = utils::utf8ToPath(options.getOutputPath());
+            auto outputPath = !path.empty() ? path : std::filesystem::current_path();
             std::error_code error{};
             const auto isDirectory = std::filesystem::is_directory(outputPath, error);
             if (error && std::filesystem::exists(outputPath)) {
@@ -82,11 +80,10 @@ private:
         return ADV_RESULT_SUCCESS;
     }
 
-    [[nodiscard]] adv_result_t
-    parse(adv_utf8_t file, std::span<const adv_source_t> sources, const Options& options, Context& context) {
+    [[nodiscard]] adv_result_t parse(adv_utf8_t file, std::span<const adv_source_t> sources, const Options& options, Context& context) {
         adv_result_t result = ADV_RESULT_SUCCESS;
         std::stack<std::tuple<std::string, adv_node_t*, std::filesystem::path, adv_uint32_t>> stack;
-        stack.emplace(""s, nullptr, file ? file : "", 0);
+        stack.emplace(""s, nullptr, utils::utf8ToPath(file ? file : ""), 0);
 
         while (!stack.empty()) {
             const auto [parentModule, parentImport, currFile, depth] = stack.top();
@@ -98,14 +95,13 @@ private:
                 continue;
             }
             const auto parentLoc = parentImport ? parentImport->location : adv_location_t{};
-            const auto [status, module] =
-                generateNodeTree(parentModule, parentLoc, currFile, sources, depth, options, context);
+            const auto [status, module] = generateNodeTree(parentModule, parentLoc, currFile, sources, depth, options, context);
             if (status != ADV_RESULT_SUCCESS && result == ADV_RESULT_SUCCESS) {
                 result = status;
             }
             if (status == ADV_RESULT_SUCCESS) {
                 if (auto bytecode = context.bytecode(module); !bytecode.empty()) {
-                    getImportsFromBinary(context, bytecode);
+                    getImportsFromBinary(context, options, bytecode, module, parentLoc);
                 }
                 auto moduleRoot = context.root(module);
                 if (parentImport) {
@@ -118,7 +114,7 @@ private:
                         if (import.empty()) {
                             context.log<ADV_STATUS_E3039>(options, curr->location);
                         } else {
-                            stack.emplace(module, curr, import, depth + 1);
+                            stack.emplace(module, curr, utils::utf8ToPath(import), depth + 1);
                         }
                     }
                     curr = curr->next_sibling;
@@ -162,14 +158,20 @@ private:
         return {ADV_RESULT_SUCCESS, moduleName};
     }
 
-    void getImportsFromBinary(Context& ctx, std::span<const uint8_t> bytecode) {
+    void getImportsFromBinary(
+        Context& ctx, const Options& options, std::span<const uint8_t> bytecode, std::string_view module, const adv_location_t& parentLoc) {
         auto moduleName = utils::read<vm_script_export_t>(bytecode).module_name;
         auto data = utils::read<utils::SectionData>(bytecode).data;
         auto text = utils::read<utils::SectionText>(bytecode).text;
-        adv_location_t loc{ctx.intern(utils::readString(moduleName, data)), 0, 0};
+        auto moduleView = utils::readString(moduleName, data);
+        if (moduleView != module) {
+            ctx.log<ADV_STATUS_W2008>(options, parentLoc, module, moduleView);
+            moduleView = module;
+        }
+        adv_location_t loc{ctx.intern(moduleView), 0, 0};
         auto program = ctx.allocNode(loc, ADV_NODE_PROGRAM);
         adv_node_t* prevImport = nullptr;
-        ctx.setNodeTree(utils::readString(moduleName, data), program);
+        ctx.setNodeTree(moduleView, program);
         if (!text.empty()) {
             vm_uint32_t ip = 0;
             while (ip < text.size()) {
@@ -263,10 +265,8 @@ adv_result_t adv_compiler_compile(
         }
     }
     assert(context);
-    const auto code =
-        compiler
-            ? compiler->as<adv::Compiler>()->compile(file, {sources, source_count}, std::cref(ops), std::ref(*context))
-            : ADV_RESULT_ERROR_INVALID_ARG;
+    const auto code = compiler ? compiler->as<adv::Compiler>()->compile(file, {sources, source_count}, std::cref(ops), std::ref(*context))
+                               : ADV_RESULT_ERROR_INVALID_ARG;
     context->destroy();
     return code;
 }

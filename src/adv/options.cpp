@@ -2,21 +2,37 @@
 
 namespace adv {
 
-bool Options::getWarningsAsErrors() const noexcept { return _warningsAsErrors; }
+bool Options::getWarningsAsErrors() const noexcept {
+    return _warningsAsErrors;
+}
 
-void Options::setWarningsAsErrors(bool enable) noexcept { _warningsAsErrors = enable; }
+void Options::setWarningsAsErrors(bool enable) noexcept {
+    _warningsAsErrors = enable;
+}
 
-adv_format_t Options::getOutputFormat() const noexcept { return _outputFormat; }
+adv_format_t Options::getOutputFormat() const noexcept {
+    return _outputFormat;
+}
 
-void Options::setOutputFormat(adv_format_t format) noexcept { _outputFormat = format; }
+void Options::setOutputFormat(adv_format_t format) noexcept {
+    _outputFormat = format;
+}
 
-bool Options::getStandardLibrary() const noexcept { return _standardLibrary; }
+bool Options::getStandardLibrary() const noexcept {
+    return _standardLibrary;
+}
 
-void Options::setStandardLibrary(bool useStd) noexcept { _standardLibrary = useStd; }
+void Options::setStandardLibrary(bool useStd) noexcept {
+    _standardLibrary = useStd;
+}
 
-adv_utf8_t Options::getOutputPath() const noexcept { return _outputPath.c_str(); }
+adv_utf8_t Options::getOutputPath() const noexcept {
+    return _outputPath.c_str();
+}
 
-void Options::setOutputPath(adv_utf8_t path) { _outputPath = path; }
+void Options::setOutputPath(adv_utf8_t path) {
+    _outputPath = path;
+}
 
 void Options::getImportDirs(adv_uint32_t& dirCount, adv_utf8_t* dirs) const noexcept {
     if (dirs) {

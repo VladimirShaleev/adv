@@ -16,8 +16,7 @@ public:
     [[nodiscard]] adv_result_t text();
 
 private:
-    void saveBinary(
-        const std::vector<uint8_t>& exportTable, const std::vector<uint8_t>& data, const std::vector<uint8_t>& code);
+    void saveBinary(const std::vector<uint8_t>& exportTable, const std::vector<uint8_t>& data, const std::vector<uint8_t>& code);
 
     const Options& _options;
     Context& _ctx;

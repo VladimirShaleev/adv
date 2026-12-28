@@ -332,18 +332,28 @@ public:
     }
 
     void setImportDirs(std::span<const vm_utf8_t> dirs) noexcept {
-        _importDirs.clear();
-        _importDirs.reserve(dirs.size());
-        std::copy(dirs.begin(), dirs.end(), std::back_inserter(_importDirs));
-        for (auto& dir : _importDirs) {
-            dir.make_preferred();
+        std::vector<std::filesystem::path> newDirs;
+        std::vector<std::string> newStrDirs;
+        try {
+            newDirs.reserve(dirs.size());
+            newStrDirs.reserve(dirs.size());
+            for (const auto& dir : dirs) {
+                auto path = utils::utf8ToPath(dir);
+                if (path.empty()) {
+                    continue;
+                }
+                path.make_preferred();
+                newDirs.push_back(std::move(path));
+                newStrDirs.push_back(utils::pathToUtf8(newDirs.back()));
+            }
+        } catch (const std::bad_alloc&) {
+            if (_logger) {
+                _logger(this, Undefined, 0, "Failed to allocate memory for import directory", _loggerData);
+            }
+            return;
         }
-
-        _importStrDirs.clear();
-        _importStrDirs.reserve(_importDirs.size());
-        for (const auto& dir : _importDirs) {
-            _importStrDirs.emplace_back(dir.string());
-        }
+        _importDirs = std::move(newDirs);
+        _importStrDirs = std::move(newStrDirs);
     }
 
     [[nodiscard]] vm_import_callback_t getImporter(vm_data_t* data) const noexcept {

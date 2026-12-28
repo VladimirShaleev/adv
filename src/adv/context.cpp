@@ -29,7 +29,9 @@ adv_node_t* Context::root(const std::string& module) noexcept {
     return _main;
 }
 
-vm_string_h Context::rootModule() const noexcept { return _mainModule; }
+vm_string_h Context::rootModule() const noexcept {
+    return _mainModule;
+}
 
 const std::vector<adv_uint8_t>& Context::bytecode(const std::string& module) const noexcept {
     if (auto it = _imports.find(module); it != _imports.end()) {
@@ -91,8 +93,7 @@ void Context::setNodeTree(const std::filesystem::path& path, adv_node_t* root) {
     }
 }
 
-void Context::setBytecode(
-    const std::filesystem::path& path, std::vector<adv_uint8_t>&& bytecode, utils::Format format) noexcept {
+void Context::setBytecode(const std::filesystem::path& path, std::vector<adv_uint8_t>&& bytecode, utils::Format format) noexcept {
     const auto moduleName = utils::getModuleName(path);
     if (auto it = _imports.find(moduleName); it != _imports.end()) {
         it->second.bytecode = std::move(bytecode);
@@ -125,12 +126,7 @@ void ContextImpl::addMessage(
     const auto msgStr = message();
     const auto msgHandle = intern({msgStr.c_str(), msgStr.length()});
     _messages.emplace_back(
-        status,
-        applyStatusAndCheckIsError(status, warnAsError),
-        getString(msgHandle).data(),
-        getString(filename).data(),
-        line,
-        column);
+        status, applyStatusAndCheckIsError(status, warnAsError), getString(msgHandle).data(), getString(filename).data(), line, column);
 }
 
 void ContextImpl::getMessages(adv_uint32_t& messageCount, adv_message_t* messages) const noexcept {
@@ -221,12 +217,10 @@ const adv_node_t* adv_compilation_result_get_root_node(adv_compilation_result_t 
 }
 
 adv_scope_h adv_compilation_result_get_global_scope(adv_compilation_result_t compilation_result) {
-    return compilation_result ? compilation_result->as<adv::Context>()->symbolTable().getGlobalScope()
-                              : adv::Scope::Undefined;
+    return compilation_result ? compilation_result->as<adv::Context>()->symbolTable().getGlobalScope() : adv::Scope::Undefined;
 }
 
-adv_symbol_h
-adv_compilation_result_lookup_symbol(adv_compilation_result_t compilation_result, adv_scope_h scope, adv_utf8_t name) {
+adv_symbol_h adv_compilation_result_lookup_symbol(adv_compilation_result_t compilation_result, adv_scope_h scope, adv_utf8_t name) {
     if (compilation_result && scope != adv::Scope::Undefined && name) {
         if (auto str = compilation_result->as<adv::Context>()->findString(name)) {
             return compilation_result->as<adv::Context>()->symbolTable().lookup(scope, str.value());
@@ -263,13 +257,11 @@ const adv_scope_t* adv_compilation_result_get_scope(adv_compilation_result_t com
     return compilation_result ? compilation_result->as<adv::Context>()->symbolTable().getRawScope(scope) : nullptr;
 }
 
-const adv_symbol_t*
-adv_compilation_result_get_symbol(adv_compilation_result_t compilation_result, adv_symbol_h symbol) {
+const adv_symbol_t* adv_compilation_result_get_symbol(adv_compilation_result_t compilation_result, adv_symbol_h symbol) {
     return compilation_result ? compilation_result->as<adv::Context>()->symbolTable().getRawSymbol(symbol) : nullptr;
 }
 
-adv_utf8_t adv_compilation_result_get_string(
-    adv_compilation_result_t compilation_result, vm_string_h string, adv_uint32_t* length) {
+adv_utf8_t adv_compilation_result_get_string(adv_compilation_result_t compilation_result, vm_string_h string, adv_uint32_t* length) {
     if (compilation_result) {
         const auto view = compilation_result->as<adv::Context>()->getString(string);
         if (length) {

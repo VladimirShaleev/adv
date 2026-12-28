@@ -35,18 +35,29 @@ struct Source {
 
 class CompilationResult {
 public:
-    explicit CompilationResult(adv_compilation_result_t result) noexcept : _result(result) {}
+    explicit CompilationResult(adv_compilation_result_t result) noexcept : _result(result) {
+    }
 
-    CompilationResult(const CompilationResult& result) noexcept
-        : _result(adv_compilation_result_reference(result._result)) {}
+    CompilationResult(const CompilationResult& result) noexcept : _result(adv_compilation_result_reference(result._result)) {
+    }
 
-    CompilationResult(CompilationResult&& result) noexcept : _result(result._result) { result._result = nullptr; }
+    CompilationResult(CompilationResult&& result) noexcept : _result(result._result) {
+        result._result = nullptr;
+    }
 
-    ~CompilationResult() { adv_compilation_result_destroy(_result); }
+    ~CompilationResult() {
+        adv_compilation_result_destroy(_result);
+    }
 
-    [[nodiscard]] bool hasNotes() const noexcept { return !!adv_compilation_result_has_notes(_result); }
-    [[nodiscard]] bool hasWarnings() const noexcept { return !!adv_compilation_result_has_warnings(_result); }
-    [[nodiscard]] bool hasErrors() const noexcept { return !!adv_compilation_result_has_errors(_result); }
+    [[nodiscard]] bool hasNotes() const noexcept {
+        return !!adv_compilation_result_has_notes(_result);
+    }
+    [[nodiscard]] bool hasWarnings() const noexcept {
+        return !!adv_compilation_result_has_warnings(_result);
+    }
+    [[nodiscard]] bool hasErrors() const noexcept {
+        return !!adv_compilation_result_has_errors(_result);
+    }
     [[nodiscard]] ArrMessage getMessages() const {
         std::vector<adv_message_t> messages{};
         adv_uint32_t count{};
@@ -66,23 +77,40 @@ private:
 
 class Options {
 public:
-    Options() { check(adv_options_create(&_options)); }
+    Options() {
+        check(adv_options_create(&_options));
+    }
 
-    Options(const Options& options) noexcept : _options(adv_options_reference(options._options)) {}
+    Options(const Options& options) noexcept : _options(adv_options_reference(options._options)) {
+    }
 
-    Options(Options&& options) noexcept : _options(options._options) { options._options = nullptr; }
+    Options(Options&& options) noexcept : _options(options._options) {
+        options._options = nullptr;
+    }
 
-    ~Options() { adv_options_destroy(_options); }
+    ~Options() {
+        adv_options_destroy(_options);
+    }
 
-    [[nodiscard]] bool getWarningsAsErrors() const noexcept { return !!adv_options_get_warnings_as_errors(_options); }
+    [[nodiscard]] bool getWarningsAsErrors() const noexcept {
+        return !!adv_options_get_warnings_as_errors(_options);
+    }
 
-    void setWarningsAsErrors(bool enable) noexcept { adv_options_set_warnings_as_errors(_options, enable ? 1 : 0); }
+    void setWarningsAsErrors(bool enable) noexcept {
+        adv_options_set_warnings_as_errors(_options, enable ? 1 : 0);
+    }
 
-    [[nodiscard]] adv_format_t getOutputFormat() const noexcept { return adv_options_get_output_format(_options); }
+    [[nodiscard]] adv_format_t getOutputFormat() const noexcept {
+        return adv_options_get_output_format(_options);
+    }
 
-    void setOutputFormat(adv_format_t format) noexcept { adv_options_set_output_format(_options, format); }
+    void setOutputFormat(adv_format_t format) noexcept {
+        adv_options_set_output_format(_options, format);
+    }
 
-    [[nodiscard]] ImportCallback getImporter() const noexcept { return _importer; }
+    [[nodiscard]] ImportCallback getImporter() const noexcept {
+        return _importer;
+    }
 
     void setImporter(ImportCallback callback) {
         if (callback.isNull() || callback.isUndefined()) {
@@ -99,7 +127,9 @@ public:
         adv_options_set_release_import(_options, &Options::releaseImportCallbackT, this);
     }
 
-    [[nodiscard]] WriteCallback getWriter() const noexcept { return _writer; }
+    [[nodiscard]] WriteCallback getWriter() const noexcept {
+        return _writer;
+    }
 
     void setWriter(WriteCallback callback) {
         if (callback.isNull() || callback.isUndefined()) {
@@ -111,7 +141,9 @@ public:
         adv_options_set_writer(_options, &Options::writeCallback, this);
     }
 
-    [[nodiscard]] adv_options_t handle() noexcept { return _options; }
+    [[nodiscard]] adv_options_t handle() noexcept {
+        return _options;
+    }
 
 private:
     [[nodiscard]] static adv_source_t* importCallback(adv_utf8_t name, adv_uint32_t depth, adv_data_t data) {
@@ -147,8 +179,7 @@ private:
         switch (self.getOutputFormat()) {
         case ADV_FORMAT_BINARY: {
             val bytes = val::global("Uint8Array").new_(source->size);
-            bytes.call<void>(
-                "set", typed_memory_view(source->size, reinterpret_cast<const adv_uint8_t*>(source->data)));
+            bytes.call<void>("set", typed_memory_view(source->size, reinterpret_cast<const adv_uint8_t*>(source->data)));
             jsSource.data = Data(bytes);
             break;
         }
@@ -171,12 +202,15 @@ private:
 
 class Compiler {
 public:
-    Compiler() { check(adv_compiler_create(&_compiler)); }
+    Compiler() {
+        check(adv_compiler_create(&_compiler));
+    }
 
-    ~Compiler() { adv_compiler_destroy(_compiler); }
+    ~Compiler() {
+        adv_compiler_destroy(_compiler);
+    }
 
-    CompilationResult
-    compile(std::optional<String> file, std::optional<ArrSource> sources, std::optional<Options> options) {
+    CompilationResult compile(std::optional<String> file, std::optional<ArrSource> sources, std::optional<Options> options) {
         if (!file && !sources && !options) {
             throwError("TypeError", "No sources were specified for compilation");
         }
@@ -194,9 +228,7 @@ public:
                     strings.push_back(source["name"].as<std::string>());
                     buffers.push_back(readByteBuffer(source["data"]));
                     cSources.emplace_back(
-                        nullptr,
-                        (const adv_char_t*)buffers.back().data(),
-                        static_cast<adv_uint32_t>(buffers.back().size()));
+                        nullptr, (const adv_char_t*)buffers.back().data(), static_cast<adv_uint32_t>(buffers.back().size()));
                 }
                 for (size_t i = 0; i < cSources.size(); ++i) {
                     cSources[i].name = strings[i].c_str();
@@ -214,8 +246,8 @@ public:
             opts = options.value().handle();
         }
         adv_compilation_result_t result{};
-        const auto code = adv_compiler_compile(
-            _compiler, cFile, static_cast<adv_uint32_t>(cSources.size()), cSources.data(), opts, &result);
+        const auto code =
+            adv_compiler_compile(_compiler, cFile, static_cast<adv_uint32_t>(cSources.size()), cSources.data(), opts, &result);
         if (result == nullptr && code != ADV_RESULT_SUCCESS) {
             check(code);
         }
@@ -248,6 +280,7 @@ EMSCRIPTEN_BINDINGS(adv) {
         .value("W2005", ADV_STATUS_W2005)
         .value("W2006", ADV_STATUS_W2006)
         .value("W2007", ADV_STATUS_W2007)
+        .value("W2008", ADV_STATUS_W2008)
         .value("E3001", ADV_STATUS_E3001)
         .value("E3002", ADV_STATUS_E3002)
         .value("E3003", ADV_STATUS_E3003)

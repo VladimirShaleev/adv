@@ -43,6 +43,12 @@
 namespace fmt = std;
 #endif
 
+#if defined(_WIN32)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#endif
+
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #include <emscripten/bind.h>
@@ -323,34 +329,91 @@ inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
     return (dataOffset << ExportTypeBits) | VM_VALUE_TYPE_MAP;
 }
 
-UTILS_FORCE_INLINE void trim(std::string& s, char ch) {
-    auto start = s.find_first_not_of(ch);
-    if (start == std::string::npos) {
-        s.clear();
-        return;
+[[nodiscard]] UTILS_FORCE_INLINE std::filesystem::path utf8ToPath(std::string_view path) {
+#if defined(_WIN32)
+    if (path.empty()) {
+        return {};
     }
-    auto end = s.find_last_not_of(ch);
-    s = s.substr(start, end - start + 1);
+    const int wideLen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), static_cast<int>(path.size()), nullptr, 0);
+    if (wideLen <= 0) {
+        return {};
+    }
+    std::wstring wide(static_cast<size_t>(wideLen), L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), static_cast<int>(path.size()), wide.data(), wideLen);
+    return std::filesystem::path(std::move(wide));
+#else
+    const auto* u8Data = reinterpret_cast<const char8_t*>(path.data());
+    return std::filesystem::path(std::u8string_view(u8Data, path.size()));
+#endif
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE std::string pathToUtf8(const std::filesystem::path& path) {
+    if (path.empty()) {
+        return {};
+    }
+#if defined(_WIN32)
+    const std::wstring& wide = path.native();
+    const int utf8Len =
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    if (utf8Len <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<size_t>(utf8Len), '\0');
+    const int written = WideCharToMultiByte(
+        CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), utf8.data(), utf8Len, nullptr, nullptr);
+    if (written <= 0) {
+        return {};
+    }
+    return utf8;
+#else
+    const auto u8 = path.u8string();
+    return std::string(u8.begin(), u8.end());
+#endif
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE bool isModuleNameChar(unsigned char ch) noexcept {
+    return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || (ch == '_');
+}
+
+[[nodiscard]] UTILS_FORCE_INLINE bool isValidModuleName(std::string_view name) noexcept {
+    if (name.empty()) {
+        return false;
+    }
+    for (unsigned char ch : name) {
+        if (!isModuleNameChar(ch)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 [[nodiscard]] UTILS_FORCE_INLINE std::string getModuleName(const std::filesystem::path& filename) {
-    const auto filenameStr = filename.filename().replace_extension().string();
-    if (filenameStr.empty()) {
-        return filenameStr;
+    if (filename.empty()) {
+        return {};
     }
-    std::string name;
-    name.reserve(filenameStr.length());
-    char prevCh = '\0';
-    for (const char ch : filenameStr) {
-        if (std::isalnum(ch)) {
-            name.push_back(std::tolower(ch));
-        } else if (prevCh != '_') {
-            name.push_back('_');
+    const std::string stemUtf8 = pathToUtf8(filename.stem());
+    if (stemUtf8.empty()) {
+        return {};
+    }
+    std::string out;
+    out.reserve(stemUtf8.size());
+    bool prevUnderscore = true;
+    for (unsigned char ch : stemUtf8) {
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = static_cast<unsigned char>(ch - 'A' + 'a');
         }
-        prevCh = name.back();
+        if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+            out.push_back(static_cast<char>(ch));
+            prevUnderscore = false;
+        } else if (!prevUnderscore) {
+            out.push_back('_');
+            prevUnderscore = true;
+        }
     }
-    trim(name, '_');
-    return name;
+    while (!out.empty() && out.back() == '_') {
+        out.pop_back();
+    }
+    return out;
 }
 
 [[nodiscard]] UTILS_FORCE_INLINE std::filesystem::path matchFile(const std::filesystem::path& file) {

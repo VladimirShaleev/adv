@@ -19,15 +19,16 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_W2003) {
         str = fmt::format("Implicit conversion from '{}' to '{}' in binary operation may lose precision", args...);
     } else if constexpr (Status == ADV_STATUS_W2004) {
-        str = fmt::format(
-            "Implicit conversion from '{}' to '{}' for argument '{}' in call to '{}' may lose precision", args...);
+        str = fmt::format("Implicit conversion from '{}' to '{}' for argument '{}' in call to '{}' may lose precision", args...);
     } else if constexpr (Status == ADV_STATUS_W2005) {
         str = fmt::format("Implicit conversion from '{}' to '{}' in assignment may lose precision", args...);
     } else if constexpr (Status == ADV_STATUS_W2006) {
-        str = fmt::format(
-            "Implicit conversion from '{}' to '{}' in variable '{}' initialization may lose precision", args...);
+        str = fmt::format("Implicit conversion from '{}' to '{}' in variable '{}' initialization may lose precision", args...);
     } else if constexpr (Status == ADV_STATUS_W2007) {
         str = fmt::format("Implicit conversion from '{}' to '{}' in array bound operation may lose precision", args...);
+    } else if constexpr (Status == ADV_STATUS_W2008) {
+        str =
+            fmt::format("The compiled module '{}' contains a different module name '{}'; the name from the loader will be used.", args...);
     } else if constexpr (Status == ADV_STATUS_E3001) {
         if constexpr (sizeof...(args) > 0) {
             str = fmt::format("Syntax error '{}'", args...);
@@ -61,8 +62,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3014) {
         str = fmt::format("Non-void function '{}' must return a value", args...);
     } else if constexpr (Status == ADV_STATUS_E3015) {
-        str =
-            fmt::format("Cannot convert return expression of type '{}' to return type '{}' in function '{}'", args...);
+        str = fmt::format("Cannot convert return expression of type '{}' to return type '{}' in function '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3016) {
         str = fmt::format("Parameter '{}' must have an explicit type annotation", args...);
     } else if constexpr (Status == ADV_STATUS_E3017) {
@@ -78,13 +78,11 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3022) {
         str = fmt::format("Function '{}' expects {} argument(s), but {} were provided", args...);
     } else if constexpr (Status == ADV_STATUS_E3023) {
-        str =
-            fmt::format("Cannot convert argument '{}' from type '{}' to parameter type '{}' in call to '{}'", args...);
+        str = fmt::format("Cannot convert argument '{}' from type '{}' to parameter type '{}' in call to '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3024) {
         str = fmt::format("Cannot assign value of type '{}' to target of type '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3025) {
-        str = fmt::format(
-            "Variable declaration '{}' must have either an explicit type annotation or an initializer", args...);
+        str = fmt::format("Variable declaration '{}' must have either an explicit type annotation or an initializer", args...);
     } else if constexpr (Status == ADV_STATUS_E3026) {
         str = fmt::format("Unknown type '{}' in declaration of variable '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3027) {
@@ -94,8 +92,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3029) {
         str = fmt::format("Bitwise NOT ('~') requires 'int' operand, but the actual type is '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3030) {
-        str = fmt::format(
-            "Unary minus requires numeric operand ('int' or 'float'), but the actual type is '{}'", args...);
+        str = fmt::format("Unary minus requires numeric operand ('int' or 'float'), but the actual type is '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3031) {
         str = fmt::format("Logical operations require 'bool', but the types '{}' and '{}' are actually used", args...);
     } else if constexpr (Status == ADV_STATUS_E3032) {
@@ -107,8 +104,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3035) {
         str = fmt::format("Return statement is not allowed outside of a function body");
     } else if constexpr (Status == ADV_STATUS_E3036) {
-        str =
-            fmt::format("Condition in 'while' statement must evaluate to 'bool', but the actual type is '{}'", args...);
+        str = fmt::format("Condition in 'while' statement must evaluate to 'bool', but the actual type is '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3037) {
         str = fmt::format("Cannot resolve import file '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3038) {

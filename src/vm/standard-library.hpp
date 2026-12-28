@@ -21,7 +21,7 @@ public:
         (void)native.registerFunc("round", unaryFloat<[](float x) { return std::round(x); }>);
         (void)native.registerFunc("trunc", unaryFloat<[](float x) { return std::trunc(x); }>);
         (void)native.registerFunc("isinf", floatPredicate<[](float x) { return std::isinf(x); }>);
-        (void)native.registerFunc("isnan", floatPredicate<[](float x) { return std::isnan(x); }>);
+        (void)native.registerFunc("isnan", floatPredicate<[](float x) { return canonicalizeFloatBits(x) == CanonicalQNaNBits; }>);
         (void)native.registerFunc("modf", nativeModf);
         (void)native.registerFunc("frexp", nativeFrexp);
         (void)native.registerFunc("ldexp", nativeLdexp);

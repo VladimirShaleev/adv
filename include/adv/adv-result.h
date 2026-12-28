@@ -51,6 +51,7 @@ typedef enum
     ADV_STATUS_W2005       = 2005, /**< Implicit conversion in assignment may lose precision. */
     ADV_STATUS_W2006       = 2006, /**< Implicit conversion in variable initialization may lose precision. */
     ADV_STATUS_W2007       = 2007, /**< Implicit conversion in an array bound operation may lose precision. */
+    ADV_STATUS_W2008       = 2008, /**< The compiled module stores a different module name. */
     ADV_STATUS_E3001       = 3001, /**< Syntax error. */
     ADV_STATUS_E3002       = 3002, /**< Unknown error. */
     ADV_STATUS_E3003       = 3003, /**< String closing character not found. */
@@ -119,7 +120,7 @@ typedef enum
     ADV_STATUS_E3066       = 3066, /**< The unary operation is supported only for primitive types. */
     ADV_STATUS_E3067       = 3067, /**< The await operator requires a future value. */
     ADV_STATUS_E3068       = 3068, /**< Native functions cannot be started as coroutines. */
-    ADV_STATUS_COUNT_ENUMS = 77, /**< Count of constants in the enumeration. */
+    ADV_STATUS_COUNT_ENUMS = 78, /**< Count of constants in the enumeration. */
     ADV_STATUS_MAX_ENUM    = 0x7FFFFFFF /**< Max value of enum (not used) */
 } adv_status_t;
 
