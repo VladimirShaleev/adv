@@ -997,5 +997,6 @@ namespace embind {
 #include "pool.hpp"
 #include "string-pool.hpp"
 #include "translator.hpp"
+#include "unicode.hpp"
 
 #endif // UTILS_UTILS_HPP

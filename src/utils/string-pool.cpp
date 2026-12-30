@@ -43,6 +43,11 @@ struct StringPool::Impl {
             return findedStr.value();
         }
 
+        const auto utf8Result = utf8Parse(str.data(), str.length(), false);
+        if (utf8Result.error != Utf8Error::None) {
+            return {0};
+        }
+
         const auto newOffset = bufferSize;
         if (newOffset + str.length() + 1 > buffer.size()) {
             resize(std::max(buffer.size() * 2, newOffset + str.length() + 1));
@@ -55,7 +60,8 @@ struct StringPool::Impl {
         if (newSlotIndex >= slots.size()) {
             slots.resize(slots.size() * 2);
         }
-        slots[newSlotIndex] = {(uint32_t)newOffset, static_cast<uint32_t>(str.length())};
+        const auto codePoints = utf8Result.isAscii ? 0 : static_cast<uint32_t>(utf8Result.codePoints);
+        slots[newSlotIndex] = {(uint32_t)newOffset, static_cast<uint32_t>(str.length()), codePoints};
 
         hashTable[bucket] = newSlotIndex;
         return {(uint32_t)newSlotIndex};
@@ -84,6 +90,15 @@ struct StringPool::Impl {
         }
 
         return std::make_pair(std::nullopt, bucket);
+    }
+
+    Info info(vm_string_h str) const noexcept {
+        if (str.handle < slotCount) {
+            const auto& slot = slots[str.handle];
+            const auto isAscii = slot.codePoints == 0;
+            return Info{.isAscii = isAscii, .codePoints = isAscii ? slot.length : slot.codePoints};
+        }
+        return Info{.isAscii = true};
     }
 
     size_t memoryUsed() const noexcept {
@@ -125,6 +140,7 @@ struct StringPool::Impl {
     struct Slot {
         uint32_t offset;
         uint32_t length;
+        uint32_t codePoints;
     };
 
     std::vector<char> buffer;
@@ -153,6 +169,10 @@ std::string_view StringPool::get(vm_string_h str) const noexcept {
 std::optional<vm_string_h> StringPool::find(std::string_view str) const noexcept {
     const auto [result, _] = _impl->find(str);
     return result;
+}
+
+StringPool::Info StringPool::info(vm_string_h str) const noexcept {
+    return _impl->info(str);
 }
 
 vm_string_h StringPool::insert(std::string_view str) {
