@@ -65,9 +65,6 @@ concept IsHandle = requires(std::decay_t<H> handle) {
     requires std::integral<std::remove_cvref_t<decltype(handle.handle)>>;
 };
 
-template <typename T>
-concept IsCollectionHandle = IsHandle<T> && !std::same_as<std::remove_cvref_t<T>, vm_string_h>;
-
 struct UndefinedType {
     template <IsHandle H>
     [[nodiscard]] UTILS_FORCE_INLINE constexpr operator H() const noexcept {
@@ -233,38 +230,12 @@ inline constexpr vm_uint32_t NegZeroBits = 0x80000000u;
     return std::bit_cast<vm_float32_t>(canonicalizeFloatBits(value));
 }
 
-UTILS_FORCE_INLINE bool operator==(const vm_value_t& lhs, const vm_value_t& rhs) noexcept {
-    // clang-format off
-    return lhs.type == rhs.type ? acceptValue(lhs, rhs, visitor{
-        [](auto a, auto b) { return a == b; },
-        [](vm_float32_t a, vm_float32_t b) {
-            const auto aBits = canonicalizeFloatBits(a);
-            const auto bBits = canonicalizeFloatBits(b);
-            return (aBits == CanonicalQNaNBits && bBits == CanonicalQNaNBits) || (a == b);
-        }
-    }) : false;
-    // clang-format on
-}
-
 namespace std {
 
 template <IsHandle H>
 struct hash<H> {
     [[nodiscard]] UTILS_FORCE_INLINE constexpr size_t operator()(H handle) const noexcept {
         return std::hash<decltype(handle.handle)>{}(handle.handle);
-    }
-};
-
-template <>
-struct hash<vm_value_t> {
-    [[nodiscard]] UTILS_FORCE_INLINE size_t operator()(const vm_value_t& value) const noexcept {
-        // clang-format off
-        return acceptValue(value, visitor{ 
-            [](auto value) { return std::hash<decltype(value)>{}(value); },
-            [](vm_float32_t value) { return std::hash<vm_uint32_t>{}(canonicalizeFloatBits(value)); },
-            [](std::monostate) { return size_t{0}; }
-        });
-        // clang-format on
     }
 };
 
@@ -298,7 +269,7 @@ inline constexpr std::string_view BuiltinNewMap = "__builtin_new_map";
 }
 
 [[nodiscard]] constexpr bool isCollection(vm_value_type_t type) noexcept {
-    return type >= utils::PrimitiveCount && type < VM_VALUE_TYPE_COUNT_ENUMS;
+    return type >= VM_VALUE_TYPE_STRING && type < VM_VALUE_TYPE_COUNT_ENUMS;
 }
 
 [[nodiscard]] constexpr vm_uint32_t exportTypeBase(vm_uint32_t type) noexcept {

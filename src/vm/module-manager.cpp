@@ -63,7 +63,7 @@ ModuleManager::ModuleManager(Cache& cache) noexcept : _cache(cache) {
 }
 
 bool ModuleManager::hasModule(std::string_view moduleName) const noexcept {
-    if (auto str = _cache.pool.find(moduleName)) {
+    if (auto str = _cache.find(moduleName)) {
         return _modules.contains(str.value());
     }
     return false;
@@ -133,7 +133,7 @@ std::pair<vm_script_h, bool> ModuleManager::loadScript(std::span<const vm_char_t
     if (moduleName.empty()) {
         return {Undefined, false};
     }
-    const auto key = _cache.pool.insert(moduleName);
+    const auto key = _cache.intern(moduleName);
     if (auto [script, loadedModule] = _modules.find(key); loadedModule) {
         const auto oldChecksum = _modules.get(script)->checksum();
         const auto newChecksum = utils::read<vm_script_header_t>(bytecode).checksum;

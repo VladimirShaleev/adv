@@ -118,7 +118,9 @@ const vm_uint8_t& GarbageCollector::iteration() const noexcept {
 vm_uint64_t GarbageCollector::collectionBytes(const Collection& collection) noexcept {
     return std::visit([](const auto& data) -> vm_uint64_t {
         using Data = std::decay_t<decltype(data)>;
-        if constexpr (CollectionManager::isLinear<Data>()) {
+        if constexpr (CollectionManager::isString<Data>()) {
+            return static_cast<vm_uint64_t>(data.str.length());
+        } else if constexpr (CollectionManager::isLinear<Data>()) {
             return static_cast<vm_uint64_t>(data.capacity()) * sizeof(vm_uint32_t);
         } else {
             return static_cast<vm_uint64_t>(data.size()) * (sizeof(typename Data::value_type) + sizeof(void*)) +
@@ -168,7 +170,7 @@ bool GarbageCollector::mark() noexcept {
                                 enqueue(CollectionManager::valueFromRaw(type, data[slot]));
                             }
                         }
-                    } else {
+                    } else if constexpr (!CollectionManager::isString<Data>()) {
                         for (const auto& [_, values] : data) {
                             for (size_t m = 0; m < managedIndices.size(); ++m) {
                                 const auto managedIndex = ItemInfoManager::managedIndex(managedIndices, m);
@@ -230,6 +232,9 @@ void GarbageCollector::advance() {
 
 void GarbageCollector::enqueue(const vm_value_t& value) {
     if (!utils::isCollection(value.type)) {
+        return;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING && Cache::isInterned(value.str)) {
         return;
     }
     const auto handle = CollectionManager::handleFromCollection(value);

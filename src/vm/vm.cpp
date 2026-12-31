@@ -18,14 +18,7 @@ public:
     VM()
         : _moduleManager(_cache), _globalManager(_cache), _nativeManager(_cache), _collectionManager(_cache),
           _garbageCollector(_globalManager, _collectionManager, _threads, _threadHandles) {
-        _cache.strTrue = _cache.pool.insert("true");
-        _cache.strFalse = _cache.pool.insert("false");
-        _cache.strNan = _cache.pool.insert("nan");
-        _cache.strInf = _cache.pool.insert("inf");
-        _cache.strNegInf = _cache.pool.insert("-inf");
-        for (size_t i = 0; i < _cache.strInts.size(); ++i) {
-            _cache.strInts[i] = _cache.pool.insert(std::to_string(i));
-        }
+        _cache.init();
         _collectionManager.registerBuiltins(_nativeManager);
         StandardLibrary<VM>::registerNatives(_nativeManager);
     }
@@ -153,19 +146,16 @@ public:
     }
 
     [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept {
-        return _cache.pool[str];
+        return _collectionManager.getString(str);
     }
 
     [[nodiscard]] vm_string_h internString(vm_utf8_t str) noexcept {
-        return _cache.pool.insert(str);
+        return _cache.intern(str);
     }
 
     [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
         if (utils::isCollection(collection.type)) {
             return _collectionManager.contains(CollectionManager::handleFromCollection(collection), key);
-        }
-        if (collection.type == VM_VALUE_TYPE_STRING) {
-            return _collectionManager.contains(collection.str, key);
         }
         return false;
     }
@@ -175,13 +165,7 @@ public:
     }
 
     [[nodiscard]] vm_uint32_t collectionLength(const vm_value_t& collection) const noexcept {
-        if (utils::isCollection(collection.type)) {
-            return _collectionManager.length(CollectionManager::handleFromCollection(collection));
-        }
-        if (collection.type == VM_VALUE_TYPE_STRING) {
-            return static_cast<vm_uint32_t>(getString(collection.str).length());
-        }
-        return 0;
+        return _collectionManager.length(collection);
     }
 
     void collectionClear(const vm_value_t& collection) noexcept {
@@ -216,9 +200,6 @@ public:
                 return 0;
             }
             return itemSize;
-        }
-        if (collection.type == VM_VALUE_TYPE_STRING) {
-            return _collectionManager.get(collection.str, key, item) ? 1 : 0;
         }
         return 0;
     }
@@ -612,7 +593,7 @@ private:
             }
             case VM_OPCODE_PUSH_STRING_FROM_DATA: {
                 const auto view = utils::readString(text, thread->instructionPos, data);
-                const auto str = _cache.pool.insert(view);
+                const auto str = _cache.intern(view);
                 module->modifyOpcode(thread->instructionPos - 5, VM_OPCODE_PUSH_STRING, str.handle);
                 push(thread, valueFrom(vm_string_h{str}), log);
                 break;
@@ -1090,11 +1071,11 @@ private:
         vm_value_t result;
         if constexpr (Op::isUnary) {
             const auto a = pop(thread, log);
-            result = Op::op(a, _cache.pool);
+            result = Op::op(a, _collectionManager);
         } else {
             const auto b = pop(thread, log);
             const auto a = pop(thread, log);
-            result = Op::op(a, b, _cache.pool);
+            result = Op::op(a, b, _collectionManager);
         }
         if (result.type == VM_VALUE_TYPE_UNKNOWN) {
             log("The operation cannot be performed because the operand types do not match");

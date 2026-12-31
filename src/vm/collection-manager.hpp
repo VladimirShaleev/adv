@@ -20,7 +20,7 @@ public:
         size_t managedCount = 0;
         for (size_t i = 0; i < values.size(); ++i) {
             types[i] = static_cast<char>(values[i].type);
-            if (values[i].type >= utils::PrimitiveCount) {
+            if (utils::isCollection(values[i].type)) {
                 managed[managedCount++] = static_cast<char>(i + 1);
             }
         }
@@ -53,9 +53,32 @@ private:
     utils::StringPool _types;
 };
 
+class CollectionManager;
+
+struct ValueHash {
+    ValueHash() noexcept = default;
+    explicit ValueHash(CollectionManager* manager) noexcept;
+    std::size_t operator()(const vm_value_t& value) const noexcept;
+    CollectionManager* manager{};
+};
+
+struct ValueEqual {
+    ValueEqual() noexcept = default;
+    explicit ValueEqual(CollectionManager* manager) noexcept;
+    bool operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
+    CollectionManager* manager{};
+};
+
 struct Collection {
     struct Handle {
         vm_uint32_t handle;
+    };
+
+    struct String {
+        std::string str;
+        vm_uint32_t codePoints{};
+        vm_uint32_t hash{};
+        bool isAscii{};
     };
 
     struct Mono : std::vector<vm_uint32_t> {};
@@ -64,7 +87,7 @@ struct Collection {
     using Page = std::array<vm_uint32_t, N>;
 
     template <size_t N>
-    using MapN = std::unordered_map<vm_value_t, Page<N>>;
+    using MapN = std::unordered_map<vm_value_t, Page<N>, ValueHash, ValueEqual>;
     using Map16 = MapN<16>;
     using Map32 = MapN<32>;
     using Map64 = MapN<64>;
@@ -76,7 +99,7 @@ struct Collection {
     vm_string_h itemTypes{};
     vm_string_h managedIndices{};
     vm_uint8_t gcIteration{};
-    std::variant<Mono, Vector, Map16, Map32, Map64, Map128, Map256> data;
+    std::variant<String, Mono, Vector, Map16, Map32, Map64, Map128, Map256> data;
 };
 
 using CollectionPool = utils::Pool<Collection>;
@@ -89,13 +112,10 @@ public:
 
     [[nodiscard]] bool isValidHandle(Collection::Handle handle) const noexcept;
     [[nodiscard]] bool contains(Collection::Handle handle, const vm_value_t& key) noexcept;
-    [[nodiscard]] bool contains(vm_string_h str, const vm_value_t& key) const noexcept;
     [[nodiscard]] bool remove(Collection::Handle handle, const vm_value_t& key) noexcept;
-    [[nodiscard]] vm_sint32_t length(Collection::Handle handle) const noexcept;
-    [[nodiscard]] vm_sint32_t length(vm_string_h str) const noexcept;
+    [[nodiscard]] vm_sint32_t length(const vm_value_t& value) const noexcept;
     void clear(Collection::Handle handle) noexcept;
     [[nodiscard]] Collection::Handle copy(Collection::Handle handle) noexcept;
-    [[nodiscard]] bool get(vm_string_h str, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
     [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
     [[nodiscard]] vm_data_t arrayData(vm_array_h handle, vm_uint32_t* sizeBytes) noexcept;
@@ -105,14 +125,19 @@ public:
     [[nodiscard]] vm_sint32_t arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
     [[nodiscard]] vm_uint32_t copyKeys(vm_map_h map, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
     [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
+    [[nodiscard]] vm_string_h newString(std::string_view str) noexcept;
+    [[nodiscard]] vm_string_h newString(std::string_view str, bool isAscii, vm_uint32_t codePoints) noexcept;
+    [[nodiscard]] vm_string_h newString(std::string_view str, vm_uint32_t hash, bool isAscii, vm_uint32_t codePoints) noexcept;
     [[nodiscard]] vm_future_h newFuture() noexcept;
     [[nodiscard]] vm_mono_h newMono(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
     [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
 
-    CollectionPool& collections() noexcept;
-    ItemInfoManager& itemInfoManager() noexcept;
+    [[nodiscard]] std::string_view getString(vm_string_h handle) const noexcept;
+    [[nodiscard]] std::pair<std::string_view, utils::StringPool::Info> getStringWithInfo(vm_string_h handle) const noexcept;
+    [[nodiscard]] CollectionPool& collections() noexcept;
+    [[nodiscard]] ItemInfoManager& itemInfoManager() noexcept;
     void setGcIteration(vm_uint8_t gcIteration) noexcept;
 
     [[nodiscard]] size_t memoryUsed() const noexcept;
@@ -123,6 +148,15 @@ public:
 
     [[nodiscard]] static Collection::Handle handleFromCollection(const vm_value_t& value) noexcept;
     [[nodiscard]] static vm_value_t valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept;
+
+    [[nodiscard]] Cache& cache() noexcept {
+        return _cache;
+    }
+
+    template <typename T>
+    [[nodiscard]] consteval static bool isString() noexcept {
+        return std::is_same_v<T, Collection::String>;
+    }
 
     template <typename T>
     [[nodiscard]] consteval static bool isLinear() noexcept {

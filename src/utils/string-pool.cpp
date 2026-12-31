@@ -12,7 +12,7 @@ struct StringPool::Impl {
 
         slots.resize(slotCapacity);
         slotCount = 1;
-        slots[0] = {0, 0};
+        slots[0] = {0, 0, 0, 0};
 
         hashTable.resize(hashTableCapacity, EmptySlot);
     }
@@ -38,7 +38,7 @@ struct StringPool::Impl {
             growHash();
         }
 
-        const auto [findedStr, bucket] = find(str);
+        const auto [findedStr, bucket, hash] = find(str);
         if (findedStr) {
             return findedStr.value();
         }
@@ -61,15 +61,15 @@ struct StringPool::Impl {
             slots.resize(slots.size() * 2);
         }
         const auto codePoints = utf8Result.isAscii ? 0 : static_cast<uint32_t>(utf8Result.codePoints);
-        slots[newSlotIndex] = {(uint32_t)newOffset, static_cast<uint32_t>(str.length()), codePoints};
+        slots[newSlotIndex] = {(uint32_t)newOffset, static_cast<uint32_t>(str.length()), codePoints, hash};
 
         hashTable[bucket] = newSlotIndex;
         return {(uint32_t)newSlotIndex};
     }
 
-    std::pair<std::optional<vm_string_h>, size_t> find(std::string_view str) const noexcept {
+    std::tuple<std::optional<vm_string_h>, size_t, uint32_t> find(std::string_view str) const noexcept {
         if (str.empty()) {
-            return std::make_pair(std::make_optional(vm_string_h{0}), 0);
+            return std::make_tuple(std::make_optional(vm_string_h{0}), 0, 0);
         }
 
         const auto hash = hashFnv1a(str);
@@ -82,23 +82,23 @@ struct StringPool::Impl {
 
             if (slot.length == str.length()) {
                 if (std::memcmp(&buffer[slot.offset], str.data(), str.length()) == 0) {
-                    return std::make_pair(std::make_optional(vm_string_h{slotIndex}), bucket);
+                    return std::make_tuple(std::make_optional(vm_string_h{slotIndex}), bucket, hash);
                 }
             }
 
             bucket = (bucket + 1) % hashTable.size();
         }
 
-        return std::make_pair(std::nullopt, bucket);
+        return std::make_tuple(std::nullopt, bucket, hash);
     }
 
     Info info(vm_string_h str) const noexcept {
         if (str.handle < slotCount) {
             const auto& slot = slots[str.handle];
             const auto isAscii = slot.codePoints == 0;
-            return Info{.isAscii = isAscii, .codePoints = isAscii ? slot.length : slot.codePoints};
+            return Info{.isAscii = isAscii, .codePoints = isAscii ? slot.length : slot.codePoints, .hash = slot.hash};
         }
-        return Info{.isAscii = true};
+        return Info{.isAscii = true, .codePoints = 0, .hash = 0};
     }
 
     size_t memoryUsed() const noexcept {
@@ -141,6 +141,7 @@ struct StringPool::Impl {
         uint32_t offset;
         uint32_t length;
         uint32_t codePoints;
+        uint32_t hash;
     };
 
     std::vector<char> buffer;
@@ -167,8 +168,13 @@ std::string_view StringPool::get(vm_string_h str) const noexcept {
 }
 
 std::optional<vm_string_h> StringPool::find(std::string_view str) const noexcept {
-    const auto [result, _] = _impl->find(str);
+    const auto [result, _, __] = _impl->find(str);
     return result;
+}
+
+std::pair<std::optional<vm_string_h>, uint32_t> StringPool::findAndHash(std::string_view str) const noexcept {
+    const auto [result, _, hash] = _impl->find(str);
+    return std::make_pair(result, hash);
 }
 
 StringPool::Info StringPool::info(vm_string_h str) const noexcept {
