@@ -107,7 +107,7 @@ typedef enum
     ADV_STATUS_E3053       = 3053, /**< Map key type does not match the map declaration. */
     ADV_STATUS_E3054       = 3054, /**< Collection length requires an array or map value. */
     ADV_STATUS_E3055       = 3055, /**< Collection contains requires an array or map value. */
-    ADV_STATUS_E3056       = 3056, /**< Array contains expects an integer index. */
+    ADV_STATUS_E3056       = 3056, /**< Array contains item type does not match the element type. */
     ADV_STATUS_E3057       = 3057, /**< Collection remove requires an array or map value. */
     ADV_STATUS_E3058       = 3058, /**< Collection copy requires an array or map value. */
     ADV_STATUS_E3059       = 3059, /**< Collection clear requires an array or map value. */

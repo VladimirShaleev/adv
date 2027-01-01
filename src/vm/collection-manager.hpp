@@ -120,13 +120,13 @@ public:
     void registerBuiltins(NativeManager& nativeManager) noexcept;
 
     // clang-format off
-    [[nodiscard]]        bool contains(const vm_value_t& value, const vm_value_t& key) noexcept;
+    [[nodiscard]]        bool contains(const vm_value_t& value, const vm_value_t* key, vm_uint16_t keySlots) noexcept;
     [[nodiscard]]        bool remove(const vm_value_t& value, const vm_value_t& key) noexcept;
     [[nodiscard]] vm_sint32_t length(const vm_value_t& value) const noexcept;
                          void clear(const vm_value_t& value) noexcept;
     [[nodiscard]]  vm_value_t copy(const vm_value_t& value) noexcept;
     [[nodiscard]] vm_uint16_t get(const vm_value_t& value, const vm_value_t& key, vm_value_t* dest, vm_uint16_t itemSlots) noexcept;
-    [[nodiscard]]        bool set(const vm_value_t& value, const vm_value_t& key, const vm_value_t* src, vm_uint16_t itemSlots) noexcept;
+    [[nodiscard]] vm_uint16_t set(const vm_value_t& value, const vm_value_t& key, const vm_value_t* src, vm_uint16_t itemSlots) noexcept;
     [[nodiscard]]   vm_data_t arrayData(const vm_value_t& value, vm_uint32_t* sizeBytes) noexcept;
     [[nodiscard]]  vm_value_t arraySlice(const vm_value_t& value, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept;
     [[nodiscard]]        bool arraySort(const vm_value_t& value) noexcept;
@@ -179,6 +179,8 @@ public:
     }
 
 private:
+    static std::pair<vm_uint16_t, vm_uint16_t>
+    builtinCollectionContainsSlots(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionRemove(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionLength(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);

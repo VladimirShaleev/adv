@@ -539,11 +539,12 @@ void Analyzer::resolveTypes() {
                     return;
                 }
                 if (collectionType->kind == ADV_SYMBOL_KIND_ARRAY) {
-                    if (rightType != symbolTable.lookup(VM_VALUE_TYPE_INT)) {
+                    const auto expectedType = isRemove ? symbolTable.lookup(VM_VALUE_TYPE_INT) : collectionType->type;
+                    if (rightType != expectedType) {
                         if (isRemove) {
                             ctx.log<ADV_STATUS_E3051>(options, node->binary_expr.right->location, rightType);
                         } else {
-                            ctx.log<ADV_STATUS_E3056>(options, node->binary_expr.right->location, rightType);
+                            ctx.log<ADV_STATUS_E3056>(options, node->binary_expr.right->location, expectedType, rightType);
                         }
                         return;
                     }

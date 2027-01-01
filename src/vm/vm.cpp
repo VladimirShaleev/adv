@@ -1217,8 +1217,8 @@ vm_string_h vm_intern_string(vm_t vm, vm_utf8_t string) {
     return vm ? vm->as<vm::VM>()->internString(string) : Undefined;
 }
 
-vm_bool_t vm_value_collection_contains(vm_t vm, const vm_value_t* collection, const vm_value_t* key) {
-    return vm && collection && key ? vm->as<vm::VM>()->collections().contains(*collection, *key) : false;
+vm_bool_t vm_value_collection_contains(vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_uint16_t key_slots) {
+    return vm && collection && key ? vm->as<vm::VM>()->collections().contains(*collection, key, key_slots) : false;
 }
 
 vm_bool_t vm_value_collection_remove(vm_t vm, const vm_value_t* collection, const vm_value_t* key) {

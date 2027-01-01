@@ -437,6 +437,19 @@ struct CodeGenVisitor {
         }
     }
     void visit(adv_node_t* node, Tag<ADV_NODE_BINARY_EXPR>) {
+        if (node->binary_expr.op == Parser::token::CONTAINS) {
+            const auto collectionType = ctx.symbolTable().getSymbol(node->binary_expr.left->resolved_type);
+            if (collectionType->kind == ADV_SYMBOL_KIND_ARRAY) {
+                emitCallArgument(node->binary_expr.right);
+                acceptNode(node->binary_expr.left);
+            } else {
+                acceptNode(node->binary_expr.left);
+                acceptNode(node->binary_expr.right);
+            }
+            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
+            code.emitString(ctx.intern(utils::BuiltinCollectionContains));
+            return;
+        }
         if (node->binary_expr.op == Parser::token::LOWERBOUND || node->binary_expr.op == Parser::token::UPPERBOUND) {
             emitCallArgument(node->binary_expr.right);
             acceptNode(node->binary_expr.left);
@@ -521,10 +534,6 @@ struct CodeGenVisitor {
             break;
         case Parser::token::LSHR:
             code.emitByte(VM_OPCODE_LOGIC_SHIFT_RIGHT);
-            break;
-        case Parser::token::CONTAINS:
-            code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);
-            code.emitString(ctx.intern(utils::BuiltinCollectionContains));
             break;
         case Parser::token::REMOVE:
             code.emitByte(VM_OPCODE_CALL_NATIVE_BY_NAME);

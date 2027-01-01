@@ -3,7 +3,7 @@
 namespace vm {
 
 NativeManager::NativeManager(Cache& cache) noexcept : _cache(cache) {
-    addNative(Undefined, utils::BuiltinCollectionContains, 2, 1);
+    addNative(Undefined, utils::BuiltinCollectionContains, 1, 1);
     addNative(Undefined, utils::BuiltinCollectionRemove, 2, 1);
     addNative(Undefined, utils::BuiltinCollectionLength, 1, 1);
     addNative(Undefined, utils::BuiltinCollectionCopy, 1, 1);

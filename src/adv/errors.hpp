@@ -148,7 +148,7 @@ inline std::string err(Args&&... args) {
     } else if constexpr (Status == ADV_STATUS_E3055) {
         str = fmt::format("The 'contains' operator requires an array or map value, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3056) {
-        str = fmt::format("Array 'contains' requires an integer index, got '{}'", args...);
+        str = fmt::format("Array 'contains' requires an item of type '{}', got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3057) {
         str = fmt::format("The 'remove' operator requires an array or map value, got '{}'", args...);
     } else if constexpr (Status == ADV_STATUS_E3058) {

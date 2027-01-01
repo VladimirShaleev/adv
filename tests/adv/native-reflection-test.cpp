@@ -283,22 +283,22 @@ TEST(VM, RunsCollectionBuiltins) {
                                   "var items: array int;\n"
                                   "items set 1 of 22;\n"
                                   "verifyBool(items contains 0);\n"
+                                  "verifyBool(items contains 22);\n"
                                   "verifyBool(items contains 1);\n"
-                                  "verifyBool(items contains 2);\n"
                                   "verifyInt(items get 0);\n"
                                   "items set 0 of 11;\n"
                                   "verifyInt(items get 0);\n"
                                   "var valuesCopy = items copy;\n"
+                                  "verifyBool(items contains 11);\n"
                                   "verifyBool(items contains 0);\n"
-                                  "verifyBool(items contains 2);\n"
                                   "verifyInt(items length);\n"
                                   "verifyBool(items remove 0);\n"
-                                  "verifyBool(items contains 0);\n"
-                                  "verifyBool(items contains 1);\n"
+                                  "verifyBool(items contains 22);\n"
+                                  "verifyBool(items contains 11);\n"
                                   "verifyInt(items length);\n"
                                   "verifyInt(items get 0);\n"
                                   "verifyBool(items remove 0);\n"
-                                  "verifyBool(valuesCopy contains 0);\n"
+                                  "verifyBool(valuesCopy contains 11);\n"
                                   "verifyInt(valuesCopy length);\n"
                                   "verifyInt(items length);\n"
                                   "verifyInt(valuesCopy get 1);\n"
@@ -368,6 +368,81 @@ TEST(VM, RunsCollectionBuiltins) {
             EXPECT_EQ(results[i].i32, expected[i].second) << "result index " << i;
         }
     }
+}
+
+TEST(VM, ContainsMatchesAllStructureSlotsAndMapKeys) {
+    constexpr char sourceText[] = "struct Item { number: int; text: string; }\n"
+                                  "native verifyBool(value: bool);\n"
+                                  "var items: array Item;\n"
+                                  "var item: Item;\n"
+                                  "item.number = 1;\n"
+                                  "item.text = \"hello\";\n"
+                                  "verifyBool(items contains item);\n"
+                                  "items set 0 of item;\n"
+                                  "item.text = \"hel\" + \"lo\";\n"
+                                  "verifyBool(items contains item);\n"
+                                  "item.text = \"different\";\n"
+                                  "verifyBool(items contains item);\n"
+                                  "item.number = 2;\n"
+                                  "item.text = \"hello\";\n"
+                                  "verifyBool(items contains item);\n"
+                                  "items set 1 of item;\n"
+                                  "verifyBool(items contains item);\n"
+                                  "var entries: map string of Item;\n"
+                                  "entries set \"key\" of item;\n"
+                                  "verifyBool(entries contains \"key\");\n"
+                                  "verifyBool(entries contains \"missing\");\n"
+                                  "var nested: array int;\n"
+                                  "var other: array int;\n"
+                                  "var arrays: array array int;\n"
+                                  "arrays set 0 of nested;\n"
+                                  "verifyBool(arrays contains nested);\n"
+                                  "verifyBool(arrays contains other);\n"
+                                  "verifyBool(items contains item);\n";
+    adv_source_t source{"contains.adv", sourceText, static_cast<adv_uint32_t>(sizeof(sourceText) - 1)};
+    adv_options_t options{};
+    ASSERT_EQ(adv_options_create(&options), ADV_RESULT_SUCCESS);
+    adv_options_set_standard_library(options, 0);
+    adv_options_set_output_format(options, ADV_FORMAT_BINARY);
+    std::string bytecode;
+    adv_options_set_writer(options, captureOutput, &bytecode);
+    adv_compiler_t compiler{};
+    ASSERT_EQ(adv_compiler_create(&compiler), ADV_RESULT_SUCCESS);
+    const auto compileResult = adv_compiler_compile(compiler, nullptr, 1, &source, options, nullptr);
+    adv_compiler_destroy(compiler);
+    adv_options_destroy(options);
+    ASSERT_EQ(compileResult, ADV_RESULT_SUCCESS);
+
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    std::vector<vm_value_t> results;
+    ASSERT_NE(vm_register_native(guard.vm, "verifyBool", captureCollectionResult, &results).handle, 0);
+    const auto script = vm_load_script_from_memory(guard.vm, bytecode.data(), static_cast<vm_uint32_t>(bytecode.size()));
+    ASSERT_NE(script.handle, 0);
+    ASSERT_NE(vm_run_thread(guard.vm, script).handle, 0);
+    while (vm_tick(guard.vm, 16)) {
+    }
+
+    const bool expected[] = {false, true, false, false, true, true, false, true, false, true};
+    ASSERT_EQ(results.size(), std::size(expected));
+    for (size_t i = 0; i < results.size(); ++i) {
+        EXPECT_EQ(results[i].type, VM_VALUE_TYPE_BOOL) << i;
+        EXPECT_EQ(results[i].b != 0, expected[i]) << i;
+    }
+}
+
+TEST(VM, ContainsAcceptsExplicitItemSlotCount) {
+    VmGuard guard;
+    ASSERT_EQ(vm_create(&guard.vm), VM_RESULT_SUCCESS);
+    const auto items = vm_value_new_array(guard.vm, 2);
+    const vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = 0};
+    const vm_value_t item[] = {{.type = VM_VALUE_TYPE_INT, .i32 = 4}, {.type = VM_VALUE_TYPE_INT, .i32 = 7}};
+    const vm_value_t different[] = {{.type = VM_VALUE_TYPE_INT, .i32 = 4}, {.type = VM_VALUE_TYPE_INT, .i32 = 8}};
+    ASSERT_EQ(vm_value_collection_set(guard.vm, &items, &index, item, 2), 2);
+    EXPECT_TRUE(vm_value_collection_contains(guard.vm, &items, item, 2));
+    EXPECT_FALSE(vm_value_collection_contains(guard.vm, &items, different, 2));
+    EXPECT_FALSE(vm_value_collection_contains(guard.vm, &items, item, 1));
+    EXPECT_FALSE(vm_value_collection_contains(guard.vm, &items, item, 0));
 }
 
 TEST(VM, PreservesNestedCollectionItems) {
@@ -904,9 +979,9 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     const vm_value_t index0{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     const vm_value_t index1{.type = VM_VALUE_TYPE_INT, .i32 = 1};
     const vm_value_t index2{.type = VM_VALUE_TYPE_INT, .i32 = 2};
-    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index0));
-    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index1));
-    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index2));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index0, 1));
+    EXPECT_FALSE(vm_value_collection_contains(vm, &sparse, &index1, 1));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &sparse, &index2, 1));
     vm_value_t sparseValue{};
     ASSERT_EQ(vm_value_collection_get(vm, &sparse, &index1, &sparseValue, 1), 1);
     EXPECT_EQ(sparseValue.i32, 2);
@@ -929,7 +1004,8 @@ TEST(VM, PublicArraySortOrdersValuesAndRejectsUnsupportedSlots) {
     auto booleanKeys = vm_value_new_map(vm, 1);
     const vm_value_t canonicalTrue{.type = VM_VALUE_TYPE_BOOL, .b = true};
     ASSERT_EQ(vm_value_collection_set(vm, &booleanKeys, &boolValue0, &sparseValue0, 1), 1);
-    EXPECT_TRUE(vm_value_collection_contains(vm, &booleanKeys, &canonicalTrue));
+    EXPECT_TRUE(vm_value_collection_contains(vm, &booleanKeys, &canonicalTrue, 1));
+    EXPECT_FALSE(vm_value_collection_contains(vm, &booleanKeys, &canonicalTrue, 0));
     ASSERT_EQ(vm_value_collection_get(vm, &booleanKeys, &canonicalTrue, &sortedBool, 1), 1);
     EXPECT_EQ(sortedBool.i32, sparseValue0.i32);
 

@@ -360,21 +360,23 @@ vm_intern_string(vm_t vm,
                  vm_utf8_t string);
 
 /**
- * @brief      Checks whether a collection contains an item at the given key.
- * @details    For arrays, @p key must be a non-negative integer index and the
- *             item is considered present when its first slot is not
- *             ::VM_VALUE_TYPE_UNKNOWN. For maps, @p key is compared with the
- *             stored map keys.
+ * @brief      Checks whether a collection contains a key or an element.
+ * @details    For maps, searches for the primitive key in @p key. For linear
+ *             collections, searches for the flattened element in @p key.
+ *             Map keys require one slot; linear elements require at least the
+ *             collection's element slot count.
  * @param[in]  vm VM instance that owns the collection.
- * @param[in]  collection Array or map value to query.
- * @param[in]  key Array index or map key.
- * @return     Nonzero if the item is present; zero otherwise.
+ * @param[in]  collection Linear collection or map value to query.
+ * @param[in]  key Flattened element or single-slot map key.
+ * @param[in]  key_slots Number of slots available in @p key.
+ * @return     Nonzero if the key or element is present; zero otherwise.
  * @ingroup    vm_functions
  */
 VM_API vm_bool_t
 vm_value_collection_contains(vm_t vm,
                              const vm_value_t* collection,
-                             const vm_value_t* key);
+                             const vm_value_t* key,
+                             vm_uint16_t key_slots);
 
 /**
  * @brief      Removes an item from a collection.
