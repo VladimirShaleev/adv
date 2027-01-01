@@ -49,7 +49,7 @@ struct Cast<vm_sint32_t, vm_string_h> {
         if (auto interned = cache.strInt(value.i32); interned != Undefined) {
             return valueFrom(interned);
         }
-        return valueFrom(cache.intern(std::to_string(value.i32))); // TODO: use newString
+        return valueFrom(cache.pool.insert(std::to_string(value.i32))); // TODO: use newString
     }
 };
 
@@ -81,7 +81,7 @@ struct Cast<vm_float32_t, vm_string_h> {
             using namespace std::literals;
             str += ".0"s;
         }
-        return valueFrom(cache.intern(str)); // TODO: use newString
+        return valueFrom(cache.pool.insert(str)); // TODO: use newString
     }
 };
 

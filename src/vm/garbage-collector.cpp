@@ -234,7 +234,7 @@ void GarbageCollector::enqueue(const vm_value_t& value) {
     if (!utils::isCollection(value.type)) {
         return;
     }
-    if (value.type == VM_VALUE_TYPE_STRING && Cache::isInterned(value.str)) {
+    if (value.type == VM_VALUE_TYPE_STRING && CollectionManager::isInterned(value.str)) {
         return;
     }
     const auto handle = CollectionManager::handleFromCollection(value);

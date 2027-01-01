@@ -132,48 +132,52 @@ TEST(GarbageCollector, TracesRootsAndCyclesAndKeepsAllocationsBetweenPhases) {
     const auto global = globals.resolveVar("root");
     ASSERT_NE(global, Undefined);
 
-    const auto root = collections.newArray(1);
-    const auto map = collections.newMap(2);
-    const auto child = collections.newArray(1);
+    const auto rootValue = collections.newArray(1);
+    const auto mapValue = collections.newMap(2);
+    const auto childValue = collections.newArray(1);
     const auto unreachable = collections.newArray(1);
-    const vm_value_t rootValue{.type = VM_VALUE_TYPE_ARRAY, .arr = root};
-    const vm_value_t mapValue{.type = VM_VALUE_TYPE_MAP, .map = map};
-    const vm_value_t childValue{.type = VM_VALUE_TYPE_ARRAY, .arr = child};
     const vm_value_t zero{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     const vm_value_t mapItems[]{childValue, rootValue};
-    ASSERT_TRUE(collections.set({root.handle}, zero, &mapValue));
-    ASSERT_TRUE(collections.set({map.handle}, zero, mapItems));
+    ASSERT_TRUE(collections.set(rootValue, zero, &mapValue, 1));
+    ASSERT_TRUE(collections.set(mapValue, zero, mapItems, 2));
     globals.setVar(global, rootValue);
 
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
     const auto stackRoot = collections.newArray(1);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = stackRoot};
+    thread->stack[0] = stackRoot;
     handles.push_back(threadHandle);
     collector.setInterval(0);
     collector.setMultithreaded(false);
 
     ASSERT_TRUE(collector.run());
     const auto afterMark = collections.newArray(1);
-    const auto copy = collections.copy({root.handle});
-    const auto slice = collections.arraySlice(root, 0, 1);
-    const auto values = collections.mapItems(map, false);
+    const auto copy = collections.copy(rootValue);
+    const auto slice = collections.arraySlice(copy, 0, 1);
+    const auto values = collections.mapItems(mapValue, false);
     ASSERT_TRUE(collector.run());
     for (const auto handle :
-         {root.handle, map.handle, child.handle, stackRoot.handle, afterMark.handle, copy.handle, slice.handle, values.handle}) {
+         {rootValue.arr.handle,
+          mapValue.map.handle,
+          childValue.arr.handle,
+          stackRoot.arr.handle,
+          afterMark.arr.handle,
+          copy.arr.handle,
+          slice.arr.handle,
+          values.arr.handle}) {
         EXPECT_TRUE(collections.isValidHandle({handle}));
     }
-    EXPECT_FALSE(collections.isValidHandle({unreachable.handle}));
+    EXPECT_FALSE(collections.isValidHandle({unreachable.arr.handle}));
 
     globals.setVar(global, {});
     thread->state = VM_THREAD_STATE_DEAD;
     ASSERT_TRUE(collector.run());
     ASSERT_TRUE(collector.run());
-    EXPECT_FALSE(collections.isValidHandle({root.handle}));
-    EXPECT_FALSE(collections.isValidHandle({map.handle}));
-    EXPECT_FALSE(collections.isValidHandle({child.handle}));
-    EXPECT_FALSE(collections.isValidHandle({stackRoot.handle}));
+    EXPECT_FALSE(collections.isValidHandle({rootValue.arr.handle}));
+    EXPECT_FALSE(collections.isValidHandle({mapValue.map.handle}));
+    EXPECT_FALSE(collections.isValidHandle({childValue.arr.handle}));
+    EXPECT_FALSE(collections.isValidHandle({stackRoot.arr.handle}));
 }
 
 TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
@@ -184,12 +188,11 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
     const auto [threadHandle, thread] = threads.obtainAndAccess();
     thread->state = VM_THREAD_STATE_WAITING;
     thread->stackPos = 1;
-    const auto root = collections.newArray(1);
-    const auto child = collections.newArray(1);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = root};
-    const vm_value_t childValue{.type = VM_VALUE_TYPE_ARRAY, .arr = child};
+    const auto rootValue = collections.newArray(1);
+    const auto childValue = collections.newArray(1);
+    thread->stack[0] = rootValue;
     const vm_value_t zero{.type = VM_VALUE_TYPE_INT, .i32 = 0};
-    ASSERT_TRUE(collections.set({root.handle}, zero, &childValue));
+    ASSERT_TRUE(collections.set(rootValue, zero, &childValue, 1));
     const std::vector handles{threadHandle};
     vm::GarbageCollector collector(globals, collections, threads, handles);
     collector.setInterval(0);
@@ -199,9 +202,9 @@ TEST(GarbageCollector, PreservesReachableCollectionsAcrossIterationWrap) {
         ASSERT_TRUE(collector.run());
         const auto createdBetweenPhases = collections.newMap(1);
         ASSERT_TRUE(collector.run());
-        ASSERT_TRUE(collections.isValidHandle({root.handle}));
-        ASSERT_TRUE(collections.isValidHandle({child.handle}));
-        ASSERT_TRUE(collections.isValidHandle({createdBetweenPhases.handle}));
+        ASSERT_TRUE(collections.isValidHandle({rootValue.arr.handle}));
+        ASSERT_TRUE(collections.isValidHandle({childValue.arr.handle}));
+        ASSERT_TRUE(collections.isValidHandle({createdBetweenPhases.map.handle}));
     }
 }
 
@@ -236,22 +239,22 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     collector.setInterval(0);
 
     const auto array = collections.newArray(1);
-    auto& vector = std::get<vm::Collection::Vector>(collections.collections().access({array.handle})->data);
+    auto& vector = std::get<vm::Collection::Vector>(collections.collections().access({array.arr.handle})->data);
     vector.resize(1);
     vector.reserve(8);
     const auto garbageArray = collections.newArray(1);
-    auto& garbageVector = std::get<vm::Collection::Vector>(collections.collections().access({garbageArray.handle})->data);
+    auto& garbageVector = std::get<vm::Collection::Vector>(collections.collections().access({garbageArray.arr.handle})->data);
     garbageVector.resize(3);
     const auto map = collections.newMap(17);
     const vm_value_t key{.type = VM_VALUE_TYPE_INT, .i32 = 0};
     const vm_value_t values[17]{};
-    ASSERT_TRUE(collections.set({map.handle}, key, values));
-    const auto& mapData = std::get<vm::Collection::Map32>(collections.collections().access({map.handle})->data);
+    ASSERT_TRUE(collections.set(map, key, values, 17));
+    const auto& mapData = std::get<vm::Collection::Map32>(collections.collections().access({map.map.handle})->data);
     const auto arrayBytes = static_cast<vm_uint64_t>(vector.capacity()) * sizeof(vm_uint32_t);
     const auto garbageArrayBytes = static_cast<vm_uint64_t>(garbageVector.capacity()) * sizeof(vm_uint32_t);
     const auto mapBytes = static_cast<vm_uint64_t>(mapData.size()) * (sizeof(vm::Collection::Map32::value_type) + sizeof(void*)) +
                           static_cast<vm_uint64_t>(mapData.bucket_count()) * sizeof(void*);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = array};
+    thread->stack[0] = array;
 
     vm_statistics_t statistics{};
     statistics.gc_mark_time_ns = 1;
@@ -266,7 +269,7 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_EQ(statistics.gc_mark_time_ns, 0);
     EXPECT_EQ(statistics.gc_sweep_time_ns, 0);
     const auto createdBetweenPhases = collections.newArray(1);
-    auto& newVector = std::get<vm::Collection::Vector>(collections.collections().access({createdBetweenPhases.handle})->data);
+    auto& newVector = std::get<vm::Collection::Vector>(collections.collections().access({createdBetweenPhases.arr.handle})->data);
     newVector.resize(5);
     const auto newArrayBytes = static_cast<vm_uint64_t>(newVector.capacity()) * sizeof(vm_uint32_t);
     ASSERT_TRUE(collector.run());
@@ -275,7 +278,7 @@ TEST(GarbageCollector, PublishesHeapStatisticsAfterSweep) {
     EXPECT_EQ(statistics.gc_heap_reserved_bytes, collections.memoryReserved());
     EXPECT_EQ(statistics.gc_heap_used_bytes, arrayBytes + newArrayBytes);
     EXPECT_EQ(statistics.gc_heap_freed_bytes, garbageArrayBytes + mapBytes);
-    EXPECT_TRUE(collections.isValidHandle({createdBetweenPhases.handle}));
+    EXPECT_TRUE(collections.isValidHandle({createdBetweenPhases.arr.handle}));
 
     ASSERT_TRUE(collector.run());
     vm_statistics_t previous{};
@@ -306,11 +309,11 @@ TEST(GarbageCollector, MeasuresCompletedPhaseDurations) {
     collector.setInterval(0);
 
     const auto root = collections.newArray(1);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = root};
+    thread->stack[0] = root;
     for (int i = 0; i < 10000; ++i) {
         vm_value_t index{.type = VM_VALUE_TYPE_INT, .i32 = i};
-        vm_value_t arr{.type = VM_VALUE_TYPE_ARRAY, .arr = collections.newArray(1).handle};
-        ASSERT_NE(collections.set(vm::Collection::Handle{root.handle}, index, &arr), 0);
+        vm_value_t arr = collections.newArray(1);
+        ASSERT_NE(collections.set(root, index, &arr, 1), 0);
     }
 
     const auto markStart = std::chrono::steady_clock::now();
@@ -612,13 +615,13 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
 
     const auto live = collections.newArray(1);
     const auto garbage = collections.newArray(1);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = live};
+    thread->stack[0] = live;
     ASSERT_TRUE(collector.run());
     EXPECT_EQ(collector.iteration(), 1);
-    EXPECT_TRUE(collections.isValidHandle({garbage.handle}));
+    EXPECT_TRUE(collections.isValidHandle({garbage.arr.handle}));
 
     const auto createdBetweenTicks = collections.newArray(1);
-    thread->stack[0] = {.type = VM_VALUE_TYPE_ARRAY, .arr = createdBetweenTicks};
+    thread->stack[0] = createdBetweenTicks;
     collector.setInterval(std::numeric_limits<vm_uint32_t>::max());
 #ifdef ADV_GC_MULTITHREADED
     collector.setMultithreaded(true);
@@ -628,7 +631,7 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
     for (int i = 0; i < 1000; ++i) {
         {
             const auto guard = collector.lock();
-            if (!collections.isValidHandle({garbage.handle})) {
+            if (!collections.isValidHandle({garbage.arr.handle})) {
                 break;
             }
         }
@@ -637,18 +640,18 @@ TEST(GarbageCollector, SynchronousRunSweepsOnNextTickBeforeStartingAnotherMark) 
 #endif
     [[maybe_unused]] const auto guard = collector.lock();
     EXPECT_EQ(collector.iteration(), 1);
-    EXPECT_FALSE(collections.isValidHandle({garbage.handle}));
-    EXPECT_TRUE(collections.isValidHandle({live.handle}));
-    EXPECT_TRUE(collections.isValidHandle({createdBetweenTicks.handle}));
+    EXPECT_FALSE(collections.isValidHandle({garbage.arr.handle}));
+    EXPECT_TRUE(collections.isValidHandle({live.arr.handle}));
+    EXPECT_TRUE(collections.isValidHandle({createdBetweenTicks.arr.handle}));
 
     collector.setMultithreaded(false);
     collector.setInterval(0);
     ASSERT_TRUE(collector.run());
     EXPECT_EQ(collector.iteration(), 2);
-    EXPECT_TRUE(collections.isValidHandle({live.handle}));
+    EXPECT_TRUE(collections.isValidHandle({live.arr.handle}));
     ASSERT_TRUE(collector.run());
-    EXPECT_FALSE(collections.isValidHandle({live.handle}));
-    EXPECT_TRUE(collections.isValidHandle({createdBetweenTicks.handle}));
+    EXPECT_FALSE(collections.isValidHandle({live.arr.handle}));
+    EXPECT_TRUE(collections.isValidHandle({createdBetweenTicks.arr.handle}));
 }
 
 #ifdef ADV_GC_MULTITHREADED

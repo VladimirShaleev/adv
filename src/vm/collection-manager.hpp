@@ -106,34 +106,38 @@ using CollectionPool = utils::Pool<Collection>;
 
 class CollectionManager {
 public:
+    static constexpr vm_uint32_t StringHeapMask = {0x80000000};
+
     explicit CollectionManager(Cache& cache) noexcept;
 
     void registerBuiltins(NativeManager& nativeManager) noexcept;
 
-    [[nodiscard]] bool isValidHandle(Collection::Handle handle) const noexcept;
-    [[nodiscard]] bool contains(Collection::Handle handle, const vm_value_t& key) noexcept;
-    [[nodiscard]] bool remove(Collection::Handle handle, const vm_value_t& key) noexcept;
+    // clang-format off
+    [[nodiscard]]        bool contains(const vm_value_t& value, const vm_value_t& key) noexcept;
+    [[nodiscard]]        bool remove(const vm_value_t& value, const vm_value_t& key) noexcept;
     [[nodiscard]] vm_sint32_t length(const vm_value_t& value) const noexcept;
-    void clear(Collection::Handle handle) noexcept;
-    [[nodiscard]] Collection::Handle copy(Collection::Handle handle) noexcept;
-    [[nodiscard]] bool get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept;
-    [[nodiscard]] bool set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept;
-    [[nodiscard]] vm_data_t arrayData(vm_array_h handle, vm_uint32_t* sizeBytes) noexcept;
-    [[nodiscard]] vm_array_h arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept;
-    [[nodiscard]] bool sortArray(vm_array_h array) noexcept;
-    [[nodiscard]] bool reverseArray(vm_array_h array) noexcept;
-    [[nodiscard]] vm_sint32_t arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept;
-    [[nodiscard]] vm_uint32_t copyKeys(vm_map_h map, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
-    [[nodiscard]] vm_array_h mapItems(vm_map_h map, bool keys);
-    [[nodiscard]] vm_string_h newString(std::string_view str) noexcept;
-    [[nodiscard]] vm_string_h newString(std::string_view str, bool isAscii, vm_uint32_t codePoints) noexcept;
-    [[nodiscard]] vm_string_h newString(std::string_view str, vm_uint32_t hash, bool isAscii, vm_uint32_t codePoints) noexcept;
-    [[nodiscard]] vm_future_h newFuture() noexcept;
-    [[nodiscard]] vm_mono_h newMono(vm_uint16_t itemSize) noexcept;
-    [[nodiscard]] vm_array_h newArray(vm_uint16_t itemSize) noexcept;
-    [[nodiscard]] vm_map_h newMap(vm_uint16_t itemSize) noexcept;
-    [[nodiscard]] vm_uint16_t getItemSize(Collection::Handle handle) const noexcept;
+                         void clear(const vm_value_t& value) noexcept;
+    [[nodiscard]]  vm_value_t copy(const vm_value_t& value) noexcept;
+    [[nodiscard]] vm_uint16_t get(const vm_value_t& value, const vm_value_t& key, vm_value_t* dest, vm_uint16_t itemSlots) noexcept;
+    [[nodiscard]]        bool set(const vm_value_t& value, const vm_value_t& key, const vm_value_t* src, vm_uint16_t itemSlots) noexcept;
+    [[nodiscard]]   vm_data_t arrayData(const vm_value_t& value, vm_uint32_t* sizeBytes) noexcept;
+    [[nodiscard]]  vm_value_t arraySlice(const vm_value_t& value, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept;
+    [[nodiscard]]        bool arraySort(const vm_value_t& value) noexcept;
+    [[nodiscard]]        bool arrayReverse(const vm_value_t& value) noexcept;
+    [[nodiscard]] vm_sint32_t arrayBound(const vm_value_t& value, const vm_value_t* item, vm_uint16_t itemSlots, bool upper) const noexcept;
+    [[nodiscard]] vm_uint32_t copyKeys(const vm_value_t& value, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept;
+    [[nodiscard]]  vm_value_t mapItems(const vm_value_t& value, bool keys);
+    [[nodiscard]]  vm_value_t newString(std::string_view str) noexcept; // TODO
+    [[nodiscard]]  vm_value_t newString(std::string_view str, bool isAscii, vm_uint32_t codePoints) noexcept;
+    [[nodiscard]]  vm_value_t newString(std::string_view str, vm_uint32_t hash, bool isAscii, vm_uint32_t codePoints) noexcept;
+    [[nodiscard]]  vm_value_t newFuture() noexcept;
+    [[nodiscard]]  vm_value_t newMono(vm_uint16_t itemSize) noexcept;
+    [[nodiscard]]  vm_value_t newArray(vm_uint16_t itemSize) noexcept;
+    [[nodiscard]]  vm_value_t newMap(vm_uint16_t itemSize) noexcept;
+    [[nodiscard]] vm_uint16_t getItemSize(const vm_value_t& value) const noexcept;
+    // clang-format on
 
+    [[nodiscard]] bool isValidHandle(Collection::Handle handle) const noexcept;
     [[nodiscard]] std::string_view getString(vm_string_h handle) const noexcept;
     [[nodiscard]] std::pair<std::string_view, utils::StringPool::Info> getStringWithInfo(vm_string_h handle) const noexcept;
     [[nodiscard]] CollectionPool& collections() noexcept;
@@ -149,8 +153,8 @@ public:
     [[nodiscard]] static Collection::Handle handleFromCollection(const vm_value_t& value) noexcept;
     [[nodiscard]] static vm_value_t valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept;
 
-    [[nodiscard]] Cache& cache() noexcept {
-        return _cache;
+    [[nodiscard]] static bool isInterned(vm_string_h str) noexcept {
+        return (str.handle & StringHeapMask) == 0;
     }
 
     template <typename T>

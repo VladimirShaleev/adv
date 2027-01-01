@@ -223,7 +223,7 @@ private:
 
     static void print(VM* vm, vm_native_h native, bool nl) {
         if (const auto arg = vm->getNativeArg(native, 0); arg && arg->type == VM_VALUE_TYPE_STRING) {
-            std::cout << vm->getString(arg->str);
+            std::cout << vm->collections().getString(arg->str);
             if (nl) {
                 std::cout << std::endl;
             }

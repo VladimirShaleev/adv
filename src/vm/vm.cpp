@@ -145,160 +145,16 @@ public:
         return nullptr;
     }
 
-    [[nodiscard]] std::string_view getString(vm_string_h str) const noexcept {
-        return _collectionManager.getString(str);
-    }
-
     [[nodiscard]] vm_string_h internString(vm_utf8_t str) noexcept {
-        return _cache.intern(str);
-    }
-
-    [[nodiscard]] bool collectionContains(const vm_value_t& collection, const vm_value_t& key) noexcept {
-        if (utils::isCollection(collection.type)) {
-            return _collectionManager.contains(CollectionManager::handleFromCollection(collection), key);
-        }
-        return false;
-    }
-
-    [[nodiscard]] bool collectionRemove(const vm_value_t& collection, const vm_value_t& key) noexcept {
-        return utils::isCollection(collection.type) && _collectionManager.remove(CollectionManager::handleFromCollection(collection), key);
-    }
-
-    [[nodiscard]] vm_uint32_t collectionLength(const vm_value_t& collection) const noexcept {
-        return _collectionManager.length(collection);
-    }
-
-    void collectionClear(const vm_value_t& collection) noexcept {
-        if (utils::isCollection(collection.type)) {
-            _collectionManager.clear(CollectionManager::handleFromCollection(collection));
-        }
-    }
-
-    [[nodiscard]] vm_value_t collectionCopy(const vm_value_t& collection) noexcept {
-        if (utils::isCollection(collection.type)) {
-            const auto handle = CollectionManager::handleFromCollection(collection);
-            if (_collectionManager.isValidHandle(handle)) {
-                auto newHandle = _collectionManager.copy(handle);
-                return CollectionManager::valueFromCollection(newHandle, collection.type);
-            }
-        }
-        return {};
-    }
-
-    [[nodiscard]] vm_uint16_t
-    collectionGet(const vm_value_t& collection, const vm_value_t& key, vm_value_t* item, vm_uint16_t itemSlots) noexcept {
-        if (utils::isCollection(collection.type)) {
-            const auto handle = CollectionManager::handleFromCollection(collection);
-            if (!_collectionManager.isValidHandle(handle) || !item) {
-                return 0;
-            }
-            const auto itemSize = _collectionManager.getItemSize(handle);
-            if (itemSlots < itemSize) {
-                return 0;
-            }
-            if (!_collectionManager.get(handle, key, item)) {
-                return 0;
-            }
-            return itemSize;
-        }
-        return 0;
-    }
-
-    [[nodiscard]] vm_uint16_t
-    collectionSet(const vm_value_t& collection, const vm_value_t& key, const vm_value_t* item, vm_uint16_t itemSlots) noexcept {
-        if (utils::isCollection(collection.type)) {
-            const auto handle = CollectionManager::handleFromCollection(collection);
-            if (!_collectionManager.isValidHandle(handle) || !item) {
-                return 0;
-            }
-            const auto itemSize = _collectionManager.getItemSize(handle);
-            if (itemSlots >= itemSize) {
-                return _collectionManager.set(handle, key, item) ? itemSize : 0;
-            }
-        }
-        return 0;
-    }
-
-    [[nodiscard]] vm_data_t arrayData(const vm_value_t& array, vm_uint32_t* sizeBytes) noexcept {
-        if (array.type == VM_VALUE_TYPE_ARRAY) {
-            return _collectionManager.arrayData(array.arr, sizeBytes);
-        }
-        return nullptr;
-    }
-
-    [[nodiscard]] vm_value_t arraySlice(const vm_value_t& collection, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
-        if (collection.type == VM_VALUE_TYPE_ARRAY) {
-            try {
-                const auto handle = _collectionManager.arraySlice(collection.arr, startItem, itemCount);
-                if (handle != Undefined) {
-                    vm_value_t result;
-                    result.type = VM_VALUE_TYPE_ARRAY;
-                    result.arr.handle = handle.handle;
-                    return result;
-                }
-            } catch (const std::bad_alloc&) {
-            }
-        }
-        return {};
-    }
-
-    [[nodiscard]] vm_uint32_t mapCopyKeys(const vm_value_t& collection, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
-        if (collection.type != VM_VALUE_TYPE_MAP || !keys) {
-            return 0;
-        }
-        return _collectionManager.copyKeys({collection.map.handle}, keys, keyCapacity);
-    }
-
-    [[nodiscard]] vm_value_t mapItems(const vm_value_t& map, bool keys) noexcept {
-        if (map.type == VM_VALUE_TYPE_MAP) {
-            try {
-                const auto handle = _collectionManager.mapItems(map.map, keys);
-                if (handle != Undefined) {
-                    return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = handle};
-                }
-            } catch (const std::bad_alloc&) {
-            }
-        }
-        return {};
-    }
-
-    [[nodiscard]] bool arraySort(const vm_value_t& array) noexcept {
-        return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.sortArray(array.arr);
-    }
-
-    [[nodiscard]] bool arrayReverse(const vm_value_t& array) noexcept {
-        return array.type == VM_VALUE_TYPE_ARRAY && _collectionManager.reverseArray(array.arr);
-    }
-
-    [[nodiscard]] vm_sint32_t
-    arrayBound(const vm_value_t& array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
-        return array.type == VM_VALUE_TYPE_ARRAY ? _collectionManager.arrayBound(array.arr, value, valueSlots, upper) : -1;
-    }
-
-    [[nodiscard]] vm_value_t newValueArray(vm_uint16_t itemSlots) noexcept {
-        const auto handle = _collectionManager.newArray(itemSlots);
-        if (handle == Undefined) {
-            return {};
-        }
-        vm_value_t result;
-        result.type = VM_VALUE_TYPE_ARRAY;
-        result.arr.handle = handle.handle;
-        return result;
-    }
-
-    [[nodiscard]] vm_value_t newValueMap(vm_uint16_t itemSlots) noexcept {
-        const auto handle = _collectionManager.newMap(itemSlots);
-        if (handle == Undefined) {
-            return {};
-        }
-        vm_value_t result;
-        result.type = VM_VALUE_TYPE_MAP;
-        result.map.handle = handle.handle;
-        return result;
+        return _cache.pool.insert(str);
     }
 
     [[nodiscard]] NativeManager& native() noexcept {
         return _nativeManager;
+    }
+
+    [[nodiscard]] CollectionManager& collections() noexcept {
+        return _collectionManager;
     }
 
     void getImportDirs(vm_uint32_t& dirCount, vm_utf8_t* dirs) const noexcept {
@@ -593,7 +449,7 @@ private:
             }
             case VM_OPCODE_PUSH_STRING_FROM_DATA: {
                 const auto view = utils::readString(text, thread->instructionPos, data);
-                const auto str = _cache.intern(view);
+                const auto str = _cache.pool.insert(view);
                 module->modifyOpcode(thread->instructionPos - 5, VM_OPCODE_PUSH_STRING, str.handle);
                 push(thread, valueFrom(vm_string_h{str}), log);
                 break;
@@ -1345,7 +1201,7 @@ vm_value_t* vm::vm_get_native_stack_n(vm_t vm, vm_native_h native, vm_uint16_t o
 
 vm_utf8_t vm_get_string(vm_t vm, vm_string_h string, vm_uint32_t* length) {
     if (vm) {
-        auto result = vm->as<vm::VM>()->getString(string);
+        auto result = vm->as<vm::VM>()->collections().getString(string);
         if (length) {
             *length = static_cast<vm_uint32_t>(result.length());
         }
@@ -1362,79 +1218,79 @@ vm_string_h vm_intern_string(vm_t vm, vm_utf8_t string) {
 }
 
 vm_bool_t vm_value_collection_contains(vm_t vm, const vm_value_t* collection, const vm_value_t* key) {
-    return vm && collection && key ? vm->as<vm::VM>()->collectionContains(*collection, *key) : false;
+    return vm && collection && key ? vm->as<vm::VM>()->collections().contains(*collection, *key) : false;
 }
 
 vm_bool_t vm_value_collection_remove(vm_t vm, const vm_value_t* collection, const vm_value_t* key) {
-    return vm && collection && key ? vm->as<vm::VM>()->collectionRemove(*collection, *key) : false;
+    return vm && collection && key ? vm->as<vm::VM>()->collections().remove(*collection, *key) : false;
 }
 
 vm_uint32_t vm_value_collection_length(vm_t vm, const vm_value_t* collection) {
-    return vm && collection ? vm->as<vm::VM>()->collectionLength(*collection) : 0;
+    return vm && collection ? static_cast<vm_uint32_t>(vm->as<vm::VM>()->collections().length(*collection)) : 0;
 }
 
 void vm_value_collection_clear(vm_t vm, const vm_value_t* collection) {
     if (vm && collection) {
-        vm->as<vm::VM>()->collectionClear(*collection);
+        vm->as<vm::VM>()->collections().clear(*collection);
     }
 }
 
 vm_value_t vm_value_collection_copy(vm_t vm, const vm_value_t* collection) {
-    return vm && collection ? vm->as<vm::VM>()->collectionCopy(*collection) : vm_value_t{};
+    return vm && collection ? vm->as<vm::VM>()->collections().copy(*collection) : vm_value_t{};
 }
 
 vm_uint16_t
 vm_value_collection_get(vm_t vm, const vm_value_t* collection, const vm_value_t* key, vm_value_t* item, vm_uint16_t item_slots) {
-    return vm && collection && key ? vm->as<vm::VM>()->collectionGet(*collection, *key, item, item_slots) : 0;
+    return vm && collection && key ? vm->as<vm::VM>()->collections().get(*collection, *key, item, item_slots) : 0;
 }
 
 vm_uint16_t
 vm_value_collection_set(vm_t vm, const vm_value_t* collection, const vm_value_t* key, const vm_value_t* item, vm_uint16_t item_slots) {
-    return vm && collection && key && item ? vm->as<vm::VM>()->collectionSet(*collection, *key, item, item_slots) : 0;
+    return vm && collection && key && item ? vm->as<vm::VM>()->collections().set(*collection, *key, item, item_slots) : 0;
 }
 
 vm_data_t vm_value_array_data(vm_t vm, const vm_value_t* array, vm_uint32_t* size_bytes) {
-    return vm && array ? vm->as<vm::VM>()->arrayData(*array, size_bytes) : nullptr;
+    return vm && array ? vm->as<vm::VM>()->collections().arrayData(*array, size_bytes) : nullptr;
 }
 
 vm_value_t vm_value_array_slice(vm_t vm, const vm_value_t* array, vm_uint32_t start_item, vm_uint32_t item_count) {
-    return vm && array ? vm->as<vm::VM>()->arraySlice(*array, start_item, item_count) : vm_value_t{};
+    return vm && array ? vm->as<vm::VM>()->collections().arraySlice(*array, start_item, item_count) : vm_value_t{};
 }
 
 vm_bool_t vm_value_array_sort(vm_t vm, const vm_value_t* array) {
-    return vm && array ? vm->as<vm::VM>()->arraySort(*array) : false;
+    return vm && array ? vm->as<vm::VM>()->collections().arraySort(*array) : false;
 }
 
 vm_bool_t vm_value_array_reverse(vm_t vm, const vm_value_t* array) {
-    return vm && array ? vm->as<vm::VM>()->arrayReverse(*array) : false;
+    return vm && array ? vm->as<vm::VM>()->collections().arrayReverse(*array) : false;
 }
 
 vm_sint32_t vm_value_array_lowerbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
-    return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, false) : -1;
+    return vm && array ? vm->as<vm::VM>()->collections().arrayBound(*array, value, value_slots, false) : -1;
 }
 
 vm_sint32_t vm_value_array_upperbound(vm_t vm, const vm_value_t* array, const vm_value_t* value, vm_uint16_t value_slots) {
-    return vm && array ? vm->as<vm::VM>()->arrayBound(*array, value, value_slots, true) : -1;
+    return vm && array ? vm->as<vm::VM>()->collections().arrayBound(*array, value, value_slots, true) : -1;
 }
 
 vm_uint32_t vm_value_map_copy_keys(vm_t vm, const vm_value_t* map, vm_value_t* keys, vm_uint32_t key_capacity) {
-    return vm && map ? vm->as<vm::VM>()->mapCopyKeys(*map, keys, key_capacity) : 0;
+    return vm && map ? vm->as<vm::VM>()->collections().copyKeys(*map, keys, key_capacity) : 0;
 }
 
 vm_value_t vm_value_map_keys(vm_t vm, const vm_value_t* map) {
-    return vm && map ? vm->as<vm::VM>()->mapItems(*map, true) : vm_value_t{};
+    return vm && map ? vm->as<vm::VM>()->collections().mapItems(*map, true) : vm_value_t{};
 }
 
 vm_value_t vm_value_map_values(vm_t vm, const vm_value_t* map) {
-    return vm && map ? vm->as<vm::VM>()->mapItems(*map, false) : vm_value_t{};
+    return vm && map ? vm->as<vm::VM>()->collections().mapItems(*map, false) : vm_value_t{};
 }
 
 vm_value_t vm_value_new_array(vm_t vm, vm_uint16_t item_slots) {
-    return vm ? vm->as<vm::VM>()->newValueArray(item_slots) : vm_value_t{};
+    return vm ? vm->as<vm::VM>()->collections().newArray(item_slots) : vm_value_t{};
 }
 
 vm_value_t vm_value_new_map(vm_t vm, vm_uint16_t item_slots) {
-    return vm ? vm->as<vm::VM>()->newValueMap(item_slots) : vm_value_t{};
+    return vm ? vm->as<vm::VM>()->collections().newMap(item_slots) : vm_value_t{};
 }
 
 vm_native_callback_t vm_get_native(vm_t vm, vm_native_h native, vm_data_t* data) {

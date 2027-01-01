@@ -35,7 +35,7 @@ bool ValueEqual::operator()(const vm_value_t& lhs, const vm_value_t& rhs) const 
             if (a == b) {
                 return true;
             }
-            if (Cache::isInterned(a) && Cache::isInterned(b)) {
+            if (CollectionManager::isInterned(a) && CollectionManager::isInterned(b)) {
                 return false;
             }
             const auto [strA, infoA] = manager->getStringWithInfo(a);
@@ -70,11 +70,14 @@ void CollectionManager::registerBuiltins(NativeManager& nativeManager) noexcept 
     (void)nativeManager.registerFunc(utils::BuiltinNewMap, builtinNewMap, this);
 }
 
-bool CollectionManager::isValidHandle(Collection::Handle handle) const noexcept {
-    return handle != Undefined && _collections.contains(handle);
-}
-
-bool CollectionManager::contains(Collection::Handle handle, const vm_value_t& key) noexcept {
+bool CollectionManager::contains(const vm_value_t& value, const vm_value_t& key) noexcept {
+    if (!utils::isCollection(value.type)) {
+        return false;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING && isInterned(value.str)) {
+        // TODO
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return false;
     }
@@ -103,7 +106,14 @@ bool CollectionManager::contains(Collection::Handle handle, const vm_value_t& ke
     return result;
 }
 
-bool CollectionManager::remove(Collection::Handle handle, const vm_value_t& key) noexcept {
+bool CollectionManager::remove(const vm_value_t& value, const vm_value_t& key) noexcept {
+    if (!utils::isCollection(value.type)) {
+        return false;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING) {
+        return false;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return false;
     }
@@ -134,8 +144,8 @@ vm_sint32_t CollectionManager::length(const vm_value_t& value) const noexcept {
     if (!utils::isCollection(value.type)) {
         return 0;
     }
-    if (value.type == VM_VALUE_TYPE_STRING && Cache::isInterned(value.str)) {
-        return _cache.info(value.str).codePoints;
+    if (value.type == VM_VALUE_TYPE_STRING && isInterned(value.str)) {
+        return _cache.pool.info(value.str).codePoints;
     }
     const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
@@ -154,7 +164,14 @@ vm_sint32_t CollectionManager::length(const vm_value_t& value) const noexcept {
     }, collection->data);
 }
 
-void CollectionManager::clear(Collection::Handle handle) noexcept {
+void CollectionManager::clear(const vm_value_t& value) noexcept {
+    if (!utils::isCollection(value.type)) {
+        return;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING) {
+        return;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return;
     }
@@ -167,41 +184,56 @@ void CollectionManager::clear(Collection::Handle handle) noexcept {
     }, collection->data);
 }
 
-Collection::Handle CollectionManager::copy(Collection::Handle handle) noexcept {
-    if (!isValidHandle(handle)) {
-        return Undefined;
+vm_value_t CollectionManager::copy(const vm_value_t& value) noexcept {
+    if (!utils::isCollection(value.type)) {
+        return {};
     }
-    if (std::holds_alternative<Collection::String>(_collections.access(handle)->data)) {
-        return handle;
+    if (value.type == VM_VALUE_TYPE_STRING) {
+        return value;
+    }
+    const auto handle = handleFromCollection(value);
+    if (!isValidHandle(handle)) {
+        return {};
     }
     auto source = *_collections.access(handle);
     try {
         auto [copyHandle, destination] = _collections.obtainAndAccess();
         *destination = std::move(source);
         destination->gcIteration = _gcIteration;
-        return copyHandle;
+        return valueFromCollection(copyHandle, value.type);
     } catch (const std::bad_alloc&) {
         return {};
     }
 }
 
-bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm_value_t* dest) noexcept {
-    if (!isValidHandle(handle) || !dest) {
-        return false;
+vm_uint16_t CollectionManager::get(const vm_value_t& value, const vm_value_t& key, vm_value_t* dest, vm_uint16_t itemSlots) noexcept {
+    if (!utils::isCollection(value.type) || !dest) {
+        return 0;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING && isInterned(value.str)) {
+        // TODO
+    }
+    const auto handle = handleFromCollection(value);
+    if (!isValidHandle(handle)) {
+        return 0;
     }
     auto collection = _collections.access(handle);
     auto hasResult = false;
+    if (itemSlots < collection->itemSize) {
+        return 0;
+    }
     std::visit([&](auto& data) {
         using CollectionType = std::decay_t<decltype(data)>;
         const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
+        const auto itemSize = static_cast<size_t>(collection->itemSize);
         if constexpr (isString<CollectionType>()) {
             // TODO: get vm_string_h one symbol by index
         } else if constexpr (isLinear<CollectionType>()) {
-            if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && collection->itemSize > 0) {
-                const auto offset = static_cast<uint64_t>(key.i32) * collection->itemSize;
-                const auto end = offset + collection->itemSize;
+            if (key.type == VM_VALUE_TYPE_INT && key.i32 >= 0 && itemSize > 0) {
+                const auto offset = static_cast<uint64_t>(key.i32) * itemSize;
+                const auto end = offset + itemSize;
                 if (end <= data.size()) {
-                    for (size_t i = 0; i < collection->itemSize; ++i) {
+                    for (size_t i = 0; i < itemSize; ++i) {
                         const auto type = _itemInfoManager.type(itemTypes, i);
                         const vm_uint32_t raw = data[static_cast<size_t>(offset) + i];
                         *dest++ = valueFromRaw(type, raw);
@@ -213,7 +245,7 @@ bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm
             auto it = data.find(key);
             if (it != data.end()) {
                 auto dataPtr = it->second.data();
-                for (size_t i = 0; i < collection->itemSize; ++i) {
+                for (size_t i = 0; i < itemSize; ++i) {
                     const vm_uint32_t raw = dataPtr[i];
                     const auto type = _itemInfoManager.type(itemTypes, i);
                     *dest++ = valueFromRaw(type, raw);
@@ -222,25 +254,35 @@ bool CollectionManager::get(Collection::Handle handle, const vm_value_t& key, vm
             }
         }
     }, collection->data);
-    return hasResult;
+    return hasResult ? collection->itemSize : 0;
 }
 
-bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, const vm_value_t* value) noexcept {
-    if (!isValidHandle(handle) || !value) {
+bool CollectionManager::set(const vm_value_t& value, const vm_value_t& key, const vm_value_t* src, vm_uint16_t itemSlots) noexcept {
+    if (!utils::isCollection(value.type)) {
+        return false;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING) {
+        return false;
+    }
+    const auto handle = handleFromCollection(value);
+    if (!isValidHandle(handle) || !src) {
         return false;
     }
     auto collection = _collections.access(handle);
     auto written = false;
+    if (itemSlots < collection->itemSize) {
+        return false;
+    }
     try {
         if (collection->itemTypes == Undefined) {
-            const auto info = _itemInfoManager.getInfo({value, static_cast<size_t>(collection->itemSize)});
+            const auto info = _itemInfoManager.getInfo({src, static_cast<size_t>(collection->itemSize)});
             collection->itemTypes = info.itemTypes;
             collection->managedIndices = info.managedIndices;
         } else {
             const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
             for (size_t i = 0; i < collection->itemSize; ++i) {
                 const auto type = _itemInfoManager.type(itemTypes, i);
-                if (value[i].type != type) {
+                if (src[i].type != type) {
                     return false;
                 }
             }
@@ -266,17 +308,17 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                             for (size_t item = oldSize; item < newSize; item += itemSize) {
                                 for (size_t m = 0; m < managedIndicesView.size(); ++m) {
                                     const auto slot = _itemInfoManager.managedIndex(managedIndicesView, m);
-                                    const auto type = value[slot].type;
-                                    if (utils::isCollection(type)) {
-                                        const auto prototypeHandle = handleFromCollection(value[slot]);
+                                    const auto type = src[slot].type;
+                                    if (utils::isCollection(type) && type != VM_VALUE_TYPE_STRING) {
+                                        const auto prototypeHandle = handleFromCollection(src[slot]);
                                         if (prototypeHandle != Undefined) {
                                             const auto prototype = _collections.access(prototypeHandle);
                                             // clang-format off
                                             Collection::Handle handle = { accept(type, visitor{
-                                                [&](Tag<VM_VALUE_TYPE_FUTURE>) { return newFuture().handle; },
-                                                [&](Tag<VM_VALUE_TYPE_MONO>)   { return newMono(itemSize).handle; },
-                                                [&](Tag<VM_VALUE_TYPE_ARRAY>)  { return newArray(itemSize).handle; },
-                                                [&](Tag<VM_VALUE_TYPE_MAP>)    { return newMap(itemSize).handle; },
+                                                [&](Tag<VM_VALUE_TYPE_FUTURE>) { return newFuture().fut.handle; },
+                                                [&](Tag<VM_VALUE_TYPE_MONO>)   { return newMono(itemSize).mon.handle; },
+                                                [&](Tag<VM_VALUE_TYPE_ARRAY>)  { return newArray(itemSize).arr.handle; },
+                                                [&](Tag<VM_VALUE_TYPE_MAP>)    { return newMap(itemSize).map.handle; },
                                                 [](auto) { assert(!"unreachable"); return static_cast<vm_uint32_t>(0); }
                                             })};
                                             // clang-format on
@@ -291,7 +333,7 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                         }
                     }
                     for (size_t i = 0; i < itemSize; ++i) {
-                        data[static_cast<size_t>(offset) + i] = rawFromValue(value[i]);
+                        data[static_cast<size_t>(offset) + i] = rawFromValue(src[i]);
                     }
                     written = true;
                 }
@@ -301,7 +343,7 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
                     auto [it, _] = data.emplace(key, PageType{});
                     auto dataPtr = it->second.data();
                     for (size_t i = 0; i < itemSize; ++i) {
-                        dataPtr[i] = rawFromValue(value[i]);
+                        dataPtr[i] = rawFromValue(src[i]);
                     }
                     written = true;
                 }
@@ -313,11 +355,14 @@ bool CollectionManager::set(Collection::Handle handle, const vm_value_t& key, co
     return written;
 }
 
-vm_data_t CollectionManager::arrayData(vm_array_h array, vm_uint32_t* sizeBytes) noexcept {
+vm_data_t CollectionManager::arrayData(const vm_value_t& value, vm_uint32_t* sizeBytes) noexcept {
     if (sizeBytes) {
         *sizeBytes = 0;
     }
-    Collection::Handle handle{array.handle};
+    if (value.type != VM_VALUE_TYPE_ARRAY) {
+        return nullptr;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return nullptr;
     }
@@ -335,16 +380,19 @@ vm_data_t CollectionManager::arrayData(vm_array_h array, vm_uint32_t* sizeBytes)
     return static_cast<vm_data_t>(source->data());
 }
 
-vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
-    const Collection::Handle handle{array.handle};
+vm_value_t CollectionManager::arraySlice(const vm_value_t& value, vm_uint32_t startItem, vm_uint32_t itemCount) noexcept {
+    if (value.type != VM_VALUE_TYPE_ARRAY) {
+        return {};
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
-        return Undefined;
+        return {};
     }
 
     const auto sourceCollection = _collections.access(handle);
     const auto source = std::get_if<Collection::Vector>(&sourceCollection->data);
     if (!source) {
-        return Undefined;
+        return {};
     }
 
     const auto itemSize = sourceCollection->itemSize;
@@ -368,14 +416,17 @@ vm_array_h CollectionManager::arraySlice(vm_array_h array, vm_uint32_t startItem
         destination->managedIndices = sourceCollection->managedIndices;
         destination->gcIteration = _gcIteration;
         destination->data = std::move(sliced);
-        return {sliceHandle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = {sliceHandle.handle}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-bool CollectionManager::sortArray(vm_array_h array) noexcept {
-    const Collection::Handle handle{array.handle};
+bool CollectionManager::arraySort(const vm_value_t& value) noexcept {
+    if (value.type != VM_VALUE_TYPE_ARRAY) {
+        return false;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return false;
     }
@@ -434,8 +485,11 @@ bool CollectionManager::sortArray(vm_array_h array) noexcept {
     return true;
 }
 
-bool CollectionManager::reverseArray(vm_array_h array) noexcept {
-    const Collection::Handle handle{array.handle};
+bool CollectionManager::arrayReverse(const vm_value_t& value) noexcept {
+    if (value.type != VM_VALUE_TYPE_ARRAY) {
+        return false;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return false;
     }
@@ -463,9 +517,13 @@ bool CollectionManager::reverseArray(vm_array_h array) noexcept {
     return true;
 }
 
-vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* value, vm_uint16_t valueSlots, bool upper) const noexcept {
-    const Collection::Handle handle{array.handle};
-    if (!isValidHandle(handle) || !value) {
+vm_sint32_t
+CollectionManager::arrayBound(const vm_value_t& value, const vm_value_t* item, vm_uint16_t itemSlots, bool upper) const noexcept {
+    if (value.type != VM_VALUE_TYPE_ARRAY) {
+        return -1;
+    }
+    const auto handle = handleFromCollection(value);
+    if (!isValidHandle(handle) || !item) {
         return -1;
     }
 
@@ -475,7 +533,7 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
         return -1;
     }
     const auto itemSize = collection->itemSize;
-    if (valueSlots < itemSize) {
+    if (itemSlots < itemSize) {
         return -1;
     }
     if (itemSize == 0) {
@@ -501,7 +559,7 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
         for (vm_uint16_t slot = 0; slot < itemSize; ++slot) {
             const auto type = _itemInfoManager.type(itemTypes, slot);
             const auto& lhs = valueFromRaw(type, (*items)[offset + slot]);
-            comparison = compareValues(lhs, value[slot]);
+            comparison = compareValues(lhs, item[slot]);
             if (comparison != 0) {
                 break;
             }
@@ -515,13 +573,16 @@ vm_sint32_t CollectionManager::arrayBound(vm_array_h array, const vm_value_t* va
     return static_cast<vm_sint32_t>(first);
 }
 
-vm_uint32_t CollectionManager::copyKeys(vm_map_h map, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
-    const Collection::Handle handle{map.handle};
+vm_uint32_t CollectionManager::copyKeys(const vm_value_t& value, vm_value_t* keys, vm_uint32_t keyCapacity) const noexcept {
+    if (value.type != VM_VALUE_TYPE_MAP) {
+        return 0;
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
         return 0;
     }
     if (!keys) {
-        return static_cast<vm_uint32_t>(length(vm_value_t{.type = VM_VALUE_TYPE_MAP, .map = map}));
+        return static_cast<vm_uint32_t>(length(value));
     }
 
     const auto collection = _collections.access(handle);
@@ -541,17 +602,17 @@ vm_uint32_t CollectionManager::copyKeys(vm_map_h map, vm_value_t* keys, vm_uint3
     }, collection->data);
 }
 
-vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
-    const Collection::Handle handle{map.handle};
+vm_value_t CollectionManager::mapItems(const vm_value_t& value, bool keys) {
+    if (value.type != VM_VALUE_TYPE_MAP) {
+        return {};
+    }
+    const auto handle = handleFromCollection(value);
     if (!isValidHandle(handle)) {
-        return Undefined;
+        return {};
     }
     const auto source = _collections.access(handle);
-    if (std::holds_alternative<Collection::Vector>(source->data)) {
-        return Undefined;
-    }
-    if (!keys && source->itemSize == 0 && length(vm_value_t{.type = VM_VALUE_TYPE_MAP, .map = map}) != 0) {
-        return Undefined;
+    if (!keys && source->itemSize == 0 && length(value) != 0) {
+        return {};
     }
     const auto itemSize = keys ? vm_uint16_t{1} : source->itemSize;
     Collection::Vector items;
@@ -581,81 +642,81 @@ vm_array_h CollectionManager::mapItems(vm_map_h map, bool keys) {
             destination->itemTypes = source->itemTypes;
             destination->managedIndices = source->managedIndices;
         }
-        return {arrayHandle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = {arrayHandle.handle}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_string_h CollectionManager::newString(std::string_view str) noexcept {
-    auto [interned, hash] = _cache.findAndHash({str.data(), str.size()});
+vm_value_t CollectionManager::newString(std::string_view str) noexcept {
+    auto [interned, hash] = _cache.pool.findAndHash({str.data(), str.size()});
     if (interned) {
-        return *interned;
+        return vm_value_t{.type = VM_VALUE_TYPE_STRING, .str = *interned};
     }
     const auto utf8Result = utils::utf8Parse(str.data(), str.length(), false);
     if (utf8Result.error != utils::Utf8Error::None) {
-        return Undefined;
+        return {};
     }
     return newString(str, hash, utf8Result.isAscii, static_cast<vm_uint32_t>(utf8Result.codePoints));
 }
 
-vm_string_h CollectionManager::newString(std::string_view str, bool isAscii, vm_uint32_t codePoints) noexcept {
-    auto [interned, hash] = _cache.findAndHash({str.data(), str.size()});
+vm_value_t CollectionManager::newString(std::string_view str, bool isAscii, vm_uint32_t codePoints) noexcept {
+    auto [interned, hash] = _cache.pool.findAndHash({str.data(), str.size()});
     if (interned) {
-        return *interned;
+        return vm_value_t{.type = VM_VALUE_TYPE_STRING, .str = *interned};
     }
     return newString(str, hash, isAscii, codePoints);
 }
 
-vm_string_h CollectionManager::newString(std::string_view str, vm_uint32_t hash, bool isAscii, vm_uint32_t codePoints) noexcept {
+vm_value_t CollectionManager::newString(std::string_view str, vm_uint32_t hash, bool isAscii, vm_uint32_t codePoints) noexcept {
     try {
         auto [handle, collection] = _collections.obtainAndAccess();
         collection->itemSize = 1;
         collection->gcIteration = _gcIteration;
         collection->data = Collection::String{.str = std::string(str), .codePoints = codePoints, .hash = hash, .isAscii = isAscii};
-        return {handle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_STRING, .str = {handle.handle | StringHeapMask}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_future_h CollectionManager::newFuture() noexcept {
+vm_value_t CollectionManager::newFuture() noexcept {
     try {
-        return Undefined; // TODO
+        return vm_value_t{.type = VM_VALUE_TYPE_FUTURE, .fut = {}}; // TODO
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_mono_h CollectionManager::newMono(vm_uint16_t itemSize) noexcept {
+vm_value_t CollectionManager::newMono(vm_uint16_t itemSize) noexcept {
     try {
         auto [handle, collection] = _collections.obtainAndAccess();
         collection->itemSize = itemSize;
         collection->gcIteration = _gcIteration;
         collection->data = Collection::Mono{};
-        return {handle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_MONO, .mon = {handle.handle}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_array_h CollectionManager::newArray(vm_uint16_t itemSize) noexcept {
+vm_value_t CollectionManager::newArray(vm_uint16_t itemSize) noexcept {
     try {
         auto [handle, collection] = _collections.obtainAndAccess();
         collection->itemSize = itemSize;
         collection->gcIteration = _gcIteration;
         collection->data = Collection::Vector{};
-        return {handle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_ARRAY, .arr = {handle.handle}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
+vm_value_t CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
     vm_uint16_t sizes[] = {16, 32, 64, 128, 256};
     auto it = std::lower_bound(std::begin(sizes), std::end(sizes), itemSize);
     if (it == std::end(sizes)) {
-        return Undefined;
+        return {};
     }
     const auto pageSize = *it;
 
@@ -683,19 +744,30 @@ vm_map_h CollectionManager::newMap(vm_uint16_t itemSize) noexcept {
             assert(!"unreachable code");
             break;
         }
-        return {handle.handle};
+        return vm_value_t{.type = VM_VALUE_TYPE_MAP, .map = {handle.handle}};
     } catch (const std::bad_alloc&) {
-        return Undefined;
+        return {};
     }
 }
 
-vm_uint16_t CollectionManager::getItemSize(Collection::Handle handle) const noexcept {
+vm_uint16_t CollectionManager::getItemSize(const vm_value_t& value) const noexcept {
+    if (!utils::isCollection(value.type)) {
+        return 0;
+    }
+    if (value.type == VM_VALUE_TYPE_STRING && isInterned(value.str)) {
+        return 1;
+    }
+    const auto handle = handleFromCollection(value);
     return isValidHandle(handle) ? _collections.access(handle)->itemSize : 0;
 }
 
+bool CollectionManager::isValidHandle(Collection::Handle handle) const noexcept {
+    return handle != Undefined && _collections.contains({handle.handle & ~StringHeapMask});
+}
+
 std::string_view CollectionManager::getString(vm_string_h handle) const noexcept {
-    if (Cache::isInterned(handle)) {
-        return _cache.get(handle);
+    if (isInterned(handle)) {
+        return _cache.pool.get(handle);
     }
     if (isValidHandle({handle.handle})) {
         auto& data = _collections.access({handle.handle})->data;
@@ -707,8 +779,8 @@ std::string_view CollectionManager::getString(vm_string_h handle) const noexcept
 }
 
 std::pair<std::string_view, utils::StringPool::Info> CollectionManager::getStringWithInfo(vm_string_h handle) const noexcept {
-    if (Cache::isInterned(handle)) {
-        return {_cache.get(handle), _cache.info(handle)};
+    if (isInterned(handle)) {
+        return {_cache.pool.get(handle), _cache.pool.info(handle)};
     }
     if (isValidHandle({handle.handle})) {
         auto& data = _collections.access({handle.handle})->data;
@@ -762,15 +834,18 @@ vm_uint32_t CollectionManager::rawFromValue(const vm_value_t& value) noexcept {
         [](vm_float32_t value)   { return std::bit_cast<vm_uint32_t>(value); },
         [](IsHandle auto handle) { return handle.handle; }, 
         [](auto)                 { assert(!"unreachable code"); return static_cast<vm_uint32_t>(0); }
-        })};
+    })};
     // clang-format on
 }
 
 Collection::Handle CollectionManager::handleFromCollection(const vm_value_t& value) noexcept {
-    return {acceptValue(value, visitor{[](IsHandle auto handle) { return handle.handle; }, [](auto) {
-        assert(!"unreachable code");
-        return static_cast<vm_uint32_t>(0);
-    }})};
+    // clang-format off
+    return {acceptValue(value, visitor{
+        [](IsHandle auto handle) { return handle.handle; },
+        [](vm_string_h handle) { return handle.handle & ~StringHeapMask; },
+        [](auto) { assert(!"unreachable code"); return static_cast<vm_uint32_t>(0); }
+    })};
+    // clang-format on
 }
 
 vm_value_t CollectionManager::valueFromCollection(const Collection::Handle handle, vm_value_type_t type) noexcept {
@@ -816,11 +891,7 @@ void CollectionManager::builtinCollectionContains(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     const auto collection = vm_get_native_arg(vm, native, 0);
     const auto key = vm_get_native_arg(vm, native, 1);
-    bool contains = false;
-    if (utils::isCollection(collection.type)) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        contains = manager->contains(handleFromCollection(collection), key);
-    }
+    const auto contains = utils::aliasCast<CollectionManager*>(data)->contains(collection, key);
     const vm_value_t result{.type = VM_VALUE_TYPE_BOOL, .b = contains};
     vm_set_native_result(vm, native, 0, &result);
 }
@@ -829,11 +900,7 @@ void CollectionManager::builtinCollectionRemove(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     const auto collection = vm_get_native_arg(vm, native, 0);
     const auto key = vm_get_native_arg(vm, native, 1);
-    bool removed = false;
-    if (utils::isCollection(collection.type)) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        removed = manager->remove(handleFromCollection(collection), key);
-    }
+    const auto removed = utils::aliasCast<CollectionManager*>(data)->remove(collection, key);
     const vm_value_t result{.type = VM_VALUE_TYPE_BOOL, .b = removed};
     vm_set_native_result(vm, native, 0, &result);
 }
@@ -852,65 +919,44 @@ void CollectionManager::builtinCollectionLength(
 void CollectionManager::builtinCollectionCopy(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     const auto collection = vm_get_native_arg(vm, native, 0);
-    vm_value_t result{};
-    if (utils::isCollection(collection.type)) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        const auto handle = handleFromCollection(collection);
-        result = valueFromCollection(manager->copy(handle), collection.type);
-    }
+    const auto result = utils::aliasCast<CollectionManager*>(data)->copy(collection);
     vm_set_native_result(vm, native, 0, &result);
 }
 
 void CollectionManager::builtinCollectionClear(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     const auto collection = vm_get_native_arg(vm, native, 0);
-    if (utils::isCollection(collection.type)) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        manager->clear(handleFromCollection(collection));
-    }
+    utils::aliasCast<CollectionManager*>(data)->clear(collection);
 }
 
 void CollectionManager::builtinArraySort(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    if (const auto array = vm_get_native_arg(vm, native, 0); array.type == VM_VALUE_TYPE_ARRAY) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        (void)manager->sortArray(array.arr);
-    }
+    const auto array = vm_get_native_arg(vm, native, 0);
+    (void)utils::aliasCast<CollectionManager*>(data)->arraySort(array);
 }
 
 void CollectionManager::builtinArrayReverse(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    if (const auto array = vm_get_native_arg(vm, native, 0); array.type == VM_VALUE_TYPE_ARRAY) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        (void)manager->reverseArray(array.arr);
-    }
+    const auto array = vm_get_native_arg(vm, native, 0);
+    (void)utils::aliasCast<CollectionManager*>(data)->arrayReverse(array);
 }
 
 std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinArrayBoundSlots(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    const auto array = vm_get_native_stack_n(vm, native, 1, 1);
     vm_uint16_t itemSize = 0;
-    if (array && array->type == VM_VALUE_TYPE_ARRAY) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        const auto handle = Collection::Handle{array->arr.handle};
-        itemSize = manager->getItemSize(handle);
+    if (const auto array = vm_get_native_stack_n(vm, native, 1, 1)) {
+        itemSize = utils::aliasCast<CollectionManager*>(data)->getItemSize(*array);
     }
     return {1 + itemSize, 1};
 }
 
 void CollectionManager::builtinArrayBound(vm_t vm, vm_native_h native, vm_data_t data, bool upper) {
-    const auto array = vm_get_native_stack_n(vm, native, 1, 1);
     auto manager = utils::aliasCast<CollectionManager*>(data);
     vm_sint32_t bound = -1;
-    if (array && array->type == VM_VALUE_TYPE_ARRAY && manager->isValidHandle(Collection::Handle{array->arr.handle})) {
-        const auto itemSize = manager->getItemSize(Collection::Handle{array->arr.handle});
-        if (itemSize == std::numeric_limits<vm_uint16_t>::max()) {
-            const vm_value_t result{.type = VM_VALUE_TYPE_INT, .i32 = bound};
-            vm_set_native_result(vm, native, 0, &result);
-            return;
-        }
+    if (const auto array = vm_get_native_stack_n(vm, native, 1, 1)) {
+        const auto itemSize = manager->getItemSize(*array);
         const auto value = vm_get_native_stack_n(vm, native, static_cast<vm_uint16_t>(1 + itemSize), itemSize);
-        bound = manager->arrayBound(array->arr, value, itemSize, upper);
+        bound = manager->arrayBound(*array, value, itemSize, upper);
     }
     const vm_value_t result{.type = VM_VALUE_TYPE_INT, .i32 = bound};
     vm_set_native_result(vm, native, 0, &result);
@@ -928,13 +974,9 @@ void CollectionManager::builtinArrayUpperbound(
 
 std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinCollectionGetSlots(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    const auto collection = vm_get_native_stack_n(vm, native, 2, 1);
     vm_uint16_t itemSize = 0;
-    if (collection) {
-        if (utils::isCollection(collection->type)) {
-            auto manager = utils::aliasCast<CollectionManager*>(data);
-            itemSize = manager->getItemSize(handleFromCollection(*collection));
-        }
+    if (const auto collection = vm_get_native_stack_n(vm, native, 2, 1)) {
+        itemSize = utils::aliasCast<CollectionManager*>(data)->getItemSize(*collection);
     }
     return {2, itemSize};
 }
@@ -942,82 +984,59 @@ std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinCollectionGetSlots
 void CollectionManager::builtinCollectionGet(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     if (const auto collection = vm_get_native_stack_n(vm, native, 2, 1)) {
-        if (utils::isCollection(collection->type)) {
-            const auto& key = *vm_get_native_stack_n(vm, native, 1, 1);
-            auto manager = utils::aliasCast<CollectionManager*>(data);
-            const auto handle = handleFromCollection(*collection);
-            if (manager->isValidHandle(handle)) {
-                auto itemSize = manager->getItemSize(handle);
-                auto dest = vm_get_native_stack_n(vm, native, 0, itemSize);
-                (void)manager->get(handle, key, dest);
-            }
-        }
+        const auto& key = *vm_get_native_stack_n(vm, native, 1, 1);
+        auto manager = utils::aliasCast<CollectionManager*>(data);
+        auto itemSize = manager->getItemSize(*collection);
+        auto dest = vm_get_native_stack_n(vm, native, 0, itemSize);
+        (void)manager->get(*collection, key, dest, itemSize);
     }
 }
 
 std::pair<vm_uint16_t, vm_uint16_t> CollectionManager::builtinCollectionSetSlots(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    const auto collection = vm_get_native_stack_n(vm, native, 2, 1);
     vm_uint16_t itemSize = 0;
-    if (collection && utils::isCollection(collection->type)) {
-        auto manager = utils::aliasCast<CollectionManager*>(data);
-        itemSize = manager->getItemSize(handleFromCollection(*collection));
+    if (const auto collection = vm_get_native_stack_n(vm, native, 2, 1)) {
+        itemSize = utils::aliasCast<CollectionManager*>(data)->getItemSize(*collection);
     }
     return {2 + itemSize, 0};
 }
 
 void CollectionManager::builtinCollectionSet(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    const auto collection = vm_get_native_stack_n(vm, native, 2, 1);
-    if (collection && utils::isCollection(collection->type)) {
+    if (const auto collection = vm_get_native_stack_n(vm, native, 2, 1)) {
         const auto& key = *vm_get_native_stack_n(vm, native, 1, 1);
-        const auto handle = handleFromCollection(*collection);
         auto manager = utils::aliasCast<CollectionManager*>(data);
-        if (manager->isValidHandle(handle)) {
-            auto itemSize = manager->getItemSize(handle);
-            auto source = vm_get_native_stack_n(vm, native, 2 + itemSize, itemSize);
-            (void)manager->set(handle, key, source);
-        }
+        auto itemSize = manager->getItemSize(*collection);
+        auto source = vm_get_native_stack_n(vm, native, 2 + itemSize, itemSize);
+        (void)manager->set(*collection, key, source, itemSize);
     }
 }
 
 void CollectionManager::builtinMapKeys(vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    if (const auto arg = vm_get_native_arg(vm, native, 0); arg.type == VM_VALUE_TYPE_MAP) {
-        const vm_value_t result{.type = VM_VALUE_TYPE_ARRAY, .arr = utils::aliasCast<CollectionManager*>(data)->mapItems(arg.map, true)};
-        vm_set_native_result(vm, native, 0, &result);
-    }
+    const auto map = vm_get_native_arg(vm, native, 0);
+    const auto result = utils::aliasCast<CollectionManager*>(data)->mapItems(map, true);
+    vm_set_native_result(vm, native, 0, &result);
 }
 
 void CollectionManager::builtinMapValues(
     vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
-    if (const auto arg = vm_get_native_arg(vm, native, 0); arg.type == VM_VALUE_TYPE_MAP) {
-        const vm_value_t result{.type = VM_VALUE_TYPE_ARRAY, .arr = utils::aliasCast<CollectionManager*>(data)->mapItems(arg.map, false)};
+    const auto map = vm_get_native_arg(vm, native, 0);
+    const auto result = utils::aliasCast<CollectionManager*>(data)->mapItems(map, false);
+    vm_set_native_result(vm, native, 0, &result);
+}
+
+void CollectionManager::builtinNewArray(vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
+    if (const auto arg = vm_get_native_arg(vm, native, 0); arg.type == VM_VALUE_TYPE_INT) {
+        const auto itemSize = static_cast<vm_uint16_t>(arg.i32);
+        const auto result = utils::aliasCast<CollectionManager*>(data)->newArray(itemSize);
         vm_set_native_result(vm, native, 0, &result);
     }
 }
 
-void CollectionManager::builtinNewArray(vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t argCount, vm_data_t data) {
+void CollectionManager::builtinNewMap(vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t /* argCount */, vm_data_t data) {
     if (const auto arg = vm_get_native_arg(vm, native, 0); arg.type == VM_VALUE_TYPE_INT) {
-        auto itemSize = static_cast<vm_uint16_t>(arg.i32);
-        auto handle = utils::aliasCast<CollectionManager*>(data)->newArray(itemSize);
-        vm_value_t result{};
-        if (handle != Undefined) {
-            result.type = VM_VALUE_TYPE_ARRAY;
-            result.arr = handle;
-        }
-        vm_set_native_result(vm, native, 0, &result);
-    }
-}
-
-void CollectionManager::builtinNewMap(vm_t vm, vm_thread_h /* thread */, vm_native_h native, vm_uint16_t argCount, vm_data_t data) {
-    if (const auto arg = vm_get_native_arg(vm, native, 0); arg.type == VM_VALUE_TYPE_INT) {
-        auto itemSize = static_cast<vm_uint16_t>(arg.i32);
-        auto handle = utils::aliasCast<CollectionManager*>(data)->newMap(itemSize);
-        vm_value_t result{};
-        if (handle != Undefined) {
-            result.type = VM_VALUE_TYPE_MAP;
-            result.map = handle;
-        }
+        const auto itemSize = static_cast<vm_uint16_t>(arg.i32);
+        const auto result = utils::aliasCast<CollectionManager*>(data)->newMap(itemSize);
         vm_set_native_result(vm, native, 0, &result);
     }
 }

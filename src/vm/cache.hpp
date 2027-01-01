@@ -7,58 +7,21 @@ namespace vm {
 
 class Cache {
 public:
-    static constexpr vm_uint32_t InternMask = {0x80000000};
+    utils::StringPool pool;
 
     void init() {
-        _strTrue = intern("true");
-        _strFalse = intern("false");
-        _strNan = intern("nan");
-        _strInf = intern("inf");
-        _strNegInf = intern("-inf");
+        _strTrue = pool.insert("true");
+        _strFalse = pool.insert("false");
+        _strNan = pool.insert("nan");
+        _strInf = pool.insert("inf");
+        _strNegInf = pool.insert("-inf");
         for (size_t i = 0; i < _ascii.size(); ++i) {
             char symbol = static_cast<char>(i);
-            _ascii[i] = intern(std::string_view{&symbol, 1});
+            _ascii[i] = pool.insert(std::string_view{&symbol, 1});
         }
         for (size_t i = 0; i < _strIntFrom10to50.size(); ++i) {
-            _strIntFrom10to50[i] = intern(std::to_string(i + 10));
+            _strIntFrom10to50[i] = pool.insert(std::to_string(i + 10));
         }
-    }
-
-    [[nodiscard]] static bool isInterned(vm_string_h str) noexcept {
-        return (str.handle & InternMask) != 0;
-    }
-
-    [[nodiscard]] vm_string_h intern(std::string_view str) {
-        return {_pool.insert(str).handle | InternMask};
-    }
-
-    [[nodiscard]] std::string_view get(vm_string_h str) const noexcept {
-        if (str.handle & InternMask) {
-            return _pool.get({str.handle & ~InternMask});
-        }
-        return {};
-    }
-
-    [[nodiscard]] std::optional<vm_string_h> find(std::string_view str) const noexcept {
-        if (const auto result = _pool.find(str)) {
-            return vm_string_h{result.value().handle | InternMask};
-        }
-        return std::nullopt;
-    }
-
-    [[nodiscard]] std::pair<std::optional<vm_string_h>, vm_uint32_t> findAndHash(std::string_view str) const noexcept {
-        auto [result, hash] = _pool.findAndHash(str);
-        if (result) {
-            return {vm_string_h{result->handle | InternMask}, hash};
-        }
-        return {std::nullopt, hash};
-    }
-
-    [[nodiscard]] utils::StringPool::Info info(vm_string_h str) const noexcept {
-        if (str.handle & InternMask) {
-            return _pool.info({str.handle & ~InternMask});
-        }
-        return utils::StringPool::Info{.isAscii = true, .codePoints = 0, .hash = 0};
     }
 
     [[nodiscard]] vm_string_h strTrue() const noexcept {
@@ -96,7 +59,6 @@ public:
     }
 
 private:
-    utils::StringPool _pool;
     vm_string_h _strTrue;
     vm_string_h _strFalse;
     vm_string_h _strNan;

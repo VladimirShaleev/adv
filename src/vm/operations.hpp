@@ -129,13 +129,13 @@ struct Add {
                     std::memcpy(buffer, strA.data(), strA.length());
                     std::memcpy(buffer + strA.length(), strB.data(), strB.length());
                     std::string_view str{buffer, len};
-                    return valueFrom(collections.newString(str, isAscii, codePoints));
+                    return collections.newString(str, isAscii, codePoints);
                 } else {
                     std::string str;
                     str.reserve(len);
                     str += strA;
                     str += strB;
-                    return valueFrom(collections.newString(str, isAscii, codePoints));
+                    return collections.newString(str, isAscii, codePoints);
                 }
             }
         });

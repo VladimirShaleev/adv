@@ -79,7 +79,7 @@ const Native* NativeManager::func(vm_native_h native) const noexcept {
 }
 
 vm_native_h NativeManager::find(std::string_view name) const noexcept {
-    if (auto str = _cache.find(name)) {
+    if (auto str = _cache.pool.find(name)) {
         auto [handle, _] = _natives.find(str.value());
         return handle;
     }
@@ -88,7 +88,7 @@ vm_native_h NativeManager::find(std::string_view name) const noexcept {
 
 vm_native_h
 NativeManager::registerFunc(std::string_view name, vm_native_callback_t func, vm_data_t data, CalcSlotsCallback calcSlots) noexcept {
-    auto str = _cache.intern(name);
+    auto str = _cache.pool.insert(name);
     auto [handle, native] = _natives.find(str);
     if (native) {
         native->func = func;
@@ -115,7 +115,7 @@ const vm_reflect_func_t* NativeManager::reflect(vm_native_h native, std::span<co
     if (auto it = _reflections.find(native); it != _reflections.end()) {
         return it->second.get();
     }
-    auto targetName = _cache.get(nativePtr->name);
+    auto targetName = _cache.pool.get(nativePtr->name);
     const auto data = utils::read<utils::SectionData>(bytecode).data;
     const auto exports = utils::read<vm_script_export_t>(bytecode);
     const size_t nativeCount = exports.native_count;
@@ -316,7 +316,7 @@ void NativeManager::fetchStatistics(vm_statistics_t& statistics) const noexcept 
 }
 
 void NativeManager::addNative(vm_script_h script, std::string_view name, vm_uint16_t paramSlotCount, vm_uint16_t returnSlotCount) {
-    auto str = _cache.intern(name);
+    auto str = _cache.pool.insert(name);
     if (auto [handle, native] = _natives.find(str); native) {
         native->script = script;
         native->paramSlotCount = paramSlotCount;

@@ -11,13 +11,13 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
     for (size_t i = 0; i < exports.struct_count; ++i) {
         const auto structure = utils::read<vm_script_export_struct_t>(bytecode, i);
         auto structureNameView = utils::readString(structure.name, data);
-        const auto structureName = _cache.intern(structureNameView);
+        const auto structureName = _cache.pool.insert(structureNameView);
         auto& layout = _structures[structureName];
         layout.fields.clear();
         layout.fields.reserve(structure.field_count);
         for (size_t fieldIndex = 0; fieldIndex < structure.field_count; ++fieldIndex) {
             const auto field = utils::read<vm_script_export_field_t>(bytecode, i, fieldIndex);
-            layout.fields.push_back({_cache.intern(utils::readString(field.name, data)), readType(field.type, data)});
+            layout.fields.push_back({_cache.pool.insert(utils::readString(field.name, data)), readType(field.type, data)});
         }
     }
 
@@ -25,7 +25,7 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
     const size_t funCount = exports.func_count;
     for (size_t i = 0; i < varCount; ++i) {
         const auto var = utils::read<vm_script_export_var_t>(bytecode, i);
-        const auto name = _cache.intern(utils::readString(var.name, data));
+        const auto name = _cache.pool.insert(utils::readString(var.name, data));
         _pendingVars.insert_or_assign(name, PendingVar{readType(var.type, data)});
     }
 
@@ -36,7 +36,7 @@ void GlobalManager::addGlobals(vm_script_h script, std::span<const uint8_t> byte
 }
 
 GlobalManager::VarSlot GlobalManager::resolveVar(std::string_view name) {
-    if (auto str = _cache.find(name)) {
+    if (auto str = _cache.pool.find(name)) {
         const auto [slot, var] = _vars.find(str.value());
         if (var) {
             return slot;
@@ -45,12 +45,12 @@ GlobalManager::VarSlot GlobalManager::resolveVar(std::string_view name) {
 
     auto rootName = name;
     while (true) {
-        if (auto root = _cache.find(rootName)) {
+        if (auto root = _cache.pool.find(rootName)) {
             if (auto var = _pendingVars.find(root.value()); var != _pendingVars.end()) {
                 if (!var->second.materialized && !materializeGlobalVar(rootName, var->second)) {
                     return Undefined;
                 }
-                if (auto str = _cache.find(name)) {
+                if (auto str = _cache.pool.find(name)) {
                     return _vars.find(str.value()).first;
                 }
                 return Undefined;
@@ -66,7 +66,7 @@ GlobalManager::VarSlot GlobalManager::resolveVar(std::string_view name) {
 }
 
 GlobalManager::FuncSlot GlobalManager::resolveFunc(std::string_view name) const noexcept {
-    if (auto str = _cache.find(name)) {
+    if (auto str = _cache.pool.find(name)) {
         const auto [slot, _] = _funcs.find(str.value());
         return slot;
     }
@@ -97,7 +97,7 @@ GlobalManager::TypeRef GlobalManager::readType(vm_uint32_t packedType, std::span
     const auto baseType = utils::exportTypeBase(packedType);
     if (baseType == utils::ExportTypeStructure) {
         const auto nameOffset = utils::exportTypeDataOffset(packedType);
-        return {baseType, _cache.intern(utils::readString(nameOffset, data))};
+        return {baseType, _cache.pool.insert(utils::readString(nameOffset, data))};
     }
     return {baseType, {}};
 }
@@ -125,7 +125,7 @@ bool GlobalManager::collectGlobalSlots(
     for (const auto& field : structure->second.fields) {
         name.resize(baseNameLength);
         name.push_back('.');
-        name += _cache.get(field.name);
+        name += _cache.pool.get(field.name);
         if (!collectGlobalSlots(name, field.type, slots, structureStack)) {
             structureStack.pop_back();
             name.resize(baseNameLength);
@@ -145,7 +145,7 @@ bool GlobalManager::materializeGlobalVar(std::string_view name, PendingVar& var)
         return false;
     }
     for (const auto& [slotName, type] : slots) {
-        const auto key = _cache.intern(slotName);
+        const auto key = _cache.pool.insert(slotName);
         const auto result = _vars.emplace(key, type);
         assert(result.first != Undefined);
     }
@@ -154,7 +154,7 @@ bool GlobalManager::materializeGlobalVar(std::string_view name, PendingVar& var)
 }
 
 void GlobalManager::addGlobalFun(std::string_view name, vm_script_h script, vm_uint32_t offset) {
-    const auto str = _cache.intern(name);
+    const auto str = _cache.pool.insert(name);
     const auto _ = _funcs.emplace(str, script, offset);
 }
 
