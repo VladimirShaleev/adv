@@ -64,20 +64,19 @@ namespace vm {
 }
 
 template <typename T>
-[[nodiscard]] UTILS_FORCE_INLINE std::optional<T> parseString(vm_string_h str, const utils::StringPool& pool) noexcept {
+[[nodiscard]] UTILS_FORCE_INLINE std::optional<T> parseString(std::string_view str) noexcept {
     T val{};
-    auto view = pool[str];
     if constexpr (std::is_floating_point_v<T>) {
-        const char first = view.front();
-        const char second = view.size() > 1 ? view[1] : '\0';
+        const char first = str.front();
+        const char second = str.size() > 1 ? str[1] : '\0';
         const bool startsWithDigitOrDot = (first >= '0' && first <= '9') || first == '.';
         const bool startsWithNegNumber = (first == '-') && ((second >= '0' && second <= '9') || second == '.');
         if (!startsWithDigitOrDot && !startsWithNegNumber) {
             return std::nullopt;
         }
     }
-    const auto [ptr, ec] = std::from_chars(view.data(), view.data() + view.length(), val);
-    if (ec == std::errc() && ptr == view.data() + view.length()) {
+    const auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.length(), val);
+    if (ec == std::errc() && ptr == str.data() + str.length()) {
         return val;
     }
     return std::nullopt;

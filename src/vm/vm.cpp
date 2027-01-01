@@ -914,9 +914,9 @@ private:
 
     template <typename From, typename To, typename Logger>
     void cast(ScriptThread* thread, Logger&& log) {
-        auto failed = false;
         auto value = pop(thread, log);
-        thread->stack[thread->stackPos++] = Cast<From, To>::cast(value, _cache, failed);
+        auto failed = acceptValue(value, [](auto value) { return !std::is_same_v<decltype(value), From>; });
+        thread->stack[thread->stackPos++] = failed ? vm_value_t{} : Cast<From, To>::cast(value, _collectionManager, failed);
         if (failed) {
             log("Operand type casting error");
         }

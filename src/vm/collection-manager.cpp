@@ -3,12 +3,12 @@
 
 namespace vm {
 
-ValueHash::ValueHash(CollectionManager* manager) noexcept : manager(manager) {
+ValueHash::ValueHash(const CollectionManager* manager) noexcept : manager(manager) {
 }
 
 std::size_t ValueHash::operator()(const vm_value_t& value) const noexcept {
     // clang-format off
-    return acceptValue(value, visitor{ 
+    return acceptValue(value, visitor{
         [](std::monostate) { return size_t{0}; },
         [](auto value) { return std::hash<decltype(value)>{}(value); },
         [](vm_float32_t value) { return std::hash<vm_uint32_t>{}(canonicalizeFloatBits(value)); },
@@ -19,7 +19,7 @@ std::size_t ValueHash::operator()(const vm_value_t& value) const noexcept {
     // clang-format on
 }
 
-ValueEqual::ValueEqual(CollectionManager* manager) noexcept : manager(manager) {
+ValueEqual::ValueEqual(const CollectionManager* manager) noexcept : manager(manager) {
 }
 
 bool ValueEqual::operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
@@ -46,6 +46,39 @@ bool ValueEqual::operator()(const vm_value_t& lhs, const vm_value_t& rhs) const 
             return strA == strB;
         }
     }) : false;
+    // clang-format on
+}
+
+ValueComparator::ValueComparator(const CollectionManager* manager) noexcept : manager(manager) {
+}
+
+int ValueComparator::operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
+    if (lhs.type != rhs.type) {
+        const auto lhsType = static_cast<uint32_t>(lhs.type);
+        const auto rhsType = static_cast<uint32_t>(rhs.type);
+        return lhsType < rhsType ? -1 : 1;
+    }
+    // clang-format off
+    return acceptValue(lhs, rhs, visitor{
+        [](std::monostate, std::monostate) { return 0; },
+        [](IsHandle auto, IsHandle auto) { return 0; },
+        [](auto lhs, auto rhs) { return lhs == rhs ? 0 : lhs < rhs ? -1 : 1; },
+        [](vm_float32_t lhs, vm_float32_t rhs) {
+            const auto lhsNan = canonicalizeFloatBits(lhs);
+            const auto rhsNan = canonicalizeFloatBits(rhs);
+            if (lhsNan == CanonicalQNaNBits || rhsNan == CanonicalQNaNBits) {
+                return lhsNan == rhsNan ? 0 : lhsNan == CanonicalQNaNBits ? 1 : -1;
+            }
+            return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
+        },
+        [this](vm_string_h lhs, vm_string_h rhs) noexcept {
+            if (lhs == rhs) {
+                return 0;
+            }
+            const auto result = manager->getString(lhs).compare(manager->getString(rhs));
+            return result < 0 ? -1 : result > 0 ? 1 : 0; 
+        }
+    });
     // clang-format on
 }
 
@@ -452,6 +485,7 @@ bool CollectionManager::arraySort(const vm_value_t& value) noexcept {
     }
 
     try {
+        ValueComparator comparator{this};
         std::vector<size_t> order(itemCount);
         for (size_t i = 0; i < itemCount; ++i) {
             order[i] = i;
@@ -464,7 +498,7 @@ bool CollectionManager::arraySort(const vm_value_t& value) noexcept {
                 const auto type = _itemInfoManager.type(itemTypes, slot);
                 const auto lhs = valueFromRaw(type, (*items)[lhsOffset + slot]);
                 const auto rhs = valueFromRaw(type, (*items)[rhsOffset + slot]);
-                const auto result = compareValues(lhs, rhs);
+                const auto result = comparator(lhs, rhs);
                 if (result != 0) {
                     return result < 0;
                 }
@@ -549,6 +583,7 @@ CollectionManager::arrayBound(const vm_value_t& value, const vm_value_t* item, v
     if (itemCount > static_cast<size_t>(std::numeric_limits<vm_sint32_t>::max())) {
         return -1;
     }
+    ValueComparator comparator{this};
     size_t first = 0;
     size_t last = itemCount;
     const auto itemTypes = _itemInfoManager.view(collection->itemTypes);
@@ -559,7 +594,7 @@ CollectionManager::arrayBound(const vm_value_t& value, const vm_value_t* item, v
         for (vm_uint16_t slot = 0; slot < itemSize; ++slot) {
             const auto type = _itemInfoManager.type(itemTypes, slot);
             const auto& lhs = valueFromRaw(type, (*items)[offset + slot]);
-            comparison = compareValues(lhs, item[slot]);
+            comparison = comparator(lhs, item[slot]);
             if (comparison != 0) {
                 break;
             }
@@ -762,15 +797,16 @@ vm_uint16_t CollectionManager::getItemSize(const vm_value_t& value) const noexce
 }
 
 bool CollectionManager::isValidHandle(Collection::Handle handle) const noexcept {
-    return handle != Undefined && _collections.contains({handle.handle & ~StringHeapMask});
+    return handle != Undefined && _collections.contains(handle);
 }
 
 std::string_view CollectionManager::getString(vm_string_h handle) const noexcept {
     if (isInterned(handle)) {
         return _cache.pool.get(handle);
     }
-    if (isValidHandle({handle.handle})) {
-        auto& data = _collections.access({handle.handle})->data;
+    const auto heapHandle = Collection::Handle{handle.handle & ~StringHeapMask};
+    if (isValidHandle(heapHandle)) {
+        auto& data = _collections.access(heapHandle)->data;
         if (std::holds_alternative<Collection::String>(data)) {
             return std::get<Collection::String>(data).str;
         }
@@ -782,8 +818,9 @@ std::pair<std::string_view, utils::StringPool::Info> CollectionManager::getStrin
     if (isInterned(handle)) {
         return {_cache.pool.get(handle), _cache.pool.info(handle)};
     }
-    if (isValidHandle({handle.handle})) {
-        auto& data = _collections.access({handle.handle})->data;
+    const auto heapHandle = Collection::Handle{handle.handle & ~StringHeapMask};
+    if (isValidHandle(heapHandle)) {
+        auto& data = _collections.access(heapHandle)->data;
         if (std::holds_alternative<Collection::String>(data)) {
             auto& str = std::get<Collection::String>(data);
             return {str.str, utils::StringPool::Info{.isAscii = str.isAscii, .codePoints = str.codePoints, .hash = str.hash}};
@@ -857,33 +894,6 @@ vm_value_t CollectionManager::valueFromCollection(const Collection::Handle handl
         [](Tag<VM_VALUE_TYPE_MAP>    tag, auto h) { return vm_value_t{.type = tag.type, .map = { h }}; },
         [](auto, auto)                            { assert(!"unreachable code"); return vm_value_t{}; }
     }, handle.handle);
-    // clang-format on
-}
-
-int CollectionManager::compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept {
-    if (lhs.type != rhs.type) {
-        const auto lhsType = static_cast<uint32_t>(lhs.type);
-        const auto rhsType = static_cast<uint32_t>(rhs.type);
-        return lhsType < rhsType ? -1 : 1;
-    }
-    // clang-format off
-    return acceptValue(lhs, rhs, visitor{
-        [](std::monostate, std::monostate) { return 0; },
-        [](IsHandle auto, IsHandle auto) { return 0; },
-        [](auto lhs, auto rhs) { return lhs == rhs ? 0 : lhs < rhs ? -1 : 1; },
-        [](vm_float32_t lhs, vm_float32_t rhs) {
-            const auto lhsNan = canonicalizeFloatBits(lhs);
-            const auto rhsNan = canonicalizeFloatBits(rhs);
-            if (lhsNan == CanonicalQNaNBits || rhsNan == CanonicalQNaNBits) {
-                return lhsNan == rhsNan ? 0 : lhsNan == CanonicalQNaNBits ? 1 : -1;
-            }
-            return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
-        },
-        [this](vm_string_h lhs, vm_string_h rhs) {
-            const auto result = getString(lhs).compare(getString(rhs));
-            return result < 0 ? -1 : result > 0 ? 1 : 0; 
-        }
-    });
     // clang-format on
 }
 

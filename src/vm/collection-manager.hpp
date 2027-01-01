@@ -57,16 +57,23 @@ class CollectionManager;
 
 struct ValueHash {
     ValueHash() noexcept = default;
-    explicit ValueHash(CollectionManager* manager) noexcept;
-    std::size_t operator()(const vm_value_t& value) const noexcept;
-    CollectionManager* manager{};
+    explicit ValueHash(const CollectionManager* manager) noexcept;
+    [[nodiscard]] std::size_t operator()(const vm_value_t& value) const noexcept;
+    const CollectionManager* manager{};
 };
 
 struct ValueEqual {
     ValueEqual() noexcept = default;
-    explicit ValueEqual(CollectionManager* manager) noexcept;
-    bool operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
-    CollectionManager* manager{};
+    explicit ValueEqual(const CollectionManager* manager) noexcept;
+    [[nodiscard]] bool operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
+    const CollectionManager* manager{};
+};
+
+struct ValueComparator {
+    ValueComparator() noexcept = default;
+    explicit ValueComparator(const CollectionManager* manager) noexcept;
+    [[nodiscard]] int operator()(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
+    const CollectionManager* manager{};
 };
 
 struct Collection {
@@ -157,6 +164,10 @@ public:
         return (str.handle & StringHeapMask) == 0;
     }
 
+    [[nodiscard]] const Cache& cache() const noexcept {
+        return _cache;
+    }
+
     template <typename T>
     [[nodiscard]] consteval static bool isString() noexcept {
         return std::is_same_v<T, Collection::String>;
@@ -168,8 +179,6 @@ public:
     }
 
 private:
-    [[nodiscard]] int compareValues(const vm_value_t& lhs, const vm_value_t& rhs) const noexcept;
-
     static void builtinCollectionContains(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionRemove(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);
     static void builtinCollectionLength(vm_t vm, vm_thread_h thread, vm_native_h native, vm_uint16_t argCount, vm_data_t data);

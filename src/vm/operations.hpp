@@ -184,59 +184,49 @@ struct Mod {
 
 struct Equal {
     static constexpr bool isUnary = false;
-    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& /* collections */) noexcept {
-        return {}; // valueFrom(a == b); TODO
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
+        ValueEqual eq{&collections};
+        return valueFrom(eq(a, b));
     }
 };
 
 struct NotEqual {
     static constexpr bool isUnary = false;
-    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& /* collections */) noexcept {
-        return {}; // valueFrom(a != b); TODO
+    [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
+        ValueEqual eq{&collections};
+        return valueFrom(!eq(a, b));
     }
 };
 
 struct Less {
     static constexpr bool isUnary = false;
     [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
-        return acceptValue(a, b, visitor {
-            [](auto, auto) { return vm_value_t{}; },
-            [](Trivial auto a, Trivial auto b) { return valueFrom(a < b); },
-            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? false : collections.getString(a) < collections.getString(b)); }
-        });
+        ValueComparator comparator{&collections};
+        return valueFrom(comparator(a, b) < 0);
     }
 };
 
 struct LessEqual {
     static constexpr bool isUnary = false;
     [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
-        return acceptValue(a, b, visitor {
-            [](auto, auto) { return vm_value_t{}; },
-            [](Trivial auto a, Trivial auto b) { return valueFrom(a <= b); },
-            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? true : collections.getString(a) <= collections.getString(b)); }
-        });
+        ValueComparator comparator{&collections};
+        return valueFrom(comparator(a, b) <= 0);
     }
 };
 
 struct Great {
     static constexpr bool isUnary = false;
     [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
-        return acceptValue(a, b, visitor {
-            [](auto, auto) { return vm_value_t{}; },
-            [](Trivial auto a, Trivial auto b) { return valueFrom(a > b); },
-            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? false : collections.getString(a) > collections.getString(b)); }
-        });
+        ValueComparator comparator{&collections};
+        return valueFrom(comparator(a, b) > 0);
     }
 };
 
 struct GreatEqual {
     static constexpr bool isUnary = false;
     [[nodiscard]] static vm_value_t op(const vm_value_t& a, const vm_value_t& b, CollectionManager& collections) noexcept {
-        return acceptValue(a, b, visitor {
-            [](auto, auto) { return vm_value_t{}; },
-            [](Trivial auto a, Trivial auto b) { return valueFrom(a >= b); },
-            [&](vm_string_h a, vm_string_h b) { return valueFrom(a == b ? true : collections.getString(a) >= collections.getString(b)); }
-        });
+        ValueComparator comparator{&collections};
+        return valueFrom(comparator(a, b) >= 0);
     }
 };
 
